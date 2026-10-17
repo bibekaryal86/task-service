@@ -1,0 +1,85 @@
+import { logger } from '@/lib/logger'
+
+/**
+ * Size-capped in-memory cache with a single, cache-wide TTL.
+ *
+ * All entries share one expiry window. When the window elapses, the whole
+ * cache is dropped and a new window starts on the next access. Writing an
+ * entry does NOT extend the window; only `clear()` (or the first access
+ * after expiry) restarts it.
+ *
+ * Why cache-wide instead of per-entry: the cached data is refreshed as a
+ * single snapshot, so entries should go stale together. This keeps the cache
+ * consistent (it is either fully populated from one snapshot or empty, never
+ * a mix of old and new entries), and keeps expiry O(1) with no per-entry
+ * timestamps or sweeps. If entries ever need to be added independently with
+ * their own lifetimes, switch to per-entry TTL.
+ */
+
+interface TTLMap<T> {
+  set(key: string, value: T): void
+  getAll(): T[]
+  get(key: string): T | undefined
+  has(key: string): boolean
+  delete(key: string): boolean
+  clear(): void
+  readonly size: number
+  readonly expiresIn: number
+}
+
+function createTTLMap<T>(name: string, max = 1000, ttl = 60 * 60 * 1000): TTLMap<T> {
+  const map = new Map<string, T>()
+  let expiresAt = Date.now() + ttl
+
+  function evictIfExpired(): void {
+    if (Date.now() > expiresAt) {
+      map.clear()
+      expiresAt = Date.now() + ttl
+    }
+  }
+
+  return {
+    set(key, value) {
+      evictIfExpired()
+      if (!map.has(key) && map.size >= max) {
+        logger.warn(`Cache [${name}] max size [${max}] reached. Skipping set for key: [${key}]`)
+        return
+      }
+      map.set(key, value)
+    },
+
+    getAll(): T[] {
+      evictIfExpired()
+      return Array.from(map.values())
+    },
+
+    get(key) {
+      evictIfExpired()
+      return map.get(key)
+    },
+
+    has(key) {
+      evictIfExpired()
+      return map.has(key)
+    },
+
+    delete(key) {
+      evictIfExpired()
+      return map.delete(key)
+    },
+
+    clear() {
+      map.clear()
+      expiresAt = Date.now() + ttl
+    },
+
+    get size() {
+      evictIfExpired()
+      return map.size
+    },
+
+    get expiresIn() {
+      return Math.max(0, expiresAt - Date.now())
+    },
+  }
+}

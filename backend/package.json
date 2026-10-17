@@ -1,0 +1,42 @@
+{
+  "name": "dependency-service",
+  "private": true,
+  "version": "1.0.0",
+  "description": "",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "clean": "rimraf dist",
+    "build": "npm run clean && tsc -p tsconfig.json && tsc-alias -p tsconfig.json --resolve-full-paths",
+    "gcp-build": "",
+    "start": "NODE_ENV=production node dist/server.js",
+    "start:worker": "NODE_ENV=production node dist/worker.js",
+    "type-check": "tsc --noEmit -p tsconfig.json",
+    "migrate": "tsx src/migrate.ts"
+  },
+  "dependencies": {
+    "axios": "^1.20.0",
+    "axios-retry": "^4.5.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.6",
+    "express": "^5.2.1",
+    "helmet": "^8.3.0",
+    "mongoose": "^9.11.1",
+    "node-cron": "^4.6.0",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.4",
+    "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.0.3",
+    "pino-pretty": "^13.2.0",
+    "supertest": "^7.3.1",
+    "tsc-alias": "^1.9.7",
+    "tsx": "^4.23.15",
+    "vitest": "^5.0.3"
+  }
+}
