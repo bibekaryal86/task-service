@@ -20,7 +20,7 @@ export default defineConfig({
     },
   },
   server: {
-    port: 6501,
+    port: 7301,
     strictPort: true,
     open: false,
     cors: true,

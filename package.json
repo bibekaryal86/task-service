@@ -30,7 +30,9 @@
     "gcp:prepare": "npm run gcp:prepare:backend && npm run gcp:prepare:frontend",
     "gcp:prepare:backend": "rimraf gcp/backend/dist gcp/backend/package.json gcp/backend/package-lock.json && cpy 'backend/dist/**' gcp/backend/dist && cpy backend/package.json gcp/backend --flat && npm install --package-lock-only --prefix gcp/backend",
     "gcp:prepare:frontend": "rimraf gcp/frontend/dist && cpy 'frontend/dist/**' gcp/frontend/dist",
-    "migrate:legacy": "npm run migrate -w backend"
+    "migrate:up": "npm run migrate:up -w backend",
+    "migrate:down": "npm run migrate:down -w backend",
+    "migrate:create": "npm run migrate:create -w backend"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
