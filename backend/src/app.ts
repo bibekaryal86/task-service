@@ -2,7 +2,7 @@ import cors from 'cors'
 import express, { type Express } from 'express'
 
 import { config } from '@/config'
-import { isDbReady } from '@/database/postgresdb'
+import { isDbReady } from '@/database/drizzle'
 import { errorHandler } from '@/middleware/errorHandler'
 import { notFound } from '@/middleware/notFound'
 import { requestId } from '@/middleware/requestId'
@@ -34,10 +34,10 @@ export function createApp(): Express {
   app.use(requestLogger)
 
   // Healthcheck endpoint
-  app.get('/api/tests/ping', (_req, res) => {
+  app.get('/api/tests/ping', async (_req, res) => {
     res.json({
       ping: 'successful',
-      isDbReady: isDbReady(),
+      isDbReady: await isDbReady(),
       uptime: process.uptime(),
     })
   })

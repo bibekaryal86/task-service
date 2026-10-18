@@ -1,4 +1,4 @@
-import { Pool, type PoolClient, type QueryConfigValues, type QueryResult, type QueryResultRow } from 'pg'
+import { Pool, type PoolClient, type QueryResult, type QueryResultRow, type QueryConfigValues } from 'pg'
 
 import { config } from '@/config'
 import { childLogger } from '@/lib/logger'
@@ -9,26 +9,25 @@ let pool: Pool | undefined
 let ready = false
 let connecting: Promise<void> | undefined
 let disconnecting: Promise<void> | undefined
+let closed = false
 
-function getPoolConfig() {
+export function getPoolConfig() {
   // const sslValue = process.env.PGSSL?.toLowerCase()
   // if (sslValue !== undefined && sslValue !== 'true' && sslValue !== 'false') {
   //   throw new Error('PGSSL must be "true" or "false"')
   // }
   //const ssl = sslValue === 'true' ? { rejectUnauthorized: true } : undefined
+  // SSL = true requires a valid CA certificate, which is not used in this application
 
-  const poolOptions = {
-    max: config.pg.pool.max,
-    connectionTimeoutMillis: config.pg.pool.connectionTimeoutMillis,
-    idleTimeoutMillis: config.pg.pool.idleTimeoutMillis,
-  }
-
-  const host = config.pg.host
-  const port = config.pg.port
-  const database = config.pg.database
-  const schema = config.pg.schema
-  const user = config.pg.user
-  const password = config.pg.password
+  const {
+    host,
+    port,
+    database,
+    schema,
+    user,
+    password,
+    pool: { max, connectionTimeoutMillis, idleTimeoutMillis },
+  } = config.pg
 
   if (!/^[a-z_][a-z0-9_]{0,62}$/.test(schema)) {
     throw new Error('PostgreSQL schema must be a lowercase identifier of at most 63 characters')
@@ -38,10 +37,12 @@ function getPoolConfig() {
     host,
     port,
     database,
-    options: `-c search_path=${schema}`,
     user,
     password,
-    ...poolOptions,
+    options: `-c search_path=${schema}`,
+    max,
+    connectionTimeoutMillis,
+    idleTimeoutMillis,
   }
 }
 
@@ -56,8 +57,16 @@ function createPool(): Pool {
   return newPool
 }
 
+/**
+ * @deprecated Use `drizzle.ts` instead.
+ */
 export async function connectDb(): Promise<void> {
   if (disconnecting) await disconnecting
+
+  if (closed) {
+    throw new Error('PostgreSQL pool has been closed')
+  }
+
   if (ready) return
   if (connecting) return connecting
 
@@ -66,14 +75,20 @@ export async function connectDb(): Promise<void> {
 
   connecting = (async () => {
     const client = await currentPool.connect()
+
     try {
-      const result = await client.query<{ schema: string | null }>('SELECT current_schema() AS schema')
-      if (result.rows[0]?.schema !== config.pg.schema) {
-        throw new Error(
-          `PostgreSQL connected to schema "${result.rows[0]?.schema ?? 'none'}"; expected "${config.pg.schema}"`,
-        )
+      const result = await client.query<{
+        schema: string | null
+      }>('SELECT current_schema() AS schema')
+
+      const actualSchema = result.rows[0]?.schema
+
+      if (actualSchema !== config.pg.schema) {
+        throw new Error(`PostgreSQL connected to schema "${actualSchema ?? 'none'}"; expected "${config.pg.schema}"`)
       }
+
       ready = true
+
       log.info({ schema: config.pg.schema }, 'PostgreSQL connected')
     } finally {
       client.release()
@@ -99,21 +114,29 @@ export async function connectDb(): Promise<void> {
   return connecting
 }
 
+/**
+ * @deprecated Use `drizzle.ts` instead.
+ */
 export async function disconnectDb(): Promise<void> {
   if (disconnecting) return disconnecting
+
+  // Shutdown is terminal for this application instance.
+  closed = true
 
   disconnecting = (async () => {
     if (connecting) {
       try {
         await connecting
       } catch {
-        // The connection attempt logs its own failure; continue closing the pool.
+        // The connection attempt logs its own failure.
+        // Continue closing the pool.
       }
     }
 
     const currentPool = pool
     pool = undefined
     ready = false
+
     if (currentPool) {
       await currentPool.end()
       log.info('PostgreSQL disconnected')
@@ -125,6 +148,12 @@ export async function disconnectDb(): Promise<void> {
   return disconnecting
 }
 
+/**
+ * Execute a parameterized native PostgreSQL query.
+ */
+/**
+ * @deprecated Use `drizzle.ts` instead.
+ */
 export async function query<T extends QueryResultRow = QueryResultRow>(
   text: string,
   values: QueryConfigValues<never[]> = [],
@@ -143,22 +172,35 @@ export async function query<T extends QueryResultRow = QueryResultRow>(
   }
 }
 
+/**
+ * Execute a transaction using a single PoolClient.
+ */
+/**
+ * @deprecated Use `drizzle.ts` instead.
+ */
 export async function withTransaction<T>(callback: (client: PoolClient) => Promise<T>): Promise<T> {
   await connectDb()
+
   const currentPool = pool
   if (!currentPool) throw new Error('PostgreSQL pool is not available')
 
   const client = await currentPool.connect()
+  let transactionStarted = false
+
   try {
     await client.query('BEGIN')
+    transactionStarted = true
     const result = await callback(client)
     await client.query('COMMIT')
+    transactionStarted = false
     return result
   } catch (err) {
-    try {
-      await client.query('ROLLBACK')
-    } catch (rollbackErr) {
-      log.error({ err: rollbackErr }, 'PostgreSQL transaction rollback failed')
+    if (transactionStarted) {
+      try {
+        await client.query('ROLLBACK')
+      } catch (rollbackErr) {
+        log.error({ err: rollbackErr }, 'PostgreSQL transaction rollback failed')
+      }
     }
     throw err
   } finally {
@@ -166,4 +208,7 @@ export async function withTransaction<T>(callback: (client: PoolClient) => Promi
   }
 }
 
+/**
+ * @deprecated Use `drizzle.ts` instead.
+ */
 export const isDbReady = (): boolean => ready

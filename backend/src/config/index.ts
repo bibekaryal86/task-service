@@ -1,6 +1,5 @@
-import { env } from './env'
-
 import { NODE_ENV_PRODUCTION, NODE_ENV_SANDBOX } from '@/config/constants'
+import { env } from '@/config/env'
 
 export const config = Object.freeze({
   port: env.PORT,
