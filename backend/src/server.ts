@@ -1,6 +1,6 @@
 import { createApp } from '@/app'
 import { config } from '@/config'
-import { connectDb, disconnectDb } from '@/database/mongodb'
+import { connectDb, disconnectDb } from '@/database/postgresdb'
 import { onShutdown } from '@/lib/lifecycle'
 import { logger } from '@/lib/logger'
 

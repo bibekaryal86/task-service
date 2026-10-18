@@ -5,15 +5,30 @@ export const config = Object.freeze({
   env: env.NODE_ENV,
   isSandbox: env.NODE_ENV === 'sandbox',
   isProd: env.NODE_ENV === 'production',
-  mongo: { uri: env.MONGODB_URI },
   authApiBaseUrl: env.AUTH_API_BASE_URL,
-  corsOrigins: env.CORS_ORIGINS,
-  corsHeaders: env.CORS_HEADERS,
-  corsMethods: env.CORS_METHODS,
-  log: { level: env.LOG_LEVEL, dir: env.LOG_DIR, body: env.LOG_BODY },
-  migration: {
-    baseUrl: env.MIGRATION_API_BASE_URL,
-    authUser: env.MIGRATION_API_AUTH_USER,
-    authPwd: env.MIGRATION_API_AUTH_PWD,
+  cors: {
+    origin: env.CORS_ORIGINS.split(',')
+      .map((o) => o.trim())
+      .filter(Boolean),
+    methods: env.CORS_METHODS.split(',')
+      .map((m) => m.trim())
+      .filter(Boolean),
+    allowedHeaders: env.CORS_HEADERS.split(',')
+      .map((h) => h.trim())
+      .filter(Boolean),
   },
+  pg: {
+    host: env.PGHOST,
+    port: env.PGPORT,
+    database: env.PGDATABASE,
+    schema: env.PGSCHEMA,
+    user: env.PGUSER,
+    password: env.PGPASSWORD,
+    pool: {
+      max: env.PGPOOLMAX,
+      connectionTimeoutMillis: env.PGCONNECTIONTIMEOUTMS,
+      idleTimeoutMillis: env.PGIDLETIMEOUTMS,
+    },
+  },
+  log: { level: env.LOG_LEVEL, dir: env.LOG_DIR, body: env.LOG_BODY },
 })

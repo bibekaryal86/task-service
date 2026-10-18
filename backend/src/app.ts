@@ -1,6 +1,8 @@
+import cors from 'cors'
 import express, { type Express } from 'express'
 
-import { isDbReady } from '@/database/mongodb'
+import { config } from '@/config'
+import { isDbReady } from '@/database/postgresdb'
 import { errorHandler } from '@/middleware/errorHandler'
 import { notFound } from '@/middleware/notFound'
 import { requestId } from '@/middleware/requestId'
@@ -12,6 +14,19 @@ export function createApp(): Express {
   const app = express()
 
   app.disable('x-powered-by')
+
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin) return callback(null, true)
+        if (config.cors.origin.includes(origin)) return callback(null, true)
+        return callback(new Error('Not allowed by CORS'))
+      },
+      credentials: true,
+      methods: config.cors.methods,
+      allowedHeaders: config.cors.allowedHeaders,
+    }),
+  )
 
   app.use(requestId)
   app.use(express.json({ limit: '1mb' }))
