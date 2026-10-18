@@ -1,10 +1,12 @@
 import { env } from './env'
 
+import { NODE_ENV_PRODUCTION, NODE_ENV_SANDBOX } from '@/config/constants'
+
 export const config = Object.freeze({
   port: env.PORT,
   env: env.NODE_ENV,
-  isSandbox: env.NODE_ENV === 'sandbox',
-  isProd: env.NODE_ENV === 'production',
+  isSandbox: env.NODE_ENV === NODE_ENV_SANDBOX,
+  isProd: env.NODE_ENV === NODE_ENV_PRODUCTION,
   authApiBaseUrl: env.AUTH_API_BASE_URL,
   cors: {
     origin: env.CORS_ORIGINS.split(',')

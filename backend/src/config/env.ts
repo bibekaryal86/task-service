@@ -1,9 +1,11 @@
 import 'dotenv/config'
 import { z } from 'zod'
 
+import { NODE_ENV_PRODUCTION, NODE_ENV_SANDBOX } from '@/config/constants'
+
 const baseSchema = z.object({
   PORT: z.coerce.number().int().positive().default(7401),
-  NODE_ENV: z.enum(['sandbox', 'production']).default('sandbox'),
+  NODE_ENV: z.enum([NODE_ENV_SANDBOX, NODE_ENV_PRODUCTION]).default(NODE_ENV_SANDBOX),
   AUTH_API_BASE_URL: z.url('Must be a valid URL'),
   CORS_ORIGINS: z.string('Must include CORS Origins'),
   CORS_HEADERS: z.string('Must include CORS Headers'),
@@ -48,7 +50,7 @@ if (!baseConfig.success) {
 const nodeEnv = baseConfig.data.NODE_ENV
 
 const envSpecificConfig =
-  nodeEnv === 'production'
+  nodeEnv === NODE_ENV_PRODUCTION
     ? (() => {
         const result = productionEnvSchema.safeParse(process.env)
 
