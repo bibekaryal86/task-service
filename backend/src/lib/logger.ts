@@ -2,11 +2,11 @@ import path from 'node:path'
 
 import pino, { type Logger, type TransportTargetOptions } from 'pino'
 
-import { config } from '@/config'
+import { env } from '@/config/env'
 
 function buildTransport() {
-  const { level: logLevel, dir: logDir } = config.log
-  const isSandbox = config.isSandbox
+  const { level: logLevel, dir: logDir } = env.log
+  const isSandbox = env.isSandbox
 
   const targets: TransportTargetOptions[] = []
 
@@ -55,7 +55,7 @@ function buildTransport() {
 
 export const logger: Logger = pino(
   {
-    level: config.log.level,
+    level: env.log.level,
     base: { service: 'tasksvc' },
     timestamp: pino.stdTimeFunctions.isoTime,
     redact: {

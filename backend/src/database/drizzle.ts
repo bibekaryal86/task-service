@@ -2,8 +2,8 @@ import type { Logger as DrizzleLogger } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
 
-import { config } from '@/config'
 import { getPoolConfig } from '@/config/db'
+import { env } from '@/config/env'
 import * as schema from '@/database/schema'
 import { childLogger } from '@/lib/logger'
 
@@ -18,7 +18,7 @@ pool.on('error', (err: Error) => {
 
 const drizzleLogger: DrizzleLogger = {
   logQuery(query, params) {
-    if (!config.isSandbox) return
+    if (!env.isSandbox) return
 
     log.debug({ query, params }, 'Drizzle SQL query')
   },

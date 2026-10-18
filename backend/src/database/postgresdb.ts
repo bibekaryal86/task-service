@@ -1,7 +1,7 @@
 import { Pool, type PoolClient, type QueryResult, type QueryResultRow, type QueryConfigValues } from 'pg'
 
-import { config } from '@/config'
 import { getPoolConfig } from '@/config/db'
+import { env } from '@/config/env'
 import { childLogger } from '@/lib/logger'
 
 const log = childLogger('database')
@@ -49,13 +49,13 @@ export async function connectDb(): Promise<void> {
 
       const actualSchema = result.rows[0]?.schema
 
-      if (actualSchema !== config.pg.schema) {
-        throw new Error(`PostgreSQL connected to schema "${actualSchema ?? 'none'}"; expected "${config.pg.schema}"`)
+      if (actualSchema !== env.pg.schema) {
+        throw new Error(`PostgreSQL connected to schema "${actualSchema ?? 'none'}"; expected "${env.pg.schema}"`)
       }
 
       ready = true
 
-      log.info({ schema: config.pg.schema }, 'PostgreSQL connected')
+      log.info({ schema: env.pg.schema }, 'PostgreSQL connected')
     } finally {
       client.release()
     }

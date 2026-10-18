@@ -1,6 +1,6 @@
 import pinoHttp from 'pino-http'
 
-import { config } from '@/config'
+import { env } from '@/config/env'
 import { logger } from '@/lib/logger'
 
 function xHeadersOnly(headers: Record<string, never>) {
@@ -9,7 +9,7 @@ function xHeadersOnly(headers: Record<string, never>) {
 
 const MAX_BODY = 2000
 function xBodyOnly(obj: unknown) {
-  const isLogBody = config.log.body && config.isSandbox
+  const isLogBody = env.log.body && env.isSandbox
   if (!isLogBody) return '[SKIPPED]'
   const str = JSON.stringify(obj)
   return str.length > MAX_BODY ? { _truncated: str.slice(0, MAX_BODY) + '... [TRUNCATED]' } : obj

@@ -52,15 +52,15 @@ const nodeEnv = baseConfig.data.NODE_ENV
 const envSpecificConfig =
   nodeEnv === NODE_ENV_PRODUCTION
     ? (() => {
-        const result = productionEnvSchema.safeParse(process.env)
+        const prodEnvConfig = productionEnvSchema.safeParse(process.env)
 
-        if (!result.success) {
+        if (!prodEnvConfig.success) {
           console.error('Invalid production environment configuration:')
-          console.error(JSON.stringify(z.treeifyError(result.error), null, 2))
+          console.error(JSON.stringify(z.treeifyError(prodEnvConfig.error), null, 2))
           process.exit(1)
         }
 
-        const data = result.data
+        const data = prodEnvConfig.data
 
         return {
           PGHOST: data.PGHOST_PROD,
@@ -75,15 +75,15 @@ const envSpecificConfig =
         }
       })()
     : (() => {
-        const result = sandboxEnvSchema.safeParse(process.env)
+        const sandboxEnvConfig = sandboxEnvSchema.safeParse(process.env)
 
-        if (!result.success) {
+        if (!sandboxEnvConfig.success) {
           console.error('Invalid sandbox environment configuration:')
-          console.error(JSON.stringify(z.treeifyError(result.error), null, 2))
+          console.error(JSON.stringify(z.treeifyError(sandboxEnvConfig.error), null, 2))
           process.exit(1)
         }
 
-        const data = result.data
+        const data = sandboxEnvConfig.data
 
         return {
           PGHOST: data.PGHOST_SANDBOX,
@@ -98,7 +98,40 @@ const envSpecificConfig =
         }
       })()
 
-export const env = {
+const config = {
   ...baseConfig.data,
   ...envSpecificConfig,
 }
+
+export const env = Object.freeze({
+  port: config.PORT,
+  env: config.NODE_ENV,
+  isSandbox: config.NODE_ENV === NODE_ENV_SANDBOX,
+  isProd: config.NODE_ENV === NODE_ENV_PRODUCTION,
+  authApiBaseUrl: config.AUTH_API_BASE_URL,
+  cors: {
+    origin: config.CORS_ORIGINS.split(',')
+      .map((o) => o.trim())
+      .filter(Boolean),
+    methods: config.CORS_METHODS.split(',')
+      .map((m) => m.trim())
+      .filter(Boolean),
+    allowedHeaders: config.CORS_HEADERS.split(',')
+      .map((h) => h.trim())
+      .filter(Boolean),
+  },
+  pg: {
+    host: config.PGHOST,
+    port: config.PGPORT,
+    database: config.PGDATABASE,
+    schema: config.PGSCHEMA,
+    user: config.PGUSER,
+    password: config.PGPASSWORD,
+    pool: {
+      max: config.PGPOOLMAX,
+      connectionTimeoutMillis: config.PGCONNECTIONTIMEOUTMS,
+      idleTimeoutMillis: config.PGIDLETIMEOUTMS,
+    },
+  },
+  log: { level: config.LOG_LEVEL, dir: config.LOG_DIR, body: config.LOG_BODY },
+})

@@ -1,8 +1,8 @@
 import { pgSchema, uuid, varchar, timestamp } from 'drizzle-orm/pg-core'
 
-import { config } from '@/config'
+import { env } from '@/config/env'
 
-const appSchema = pgSchema(config.pg.schema)
+const appSchema = pgSchema(env.pg.schema)
 
 export const users = appSchema.table('users', {
   id: uuid('id').defaultRandom().primaryKey(),

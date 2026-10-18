@@ -1,4 +1,4 @@
-import { config } from '@/config/index'
+import { env } from '@/config/env'
 
 export function getPoolConfig() {
   // const sslValue = process.env.PGSSL?.toLowerCase()
@@ -16,7 +16,7 @@ export function getPoolConfig() {
     user,
     password,
     pool: { max, connectionTimeoutMillis, idleTimeoutMillis },
-  } = config.pg
+  } = env.pg
 
   if (!/^[a-z_][a-z0-9_]{0,62}$/.test(schema)) {
     throw new Error('PostgreSQL schema must be a lowercase identifier of at most 63 characters')
