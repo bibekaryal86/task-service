@@ -1,0 +1,305 @@
+-- Up Migration
+CREATE EXTENSION IF NOT EXISTS citext;
+
+CREATE TYPE recurrence_frequencies AS ENUM (
+    'once',
+    'daily',
+    'weekly',
+    'biweekly',
+    'monthly',
+    'quarterly',
+    'semiannually',
+    'annually'
+);
+
+CREATE TYPE task_instance_status AS ENUM (
+    'pending',
+    'completed',
+    'skipped'
+);
+
+CREATE TYPE notification_type AS ENUM (
+    'manual',
+    'automatic'
+);
+
+CREATE TYPE notification_status AS ENUM (
+    'pending',
+    'sent',
+    'failed',
+    'cancelled'
+);
+
+CREATE TYPE task_priority AS ENUM (
+    'low',
+    'medium',
+    'high',
+    'urgent'
+);
+
+CREATE TYPE task_effort AS ENUM (
+    'small',
+    'medium',
+    'large',
+    'extra_large'
+);
+
+CREATE TYPE audit_action AS ENUM (
+    'created',
+    'updated',
+    'deleted'
+);
+
+CREATE TABLE members
+(
+    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name         VARCHAR(255)                                        NOT NULL UNIQUE,
+    email        CITEXT                                              NOT NULL UNIQUE,
+    timezone     VARCHAR(100)                                        NOT NULL DEFAULT 'UTC',
+    created_at TIMESTAMPTZ                                         NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ                                         NOT NULL DEFAULT now(),
+
+    CONSTRAINT chk_members_email_format CHECK (email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$')
+);
+
+CREATE TABLE tasks (
+   id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    title        TEXT NOT NULL CHECK (char_length(trim(title)) > 0),
+    description  TEXT,
+    recurrence recurrence_frequencies NOT NULL DEFAULT 'once',
+    priority     task_priority NOT NULL DEFAULT 'medium',
+    effort       task_effort NOT NULL DEFAULT 'medium',
+    task_area     TEXT[] NOT NULL DEFAULT '{}',
+    assigned_to BIGINT NOT NULL REFERENCES members (id),
+    start_date TIMESTAMPTZ NOT NULL,
+    end_date TIMESTAMPTZ,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (end_date IS NULL OR end_date > start_date)
+);
+
+CREATE TABLE task_instances (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    task_id BIGINT NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+    due_date TIMESTAMPTZ NOT NULL,
+    assigned_to BIGINT NOT NULL REFERENCES members (id),
+    status task_instance_status NOT NULL DEFAULT 'pending',
+    notes TEXT,
+    original_due_date TIMESTAMPTZ NOT NULL,
+    original_assigned_to BIGINT NOT NULL REFERENCES members (id),
+    completed_by BIGINT REFERENCES members (id),
+    completed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        CHECK (
+            (status = 'completed' AND completed_at IS NOT NULL AND completed_by IS NOT NULL)
+                OR (status != 'completed' AND completed_at IS NULL AND completed_by IS NULL)
+            ),
+    UNIQUE (task_id, original_due_date),
+    UNIQUE (id, task_id)
+);
+
+CREATE TABLE notification_configs (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    task_id BIGINT NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+    lead_time     INTERVAL NOT NULL DEFAULT '0 seconds' CHECK (lead_time >= '0 seconds'),   -- '7 days', '1 day', '2 hours'; 0 = at due time
+    send_time TIME NOT NULL DEFAULT '08:00:00',
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (id, task_id),
+    UNIQUE (task_id, lead_time, send_time)
+);
+
+CREATE TABLE notification_logs (
+   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+   notification_config_id BIGINT,
+   task_id BIGINT NOT NULL,
+   task_instance_id BIGINT NOT NULL,
+   notification_type notification_type NOT NULL,
+   recipient_member_id BIGINT NOT NULL REFERENCES members (id),
+   sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+   status notification_status NOT NULL,
+   message_details TEXT,            -- subject, body, etc.
+    provider_response TEXT,         -- response from the email provider
+   error_details TEXT,
+   attempt_count INTEGER NOT NULL DEFAULT 1,
+   FOREIGN KEY (notification_config_id, task_id) REFERENCES notification_configs (id, task_id),
+   FOREIGN KEY (task_instance_id, task_id) REFERENCES task_instances (id, task_id),
+   CHECK (notification_type = 'manual' OR notification_config_id IS NOT NULL)
+);
+
+CREATE TABLE audit_logs (
+    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    table_name TEXT         NOT NULL,
+    record_id  BIGINT       NOT NULL,
+    action     audit_action NOT NULL,
+    old_data   JSONB,       -- NULL on insert; changed fields only on update; full row on delete
+    new_data   JSONB,       -- full row on insert; changed fields only on update; NULL on delete
+    changed_at TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_audit_logs_record ON audit_logs (table_name, record_id, changed_at);
+CREATE UNIQUE INDEX uq_notification_logs_automatic ON notification_logs (task_instance_id, notification_config_id) WHERE notification_type = 'automatic';
+
+-- VALIDATION FUNCTIONS AND TRIGGERS begin
+-- Validate timezone for members
+CREATE FUNCTION trg_members_validate_timezone() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = NEW.timezone) THEN
+        RAISE EXCEPTION 'Invalid timezone: %', NEW.timezone;
+END IF;
+RETURN NEW;
+END $$;
+
+CREATE TRIGGER members_validate_timezone
+    BEFORE INSERT OR UPDATE OF timezone ON members
+    FOR EACH ROW EXECUTE FUNCTION trg_members_validate_timezone();
+
+CREATE FUNCTION trg_tasks_window_guard() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM task_instances ti
+        WHERE ti.task_id = NEW.id
+          AND (ti.original_due_date < NEW.start_date
+               OR (NEW.end_date IS NOT NULL AND ti.original_due_date > NEW.end_date))
+    ) THEN
+        RAISE EXCEPTION 'Task % has instances outside the new date window', NEW.id;
+END IF;
+RETURN NEW;
+END $$;
+
+CREATE TRIGGER tasks_window_guard
+    BEFORE UPDATE OF start_date, end_date ON tasks
+    FOR EACH ROW EXECUTE FUNCTION trg_tasks_window_guard();
+
+-- Validate task_instances against task window and enforce immutability of certain fields
+CREATE FUNCTION trg_task_instances_validate() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+DECLARE
+t tasks%ROWTYPE;
+BEGIN
+SELECT * INTO t FROM tasks WHERE id = NEW.task_id;
+
+IF NEW.original_due_date < t.start_date
+       OR (t.end_date IS NOT NULL AND NEW.original_due_date > t.end_date) THEN
+        RAISE EXCEPTION
+            'original_due_date % is outside task % window (% .. %)',
+            NEW.original_due_date, t.id, t.start_date, t.end_date;
+END IF;
+    IF TG_OP = 'INSERT' THEN
+        NEW.original_assigned_to := t.assigned_to;
+        NEW.assigned_to := COALESCE(NEW.assigned_to, t.assigned_to);
+ELSE
+        IF NEW.task_id IS DISTINCT FROM OLD.task_id
+           OR NEW.original_due_date IS DISTINCT FROM OLD.original_due_date
+           OR NEW.original_assigned_to IS DISTINCT FROM OLD.original_assigned_to THEN
+            RAISE EXCEPTION
+                'task_id, original_due_date and original_assigned_to are immutable';
+END IF;
+END IF;
+
+RETURN NEW;
+END $$;
+
+CREATE TRIGGER task_instances_validate
+    BEFORE INSERT OR UPDATE ON task_instances
+                         FOR EACH ROW EXECUTE FUNCTION trg_task_instances_validate();
+-- VALIDATION FUNCTIONS AND TRIGGERS end
+
+-- UPDATED_AT TRIGGER begin
+CREATE FUNCTION trg_set_updated_at() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.updated_at := now();
+RETURN NEW;
+END $$;
+
+CREATE TRIGGER members_set_updated_at
+    BEFORE UPDATE ON members
+    FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
+CREATE TRIGGER tasks_set_updated_at
+    BEFORE UPDATE ON tasks
+    FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
+CREATE TRIGGER task_instances_set_updated_at
+    BEFORE UPDATE ON task_instances
+    FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
+CREATE TRIGGER notification_configs_set_updated_at
+    BEFORE UPDATE ON notification_configs
+    FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
+-- UPDATED_AT TRIGGER end
+
+-- AUDIT FUNCTIONS AND TRIGGERS begin
+CREATE FUNCTION trg_audit_row() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+DECLARE
+v_old      JSONB;
+    v_new      JSONB;
+    v_old_diff JSONB;
+    v_new_diff JSONB;
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        INSERT INTO audit_logs (table_name, record_id, action, new_data)
+        VALUES (TG_TABLE_NAME, NEW.id, 'created', to_jsonb(NEW));
+
+    ELSIF TG_OP = 'UPDATE' THEN
+        v_old := to_jsonb(OLD) - 'updated_at';
+        v_new := to_jsonb(NEW) - 'updated_at';
+
+        -- skip no-op updates (updated_at alone doesn't count as a change)
+        IF v_old = v_new THEN
+            RETURN NULL;
+END IF;
+
+SELECT jsonb_object_agg(n.key, v_old -> n.key),
+       jsonb_object_agg(n.key, n.value)
+INTO v_old_diff, v_new_diff
+FROM jsonb_each(v_new) n
+WHERE v_old -> n.key IS DISTINCT FROM n.value;
+
+INSERT INTO audit_logs (table_name, record_id, action, old_data, new_data)
+VALUES (TG_TABLE_NAME, NEW.id, 'updated', v_old_diff, v_new_diff);
+
+ELSE
+        INSERT INTO audit_logs (table_name, record_id, action, old_data)
+        VALUES (TG_TABLE_NAME, OLD.id, 'deleted', to_jsonb(OLD));
+END IF;
+
+RETURN NULL;
+END $$;
+
+CREATE TRIGGER tasks_audit
+    AFTER INSERT OR UPDATE OR DELETE ON tasks
+    FOR EACH ROW EXECUTE FUNCTION trg_audit_row();
+CREATE TRIGGER task_instances_audit
+    AFTER INSERT OR UPDATE OR DELETE ON task_instances
+    FOR EACH ROW EXECUTE FUNCTION trg_audit_row();
+CREATE TRIGGER notification_configs_audit
+    AFTER INSERT OR UPDATE OR DELETE ON notification_configs
+    FOR EACH ROW EXECUTE FUNCTION trg_audit_row();
+-- AUDIT FUNCTIONS AND TRIGGERS end
+
+-- Down Migration
+DROP TABLE audit_logs;
+DROP TABLE notification_logs;
+DROP TABLE notification_configs;
+DROP TABLE task_instances;
+DROP TABLE tasks;
+DROP TABLE members;
+
+DROP TYPE recurrence_frequencies;
+DROP TYPE task_instance_status;
+DROP TYPE notification_status;
+DROP TYPE notification_type;
+DROP TYPE task_priority;
+DROP TYPE task_effort;
+DROP TYPE audit_action;
+
+DROP FUNCTION trg_task_instances_validate;
+DROP FUNCTION trg_tasks_window_guard;
+DROP FUNCTION trg_members_validate_timezone;
+DROP FUNCTION trg_set_updated_at;
+DROP FUNCTION trg_audit_row;
