@@ -27,7 +27,8 @@
     "node-cron": "^4.6.0",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
-    "pino-http": "^11.0.0"
+    "pino-http": "^11.0.0",
+    "task-service-common": "*"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",

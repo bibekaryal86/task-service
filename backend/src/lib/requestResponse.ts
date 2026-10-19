@@ -1,7 +1,11 @@
 import type { Request, RequestHandler, Response } from 'express'
-
-import type { PaginationQuery } from '@/types/request.types'
-import type { ApiResponse, ResponseCrudInfo, ResponsePageInfo, ResponseStatusInfo } from '@/types/response.types'
+import type {
+  ApiResponse,
+  ResponseCrudInfo,
+  ResponsePageInfo,
+  ResponseStatusInfo,
+  PaginationQuery,
+} from 'task-service-common'
 
 export function parsePagination(query: PaginationQuery) {
   const page = Math.max(1, parseInt(query.page ?? '1', 10) || 1)
