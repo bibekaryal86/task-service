@@ -5,34 +5,44 @@
   "type": "module",
   "workspaces": [
     "backend",
-    "frontend"
+    "frontend",
+    "common"
   ],
   "engines": {
     "node": "24"
   },
   "scripts": {
+    "prepare": "npm run build:common",
     "dev": "run-p dev:backend dev:frontend",
+    "dev:common": "npm run dev -w common",
     "dev:backend": "npm run dev -w backend",
     "dev:frontend": "npm run dev -w frontend",
-    "build": "run-p build:backend build:frontend",
+    "build": "npm run build:common && run-p build:backend build:frontend",
+    "build:common": "npm run build -w common",
     "build:backend": "npm run build -w backend",
     "build:frontend": "npm run build -w frontend",
-    "clean": "run-p clean:backend clean:frontend",
+    "clean": "run-p clean:common clean:backend clean:frontend",
+    "clean:common": "npm run clean -w common",
     "clean:backend": "npm run clean -w backend",
     "clean:frontend": "npm run clean -w frontend",
     "prettier": "prettier --check .",
     "prettier:write": "prettier --write .",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "lint:fix": "eslint . --ext ts,tsx --fix",
-    "type-check": "run-p type-check:backend type-check:frontend",
+    "type-check": "npm run build:common && run-p type-check:backend type-check:frontend",
+    "type-check:common": "npm run type-check -w common",
     "type-check:backend": "npm run type-check -w backend",
     "type-check:frontend": "npm run type-check -w frontend",
     "gcp:prepare": "npm run gcp:prepare:backend && npm run gcp:prepare:frontend",
-    "gcp:prepare:backend": "rimraf gcp/backend/dist gcp/backend/package.json gcp/backend/package-lock.json && cpy 'backend/dist/**' gcp/backend/dist && cpy backend/package.json gcp/backend --flat && npm install --package-lock-only --prefix gcp/backend",
+    "gcp:prepare:backend": "rimraf gcp/backend/dist gcp/backend/common gcp/backend/package.json gcp/backend/package-lock.json && cpy 'backend/dist/**' gcp/backend/dist && cpy 'common/dist/**' gcp/backend/common/dist && cpy common/package.json gcp/backend/common --flat && cpy backend/package.json gcp/backend --flat && (cd gcp/backend && npm pkg set dependencies.@task-service/common=file:./common) && npm install --package-lock-only --prefix gcp/backend",
     "gcp:prepare:frontend": "rimraf gcp/frontend/dist && cpy 'frontend/dist/**' gcp/frontend/dist",
     "migrate:up": "npm run migrate:up -w backend",
     "migrate:down": "npm run migrate:down -w backend",
     "migrate:create": "npm run migrate:create -w backend"
+  },
+  "dependencies": {
+    "zod": "^4.6.7",
+    "task-service-common": "*"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
