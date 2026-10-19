@@ -11,8 +11,8 @@
     "gcp-build": "",
     "start": "NODE_ENV=production node dist/server.js",
     "type-check": "tsc --noEmit -p tsconfig.json",
-    "migrate:up": "node-pg-migrate up",
-    "migrate:down": "node-pg-migrate down",
+    "migrate:up": "node scripts/migrate.js up",
+    "migrate:down": "node scripts/migrate.js down",
     "migrate:create": "node-pg-migrate create --migration-file-language sql"
   },
   "dependencies": {
