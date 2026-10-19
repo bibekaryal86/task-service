@@ -1,5 +1,5 @@
 import { createApp } from '@/app'
-import { config } from '@/config'
+import { env } from '@/config/env'
 import { connectDb, disconnectDb } from '@/database/drizzle'
 import { onShutdown } from '@/lib/lifecycle'
 import { logger } from '@/lib/logger'
@@ -7,8 +7,8 @@ import { logger } from '@/lib/logger'
 async function main(): Promise<void> {
   await connectDb()
 
-  const server = createApp().listen(config.port, () => {
-    logger.info({ port: config.port, env: config.env }, 'API listening')
+  const server = createApp().listen(env.port, () => {
+    logger.info({ port: env.port, nodeEnv: env.nodeEnv }, 'API listening')
   })
 
   onShutdown(async () => {

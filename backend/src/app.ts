@@ -1,7 +1,7 @@
 import cors from 'cors'
 import express, { type Express } from 'express'
 
-import { config } from '@/config'
+import { env } from '@/config/env'
 import { isDbReady } from '@/database/drizzle'
 import { errorHandler } from '@/middleware/errorHandler'
 import { notFound } from '@/middleware/notFound'
@@ -19,12 +19,12 @@ export function createApp(): Express {
     cors({
       origin(origin, callback) {
         if (!origin) return callback(null, true)
-        if (config.cors.origin.includes(origin)) return callback(null, true)
+        if (env.cors.origin.includes(origin)) return callback(null, true)
         return callback(new Error('Not allowed by CORS'))
       },
       credentials: true,
-      methods: config.cors.methods,
-      allowedHeaders: config.cors.allowedHeaders,
+      methods: env.cors.methods,
+      allowedHeaders: env.cors.allowedHeaders,
     }),
   )
 

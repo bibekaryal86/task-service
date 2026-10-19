@@ -105,7 +105,7 @@ const config = {
 
 export const env = Object.freeze({
   port: config.PORT,
-  env: config.NODE_ENV,
+  nodeEnv: config.NODE_ENV,
   isSandbox: config.NODE_ENV === NODE_ENV_SANDBOX,
   isProd: config.NODE_ENV === NODE_ENV_PRODUCTION,
   authApiBaseUrl: config.AUTH_API_BASE_URL,
