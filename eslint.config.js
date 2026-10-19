@@ -19,6 +19,7 @@ export default defineConfig([
     'frontend/.vite',
     'frontend/vite.config.ts',
     'eslint.config.js',
+    'backend/scripts/migrate.js',
   ]),
   // Shared TS/JS rules for entire repo
   {
@@ -38,7 +39,7 @@ export default defineConfig([
       },
       parser: tseslint.parser,
       parserOptions: {
-        project: ['./frontend/tsconfig.json', './backend/tsconfig.json'],
+        project: ['./frontend/tsconfig.json', './backend/tsconfig.json', './common/tsconfig.json'],
         tsconfigRootDir: process.cwd(),
         ecmaFeatures: {
           jsx: true,
