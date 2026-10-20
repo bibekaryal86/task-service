@@ -4,6 +4,7 @@ import { MembersController } from '@/api/members/members.controller'
 import { MembersRepository } from '@/api/members/members.repository'
 import { MembersService } from '@/api/members/members.service'
 import { membersCache } from '@/config/cache'
+import { handleRoute } from '@/lib/requestResponse'
 
 const membersRepository = new MembersRepository()
 const membersService = new MembersService(membersRepository, membersCache)
@@ -14,7 +15,7 @@ export const membersRouterV1 = Router()
 // The industry convention is a plural collection name with the id as a sub-path,
 // and the HTTP method says what the action is
 // so no need to do /members/member, just use /members and /members/:id
-membersRouterV1.post('/', membersController.createMember)
-membersRouterV1.get('/', membersController.readMembers)
-membersRouterV1.patch('/:id', membersController.updateMember)
-membersRouterV1.delete('/:id', membersController.deleteMember)
+membersRouterV1.post('/', handleRoute(membersController.createMember))
+membersRouterV1.get('/', handleRoute(membersController.readMembers))
+membersRouterV1.patch('/:id', handleRoute(membersController.updateMember))
+membersRouterV1.delete('/:id', handleRoute(membersController.deleteMember))
