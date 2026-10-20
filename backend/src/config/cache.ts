@@ -1,3 +1,4 @@
+import type { Member } from '@/api/members/members.types'
 import { logger } from '@/lib/logger'
 
 /**
@@ -14,6 +15,10 @@ import { logger } from '@/lib/logger'
  * a mix of old and new entries), and keeps expiry O(1) with no per-entry
  * timestamps or sweeps. If entries ever need to be added independently with
  * their own lifetimes, switch to per-entry TTL.
+ *
+ * Multiple instances: an in-process cache is invisible to other processes.
+ * With more than one server instance, a write on one leaves the others stale until a TTL expires.
+ * If that matters, use a short TTL or a shared cache like Redis.
  */
 
 interface TTLMap<T> {
@@ -83,3 +88,5 @@ function createTTLMap<T>(name: string, max = 1000, ttl = 60 * 60 * 1000): TTLMap
     },
   }
 }
+
+export const membersCache = createTTLMap<Member>('members', 1000, 60 * 60 * 1000) // 1 hour TTL
