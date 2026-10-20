@@ -1,17 +1,21 @@
 import { z } from 'zod'
 
 export const MemberDtoSchema = z.object({
-  id: z.number(),
-  email: z.email(),
-  displayName: z.string().min(1),
-  createdAt: z.iso.datetime(),
+  id: z.number().nonnegative(),
+  name: z.string().min(1),
+  email: z.email().min(1),
+  timezone: z.string().optional().default('UTC'),
+  createdAt: z.iso.datetime().optional(),
+  updatedAt: z.iso.datetime().optional(),
 })
 
 export type MemberDto = z.infer<typeof MemberDtoSchema>
 
-export const CreateMemberRequestSchema = MemberDtoSchema.pick({
+export const MemberCreateRequestSchema = MemberDtoSchema.pick({
+  name: true,
   email: true,
-  displayName: true,
+  timezone: true,
 })
 
-export type CreateMemberRequest = z.infer<typeof CreateMemberRequestSchema>
+export type MemberCreateRequest = z.infer<typeof MemberCreateRequestSchema>
+export type MemberUpdateRequest = z.infer<typeof MemberCreateRequestSchema>

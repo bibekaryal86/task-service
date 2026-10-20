@@ -12,7 +12,6 @@ const log = childLogger('database')
 const pool = new Pool(getPoolConfig())
 
 pool.on('error', (err: Error) => {
-  // Replace with your existing logger.
   log.error({ err }, 'PostgreSQL idle client error')
 })
 
