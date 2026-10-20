@@ -11,11 +11,11 @@ export const MemberDtoSchema = z.object({
 
 export type MemberDto = z.infer<typeof MemberDtoSchema>
 
-export const MemberCreateRequestSchema = MemberDtoSchema.pick({
+export const MemberRequestSchema = MemberDtoSchema.pick({
   name: true,
   email: true,
   timezone: true,
 })
 
-export type MemberCreateRequest = z.infer<typeof MemberCreateRequestSchema>
-export type MemberUpdateRequest = z.infer<typeof MemberCreateRequestSchema>
+export type MemberCreateRequest = z.infer<typeof MemberRequestSchema>
+export type MemberUpdateRequest = z.infer<typeof MemberRequestSchema>
