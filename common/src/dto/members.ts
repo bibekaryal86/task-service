@@ -1,7 +1,9 @@
 import { z } from 'zod'
 
+import { IdStringSchema } from './request'
+
 export const MemberDtoSchema = z.object({
-  id: z.number().nonnegative(),
+  id: IdStringSchema,
   name: z.string().min(1),
   email: z.email().min(1),
   timezone: z.string().optional().default('UTC'),

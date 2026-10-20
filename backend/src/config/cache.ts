@@ -21,19 +21,21 @@ import { logger } from '@/lib/logger'
  * If that matters, use a short TTL or a shared cache like Redis.
  */
 
-interface TTLMap<T> {
-  set(key: string, value: T): void
+type CacheKey = string | number | bigint
+
+interface TTLMap<K extends CacheKey, T> {
+  set(key: K, value: T): void
   getAll(): T[]
-  get(key: string): T | undefined
-  has(key: string): boolean
-  delete(key: string): boolean
+  get(key: K): T | undefined
+  has(key: K): boolean
+  delete(key: K): boolean
   clear(): void
   readonly size: number
   readonly expiresIn: number
 }
 
-function createTTLMap<T>(name: string, max = 1000, ttl = 60 * 60 * 1000): TTLMap<T> {
-  const map = new Map<string, T>()
+function createTTLMap<K extends CacheKey, T>(name: string, max = 1000, ttl = 60 * 60 * 1000): TTLMap<K, T> {
+  const map = new Map<K, T>()
   let expiresAt = Date.now() + ttl
 
   function evictIfExpired(): void {
@@ -89,4 +91,4 @@ function createTTLMap<T>(name: string, max = 1000, ttl = 60 * 60 * 1000): TTLMap
   }
 }
 
-export const membersCache = createTTLMap<Member>('members', 1000, 60 * 60 * 1000) // 1 hour TTL
+export const membersCache = createTTLMap<bigint, Member>('members', 1000, 60 * 60 * 1000)
