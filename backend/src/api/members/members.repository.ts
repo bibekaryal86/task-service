@@ -1,9 +1,10 @@
-import { eq } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
 
 import type { Member, MemberCreate, MemberUpdate } from '@/api/members/members.types'
 import { db } from '@/database/drizzle'
 import type { Repository } from '@/database/repository'
 import { members } from '@/database/schema'
+import { type PaginatedResult } from '@/types'
 
 export class MembersRepository implements Repository<Member, MemberCreate, MemberUpdate, bigint> {
   constructor(private readonly database: typeof db = db) {}
@@ -18,8 +19,36 @@ export class MembersRepository implements Repository<Member, MemberCreate, Membe
     return createdMember
   }
 
+  /** Internal/worker-facing. Full snapshot, served from cache when possible. */
   async readAll(): Promise<Member[]> {
     return this.database.select().from(members)
+  }
+
+  async read(pageNumber: number, perPage: number): Promise<PaginatedResult<Member>> {
+    pageNumber = Math.max(1, pageNumber)
+    perPage = Math.max(1, perPage)
+
+    const [totalItems, data] = await Promise.all([
+      this.database.$count(members),
+      this.database
+        .select()
+        .from(members)
+        .orderBy(asc(members.name), asc(members.id)) // id as tiebreaker keeps pages stable
+        .limit(perPage)
+        .offset((pageNumber - 1) * perPage),
+    ])
+
+    const totalPages = totalItems === 0 ? 0 : Math.ceil(totalItems / perPage)
+
+    return {
+      content: data,
+      pagination: {
+        totalItems,
+        totalPages,
+        pageNumber,
+        perPage,
+      },
+    }
   }
 
   async readOne(_id: bigint): Promise<Member | null> {

@@ -8,6 +8,7 @@ import { notFound } from '@/middleware/notFound'
 import { requestId } from '@/middleware/requestId'
 import { requestLogger } from '@/middleware/requestLogger'
 import { responseBody } from '@/middleware/responseBody'
+import { v1Router } from '@/routes'
 
 /** Builds the Express app without starting it, so tests can import it. */
 export function createApp(): Express {
@@ -42,7 +43,7 @@ export function createApp(): Express {
     })
   })
 
-  // app.use('/api/v1', v1Router)
+  app.use('/api/v1', v1Router)
 
   app.use(notFound)
   app.use(errorHandler)

@@ -8,8 +8,8 @@ import type {
 } from 'task-service-common'
 
 export function parsePagination(query: PaginationQuery) {
-  const page = Math.max(1, parseInt(query.page ?? '1', 10) || 1)
-  const limit = Math.min(100, Math.max(1, parseInt(query.limit ?? '50', 10) || 50))
+  const page = Math.max(1, query.page || 1)
+  const limit = Math.min(1000, query.limit || 100)
   return { page, limit }
 }
 

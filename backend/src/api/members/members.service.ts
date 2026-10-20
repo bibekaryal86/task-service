@@ -3,6 +3,7 @@ import type { MemberCreateRequest, MemberUpdateRequest } from 'task-service-comm
 import { MembersRepository } from '@/api/members/members.repository'
 import type { Member } from '@/api/members/members.types'
 import type { membersCache } from '@/config/cache'
+import type { PaginatedResult } from '@/types'
 
 export class MembersService {
   private loading?: Promise<readonly Member[]> | undefined
@@ -23,7 +24,13 @@ export class MembersService {
     return member
   }
 
-  async readMembers(): Promise<readonly Member[]> {
+  /** Client-facing. Always hits the repo; paginated in the DB. */
+  readMembers(pageNumber: number, perPage: number): Promise<PaginatedResult<Member>> {
+    return this.repo.read(pageNumber, perPage)
+  }
+
+  /** Internal/worker-facing. Full snapshot, served from cache when possible. */
+  async readAllMembers(): Promise<readonly Member[]> {
     const cached = this.cache.getAll()
     if (cached && cached.length > 0) return cached
 
