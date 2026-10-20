@@ -19,7 +19,6 @@ export class MembersRepository implements Repository<Member, MemberCreate, Membe
     return createdMember
   }
 
-  /** Internal/worker-facing. Full snapshot, served from cache when possible. */
   async readAll(): Promise<Member[]> {
     return this.database.select().from(members)
   }
