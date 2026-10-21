@@ -68,6 +68,7 @@ function normalizePgError(pg: PgErrorLike): AppError | undefined {
     case '22001': // string_data_right_truncation
     case '22007': // invalid_datetime_format
     case '22008': // datetime_field_overflow
+    case '22023': // invalid_timezone, from trg_members_validate_timezone
       return new BadRequestError('Invalid value')
     case '40001': // serialization_failure
     case '40P01': // deadlock_detected

@@ -2,7 +2,8 @@ import type { Request, Response } from 'express'
 import {
   type MemberCreateRequest,
   type MemberUpdateRequest,
-  MemberRequestSchema,
+  MemberCreateSchema,
+  MemberUpdateSchema,
   PaginationQuerySchema,
   ParamIdSchema,
 } from 'task-service-common'
@@ -15,7 +16,7 @@ export class MembersController {
   constructor(private readonly service: MembersService) {}
 
   createMember = async (req: Request, _res: Response) => {
-    const dto: MemberCreateRequest = MemberRequestSchema.parse(req.body)
+    const dto: MemberCreateRequest = MemberCreateSchema.parse(req.body)
     const member = await this.service.createMember(dto)
     //return res.json(okResponse(toMemberDTO([member]), { crud: { insertedRowsCount: 1 } }))
     // no need to do res.json here, just return the ApiResponse object, the handleRoute wrapper will do that for you
@@ -31,7 +32,7 @@ export class MembersController {
 
   updateMember = async (req: Request, _res: Response) => {
     const { id } = ParamIdSchema.parse(req.params)
-    const dto: MemberUpdateRequest = MemberRequestSchema.parse(req.body)
+    const dto: MemberUpdateRequest = MemberUpdateSchema.parse(req.body)
     const member = await this.service.updateMember(id, dto)
 
     // if (!member) return res.status(404).json(failResponse('Member not found'))

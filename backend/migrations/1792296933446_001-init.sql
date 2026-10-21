@@ -155,7 +155,7 @@ CREATE FUNCTION trg_members_validate_timezone() RETURNS trigger
     BEGIN
         IF
             NOT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = NEW.timezone) THEN
-            RAISE EXCEPTION 'Invalid timezone: %', NEW.timezone;
+            RAISE EXCEPTION 'Invalid timezone: %', NEW.timezone USING ERRCODE = '22023';
         END IF;
         RETURN NEW;
     END $$;

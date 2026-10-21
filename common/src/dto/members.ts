@@ -2,22 +2,43 @@ import { z } from 'zod'
 
 import { IdStringSchema } from './request'
 
+const TimezoneSchema = z
+  .string()
+  .min(1)
+  .refine((tz) => {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: tz })
+      return true
+    } catch {
+      return false
+    }
+  }, 'Invalid timezone')
+
 export const MemberDtoSchema = z.object({
   id: IdStringSchema,
   name: z.string().min(1),
   email: z.email().min(1),
-  timezone: z.string().optional().default('UTC'),
+  timezone: TimezoneSchema.optional().default('UTC'),
   createdAt: z.iso.datetime().optional(),
   updatedAt: z.iso.datetime().optional(),
 })
 
-export type MemberDto = z.infer<typeof MemberDtoSchema>
+const memberRequestFields = {
+  name: z.string().min(1),
+  email: z.email(),
+  timezone: TimezoneSchema.optional().default('UTC'),
+}
 
-export const MemberRequestSchema = MemberDtoSchema.pick({
-  name: true,
-  email: true,
-  timezone: true,
+export const MemberCreateSchema = z.object({
+  ...memberRequestFields,
+  timezone: memberRequestFields.timezone.default('UTC'),
 })
 
-export type MemberCreateRequest = z.infer<typeof MemberRequestSchema>
-export type MemberUpdateRequest = z.infer<typeof MemberRequestSchema>
+export const MemberUpdateSchema = z
+  .object(memberRequestFields)
+  .partial()
+  .refine((v) => Object.values(v).some((x) => x !== undefined), 'At least one field is required')
+
+export type MemberDto = z.infer<typeof MemberDtoSchema>
+export type MemberCreateRequest = z.infer<typeof MemberCreateSchema>
+export type MemberUpdateRequest = z.infer<typeof MemberUpdateSchema>
