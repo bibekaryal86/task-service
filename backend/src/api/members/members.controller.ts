@@ -36,7 +36,6 @@ export class MembersController {
 
     // if (!member) return res.status(404).json(failResponse('Member not found'))
     if (!member) return failResponse('Member not found...')
-
     // return res.json(okResponse(toMemberDTO([member]), { crud: { updatedRowsCount: 1 } }))
     return okResponse(toMemberDTO([member]), { crud: { updatedRowsCount: 1 } })
   }
