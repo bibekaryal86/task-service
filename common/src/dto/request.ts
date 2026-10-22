@@ -16,3 +16,11 @@ export const ParamIdSchema = z.object({
   id: IdStringSchema.transform((s) => BigInt(s)),
 })
 export type ParamId = z.infer<typeof ParamIdSchema>
+
+export const IncludeHistorySchema = z.object({
+  includeHistory: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+})
+export type IncludeHistory = z.infer<typeof IncludeHistorySchema>

@@ -17,5 +17,6 @@ export const membersRouterV1 = Router()
 // so no need to do /members/member, just use /members and /members/:id
 membersRouterV1.post('/', handleRoute(membersController.createMember))
 membersRouterV1.get('/', handleRoute(membersController.readMembers))
+membersRouterV1.get('/:id', handleRoute(membersController.readMember))
 membersRouterV1.patch('/:id', handleRoute(membersController.updateMember))
 membersRouterV1.delete('/:id', handleRoute(membersController.deleteMember))

@@ -38,6 +38,14 @@ export class MembersService {
     return this.loading
   }
 
+  async readMember(id: bigint, _includeHistory: boolean): Promise<Member | null> {
+    // check if it is in the cache first
+    const cached = this.cache.get(id)
+    if (cached) return cached
+    // if not, read from the repo
+    return this.repo.readOne(id)
+  }
+
   async updateMember(id: bigint, dto: MemberUpdateRequest): Promise<Member | null> {
     const member = await this.repo.update(id, {
       name: dto.name,

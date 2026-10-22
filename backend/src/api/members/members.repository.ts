@@ -50,8 +50,9 @@ export class MembersRepository implements Repository<Member, MemberCreate, Membe
     }
   }
 
-  async readOne(_id: bigint): Promise<Member | null> {
-    throw new Error('MembersRepository.readOne() is not implemented')
+  async readOne(id: bigint): Promise<Member | null> {
+    const [member] = await this.database.select().from(members).where(eq(members.id, id)).limit(1)
+    return member ?? null
   }
 
   async update(id: bigint, changes: MemberUpdate): Promise<Member | null> {
