@@ -1,5 +1,4 @@
-import '@/docs/zod-setup'
-import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi'
+import { extendZodWithOpenApi, OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi'
 import {
   AuditLogDtoSchema,
   IncludeHistorySchema,
@@ -11,10 +10,12 @@ import {
 } from 'task-service-common'
 import { z } from 'zod'
 
+extendZodWithOpenApi(z)
+
 const registry = new OpenAPIRegistry()
 
-const Member = MemberDtoSchema.openapi('Member')
-const AuditLog = AuditLogDtoSchema.openapi('AuditLog')
+const Member = z.object(MemberDtoSchema.shape).openapi('Member')
+const AuditLog = z.object(AuditLogDtoSchema.shape).openapi('AuditLog')
 
 const Metadata = z.record(z.string(), z.unknown())
 const single = <T extends z.ZodType>(data: T) => z.object({ data, metadata: Metadata })
