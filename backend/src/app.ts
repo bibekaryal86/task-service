@@ -3,6 +3,7 @@ import express, { type Express } from 'express'
 
 import { env } from '@/config/env'
 import { isDbReady } from '@/database/drizzle'
+import { mountDocs } from '@/docs'
 import { errorHandler } from '@/middleware/errorHandler'
 import { notFound } from '@/middleware/notFound'
 import { requestId } from '@/middleware/requestId'
@@ -11,7 +12,7 @@ import { responseBody } from '@/middleware/responseBody'
 import { v1Router } from '@/routes'
 
 /** Builds the Express app without starting it, so tests can import it. */
-export function createApp(): Express {
+export async function createApp(): Promise<Express> {
   const app = express()
 
   app.disable('x-powered-by')
@@ -44,6 +45,8 @@ export function createApp(): Express {
   })
 
   app.use('/api/v1', v1Router)
+
+  await mountDocs(app)
 
   app.use(notFound)
   app.use(errorHandler)

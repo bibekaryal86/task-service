@@ -1,0 +1,77 @@
+import '@/docs/zod-setup'
+import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi'
+import {
+  AuditLogDtoSchema,
+  IncludeHistorySchema,
+  MemberCreateSchema,
+  MemberDtoSchema,
+  MemberUpdateSchema,
+  PaginationQuerySchema,
+  ParamIdSchema,
+} from 'task-service-common'
+import { z } from 'zod'
+
+const registry = new OpenAPIRegistry()
+
+const Member = MemberDtoSchema.openapi('Member')
+const AuditLog = AuditLogDtoSchema.openapi('AuditLog')
+
+const Metadata = z.record(z.string(), z.unknown())
+const single = <T extends z.ZodType>(data: T) => z.object({ data, metadata: Metadata })
+const singleWithHistory = <T extends z.ZodType, H extends z.ZodType>(data: T, history: H) =>
+  z.object({ data, history: z.array(history).optional(), metadata: Metadata })
+const list = <T extends z.ZodType>(item: T) => z.object({ data: z.array(item), metadata: Metadata })
+
+const json = (schema: z.ZodType) => ({ 'application/json': { schema } })
+const body = (schema: z.ZodType) => ({ content: json(schema), required: true })
+const NotFound = { description: 'Not found' }
+const BadRequest = { description: 'Validation error' }
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/members',
+  tags: ['Members'],
+  request: { query: PaginationQuerySchema },
+  responses: { 200: { description: 'Paginated members', content: json(list(Member)) } },
+})
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/members',
+  tags: ['Members'],
+  request: { body: body(MemberCreateSchema) },
+  responses: { 201: { description: 'Created', content: json(single(Member)) }, 400: BadRequest },
+})
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/members/{id}',
+  tags: ['Members'],
+  request: { params: ParamIdSchema, query: IncludeHistorySchema },
+  responses: {
+    200: { description: 'Member (history if includeHistory=true)', content: json(singleWithHistory(Member, AuditLog)) },
+    400: BadRequest,
+    404: NotFound,
+  },
+})
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/v1/members/{id}',
+  tags: ['Members'],
+  request: { params: ParamIdSchema, body: body(MemberUpdateSchema) },
+  responses: { 200: { description: 'Updated', content: json(single(Member)) }, 400: BadRequest, 404: NotFound },
+})
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/v1/members/{id}',
+  tags: ['Members'],
+  request: { params: ParamIdSchema },
+  responses: { 200: { description: 'Deleted' }, 404: NotFound },
+})
+
+export const openApiDocument = new OpenApiGeneratorV31(registry.definitions).generateDocument({
+  openapi: '3.1.0',
+  info: { title: 'Task Service API', version: '1.0.0' },
+})
