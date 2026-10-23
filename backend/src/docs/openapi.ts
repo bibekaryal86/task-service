@@ -7,6 +7,7 @@ import {
   MemberUpdateSchema,
   PaginationQuerySchema,
   ParamIdSchema,
+  ResponseMetadataSchema,
 } from 'task-service-common'
 import { z } from 'zod'
 
@@ -14,10 +15,9 @@ extendZodWithOpenApi(z)
 
 const registry = new OpenAPIRegistry()
 
-const Member = z.object(MemberDtoSchema.shape).openapi('Member')
 const AuditLog = z.object(AuditLogDtoSchema.shape).openapi('AuditLog')
+const Metadata = z.object(ResponseMetadataSchema.shape).openapi('Metadata')
 
-const Metadata = z.record(z.string(), z.unknown())
 const single = <T extends z.ZodType>(data: T) => z.object({ data, metadata: Metadata })
 const singleWithHistory = <T extends z.ZodType, H extends z.ZodType>(data: T, history: H) =>
   z.object({ data, history: z.array(history).optional(), metadata: Metadata })
@@ -27,6 +27,8 @@ const json = (schema: z.ZodType) => ({ 'application/json': { schema } })
 const body = (schema: z.ZodType) => ({ content: json(schema), required: true })
 const NotFound = { description: 'Not found' }
 const BadRequest = { description: 'Validation error' }
+
+const Member = z.object(MemberDtoSchema.shape).openapi('Member')
 
 registry.registerPath({
   method: 'get',
