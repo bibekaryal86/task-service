@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { bigint, varchar, timestamp, check, pgSchema } from 'drizzle-orm/pg-core'
+import { bigint, varchar, timestamp, check, pgSchema, pgEnum, pgTable, jsonb, text } from 'drizzle-orm/pg-core'
 import { customType } from 'drizzle-orm/pg-core'
 
 import { env } from '@/config/env'
@@ -11,6 +11,20 @@ const citext = customType<{ data: string }>({
     return 'citext'
   },
 })
+
+export const auditAction = pgEnum('audit_action', ['INSERT', 'UPDATE', 'DELETE'])
+
+export const auditLogs = pgTable('audit_logs', {
+  id: bigint('id', { mode: 'bigint' }).primaryKey().generatedAlwaysAsIdentity(),
+  tableName: text('table_name').notNull(),
+  recordId: bigint('record_id', { mode: 'bigint' }).notNull(),
+  action: auditAction('action').notNull(),
+  oldData: jsonb('old_data'),
+  newData: jsonb('new_data'),
+  changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export type AuditLog = typeof auditLogs.$inferSelect
 
 export const members = appSchema.table(
   'members',

@@ -4,6 +4,8 @@ import { MembersRepository } from '@/api/members/members.repository'
 import type { Member } from '@/api/members/members.types'
 import type { membersCache } from '@/config/cache'
 import type { PaginatedResult } from '@/types'
+import type { AuditLogsRepository } from '@/database/repository/audit'
+import type { AuditLog } from '@/database/schema'
 
 export class MembersService {
   private loading?: Promise<readonly Member[]> | undefined
@@ -11,6 +13,7 @@ export class MembersService {
 
   constructor(
     private readonly repo: MembersRepository,
+    private readonly auditRepo: AuditLogsRepository,
     private readonly cache: typeof membersCache,
   ) {}
 
@@ -38,12 +41,14 @@ export class MembersService {
     return this.loading
   }
 
-  async readMember(id: bigint, _includeHistory: boolean): Promise<Member | null> {
-    // check if it is in the cache first
-    const cached = this.cache.get(id)
-    if (cached) return cached
-    // if not, read from the repo
-    return this.repo.readOne(id)
+  async readMember(id: bigint, includeHistory: boolean): Promise<{ member: Member; history?: AuditLog[] } | null> {
+    const [member, history] = await Promise.all([
+      this.repo.readOne(id),
+      includeHistory ? this.auditRepo.readByRecord('members', id) : undefined,
+    ])
+
+    if (!member) return null
+    return includeHistory ? { member, history: history ?? [] } : { member }
   }
 
   async updateMember(id: bigint, dto: MemberUpdateRequest): Promise<Member | null> {
