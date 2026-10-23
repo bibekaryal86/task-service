@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { AuditLogDtoSchema } from './audit'
 import { IdStringSchema } from './request'
 
 const TimezoneSchema = z
@@ -21,6 +22,7 @@ export const MemberDtoSchema = z.object({
   timezone: TimezoneSchema.optional().default('UTC'),
   createdAt: z.iso.datetime().optional(),
   updatedAt: z.iso.datetime().optional(),
+  history: AuditLogDtoSchema.array().optional().default([]),
 })
 
 const memberRequestFields = {

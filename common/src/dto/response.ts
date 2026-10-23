@@ -32,9 +32,3 @@ export type ApiResponse<T> = {
   data: T[]
   metadata: ResponseMetadata
 }
-
-export type ApiSingleResponse<T, H = never> = {
-  data: T | undefined
-  history?: H[]
-  metadata: ResponseMetadata
-}

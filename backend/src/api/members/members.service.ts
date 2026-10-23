@@ -3,9 +3,9 @@ import type { MemberCreateRequest, MemberUpdateRequest } from 'task-service-comm
 import { MembersRepository } from '@/api/members/members.repository'
 import type { Member } from '@/api/members/members.types'
 import type { membersCache } from '@/config/cache'
-import type { PaginatedResult } from '@/types'
 import type { AuditLogsRepository } from '@/database/repository/audit'
 import type { AuditLog } from '@/database/schema'
+import type { PaginatedResult } from '@/types'
 
 export class MembersService {
   private loading?: Promise<readonly Member[]> | undefined

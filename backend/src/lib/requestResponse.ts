@@ -5,7 +5,6 @@ import type {
   ResponsePageInfo,
   ResponseStatusInfo,
   PaginationQuery,
-  ApiSingleResponse,
 } from 'task-service-common'
 
 export function parsePagination(query: PaginationQuery) {
@@ -47,36 +46,10 @@ export function okResponse<T>(data: T[], meta: MetadataInput = {}): ApiResponse<
   }
 }
 
-/** Success envelope, single with history. Unspecified metadata fields default to zero/empty. */
-export function okSingleResponse<T, H>(data: T, history: H[], meta: MetadataInput = {}): ApiSingleResponse<T, H> {
-  return {
-    data,
-    history,
-    metadata: {
-      responseStatusInfo: emptyStatus(),
-      responseCrudInfo: { ...emptyCrud(), ...meta.crud },
-      responsePageInfo: { ...emptyPage(), ...meta.page },
-    },
-  }
-}
-
 /** Error envelope: empty data, message only. */
 export function failResponse(errMsg: string): ApiResponse<never> {
   return {
     data: [],
-    metadata: {
-      responseStatusInfo: { errMsg },
-      responseCrudInfo: emptyCrud(),
-      responsePageInfo: emptyPage(),
-    },
-  }
-}
-
-/** Error envelope: empty data, message only. */
-export function failSingleResponse(errMsg: string): ApiSingleResponse<never> {
-  return {
-    data: undefined,
-    history: [],
     metadata: {
       responseStatusInfo: { errMsg },
       responseCrudInfo: emptyCrud(),
@@ -92,21 +65,6 @@ export function failSingleResponse(errMsg: string): ApiSingleResponse<never> {
  */
 export const handleRoute =
   <T>(fn: (req: Request, res: Response) => Promise<ApiResponse<T>> | ApiResponse<T>, status?: number): RequestHandler =>
-  async (req, res, next) => {
-    try {
-      const body = await fn(req, res)
-      if (status) res.status(status)
-      res.json(body)
-    } catch (err) {
-      next(err)
-    }
-  }
-
-export const handleRouteSingleResponse =
-  <T, H>(
-    fn: (req: Request, res: Response) => Promise<ApiSingleResponse<T, H>> | ApiSingleResponse<T, H>,
-    status?: number,
-  ): RequestHandler =>
   async (req, res, next) => {
     try {
       const body = await fn(req, res)

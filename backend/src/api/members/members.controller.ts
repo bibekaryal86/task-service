@@ -11,8 +11,8 @@ import {
 
 import { toMemberDTO, toMemberDTOs } from '@/api/members/members.mapper'
 import type { MembersService } from '@/api/members/members.service'
-import { toAuditLogDTO } from '@/database/mapper/audit.mapper'
-import { failSingleResponse, okResponse, okSingleResponse } from '@/lib/requestResponse'
+import { NotFoundError } from '@/errors/httpErrors'
+import { okResponse } from '@/lib/requestResponse'
 
 export class MembersController {
   constructor(private readonly service: MembersService) {}
@@ -22,7 +22,7 @@ export class MembersController {
     const member = await this.service.createMember(dto)
     //return res.json(okResponse(toMemberDTO([member]), { crud: { insertedRowsCount: 1 } }))
     // no need to do res.json here, just return the ApiResponse object, the handleRoute wrapper will do that for you
-    return okSingleResponse(toMemberDTO(member), [], { crud: { insertedRowsCount: 1 } })
+    return okResponse([toMemberDTO(member, [])], { crud: { insertedRowsCount: 1 } })
   }
 
   readMembers = async (req: Request, _res: Response) => {
@@ -36,9 +36,9 @@ export class MembersController {
     const { includeHistory } = IncludeHistorySchema.parse(req.query)
 
     const result = await this.service.readMember(id, includeHistory)
-    if (!result) return failSingleResponse('Member not found')
+    if (!result || !result.member) throw new NotFoundError(`No member found with id ${id}`)
 
-    return okSingleResponse(toMemberDTO(result.member), result.history?.map(toAuditLogDTO) || [])
+    return okResponse([toMemberDTO(result.member, result.history || [])])
   }
 
   updateMember = async (req: Request, _res: Response) => {
@@ -46,15 +46,15 @@ export class MembersController {
     const dto: MemberUpdateRequest = MemberUpdateSchema.parse(req.body)
     const member = await this.service.updateMember(id, dto)
 
-    if (!member) return failSingleResponse('Member not found...')
-    return okSingleResponse(toMemberDTO(member), [], { crud: { updatedRowsCount: 1 } })
+    if (!member) throw new NotFoundError(`No member found with id ${id}`)
+    return okResponse([toMemberDTO(member, [])], { crud: { updatedRowsCount: 1 } })
   }
 
   deleteMember = async (req: Request, _res: Response) => {
     const { id } = ParamIdSchema.parse(req.params)
     const deleted = await this.service.deleteMember(id)
 
-    if (!deleted) return failSingleResponse('Member not found...')
-    return okSingleResponse({}, [], { crud: { deletedRowsCount: 1 } })
+    if (!deleted) throw new NotFoundError(`No member found with id ${id}`)
+    return okResponse([], { crud: { deletedRowsCount: 1 } })
   }
 }

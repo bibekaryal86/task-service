@@ -1,6 +1,5 @@
 import { z } from 'zod'
 
-import { MemberDtoSchema } from './members'
 import { IdStringSchema } from './request'
 
 export const AuditLogDtoSchema = z.object({
@@ -11,7 +10,3 @@ export const AuditLogDtoSchema = z.object({
   changedAt: z.iso.datetime(),
 })
 export type AuditLogDto = z.infer<typeof AuditLogDtoSchema>
-
-export const MemberWithHistoryDtoSchema = MemberDtoSchema.extend({
-  history: z.array(AuditLogDtoSchema).optional(),
-})
