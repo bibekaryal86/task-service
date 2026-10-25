@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { env } from '@/config/env'
 import { AppError, ForbiddenError, UnauthorizedError } from '@/errors'
 import { logger } from '@/lib/logger'
+import { createAxiosClient, ExternalApiError } from '@/utils/axios'
 
 const AuthTokenSchema = z.object({
   platform: z.looseObject({ id: z.number(), platformName: z.string() }),
@@ -17,34 +18,32 @@ export type AuthToken = z.infer<typeof AuthTokenSchema>
 
 const unavailable = () => new AppError(503, 'AUTH_UNAVAILABLE', 'Authentication service unavailable')
 
+const authApi = createAxiosClient({
+  baseURL: env.auth.apiBaseUrl,
+  serviceName: 'authsvc',
+  timeoutMs: 3000,
+})
+
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
 
 export async function validateToken(token: string): Promise<AuthToken> {
-  const url = `${env.auth.apiBaseUrl}/v1/sso/${env.auth.appId}/validate/token`
-
-  let res: Response
-  try {
-    res = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(3000),
-    })
-  } catch (err) {
-    logger.error({ err }, 'Auth service unreachable...')
-    throw unavailable()
-  }
-
-  if (res.status === 401) throw new UnauthorizedError('Invalid or expired token...')
-  if (res.status === 403) throw new ForbiddenError('Token not valid for this platform...')
-  if (!res.ok) {
-    logger.error({ status: res.status }, 'Auth service validate error...')
-    throw unavailable()
-  }
-
   let body: unknown
   try {
-    body = await res.json()
+    body = await authApi.get<unknown>(`/v1/sso/${env.auth.appId}/validate/token`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
   } catch (err) {
-    logger.error({ err }, 'Auth service returned invalid JSON...')
+    if (err instanceof ExternalApiError && err.status === 401) {
+      throw new UnauthorizedError('Invalid or expired token...')
+    }
+    if (err instanceof ExternalApiError && err.status === 403) {
+      throw new ForbiddenError('Token not valid for this platform...')
+    }
+    if (err instanceof ExternalApiError && err.status !== undefined) {
+      logger.error({ status: err.status }, 'Auth service validate error...')
+      throw unavailable()
+    }
+    logger.error({ err }, 'Auth service unreachable...')
     throw unavailable()
   }
 

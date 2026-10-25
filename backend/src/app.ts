@@ -10,8 +10,8 @@ import { authProxy } from '@/middleware/proxy'
 import { requestId } from '@/middleware/requestId'
 import { requestLogger } from '@/middleware/requestLogger'
 import { responseBody } from '@/middleware/responseBody'
-import { v1Router } from '@/routes'
 import { requireAuth } from '@/middleware/security'
+import { v1Router } from '@/routes'
 
 /** Builds the Express app without starting it, so tests can import it. */
 export async function createApp(): Promise<Express> {
