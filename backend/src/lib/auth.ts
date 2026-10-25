@@ -8,7 +8,7 @@ import { logger } from '@/lib/logger'
 
 const AuthTokenSchema = z.object({
   platform: z.looseObject({ id: z.number(), platformName: z.string() }),
-  profile: z.looseObject({ id: z.number(), email: z.string() }).nullish(),
+  profile: z.looseObject({ id: z.number(), email: z.string() }),
   roles: z.array(z.looseObject({ id: z.number(), roleName: z.string() })).default([]),
   permissions: z.array(z.looseObject({ id: z.number(), permissionName: z.string() })).default([]),
   isSuperUser: z.boolean().nullish().default(false),

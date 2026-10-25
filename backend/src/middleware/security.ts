@@ -4,27 +4,19 @@ import { env } from '@/config/env'
 import { ForbiddenError, UnauthorizedError } from '@/errors'
 import { type AuthToken, hashToken, validateToken } from '@/lib/auth'
 
-const SUPERUSER_PERMISSION = 'SUPERUSER'
-
-export interface AuthContext {
-  token: AuthToken
-  userId: number | null
-  email: string | null
-  permissionNames: ReadonlySet<string>
-  isSuperUser: boolean
-}
+const SUPERUSER_PERMISSION = 'TASKSVC_PERMISSION_SUPERUSER'
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
-      auth?: AuthContext
+      auth?: AuthToken
     }
   }
 }
 
 const MAX_ENTRIES = 5000
-const cache = new Map<string, { auth: AuthContext; expiresAt: number }>()
+const cache = new Map<string, { auth: AuthToken; expiresAt: number }>()
 
 function jwtExpMs(token: string): number {
   try {
@@ -53,21 +45,14 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
   cache.delete(key)
 
   const authToken = await validateToken(token)
-  const auth: AuthContext = {
-    token: authToken,
-    userId: authToken.profile?.id ?? null,
-    email: authToken.profile?.email ?? null,
-    permissionNames: new Set(authToken.permissions.map((p) => p.permissionName)),
-    isSuperUser: authToken.isSuperUser === true,
-  }
 
   if (cache.size >= MAX_ENTRIES) {
     const oldest = cache.keys().next().value
     if (oldest !== undefined) cache.delete(oldest)
   }
-  cache.set(key, { auth, expiresAt: Math.min(Date.now() + env.auth.cacheTtlMs, jwtExpMs(token)) })
+  cache.set(key, { auth: authToken, expiresAt: Math.min(Date.now() + env.auth.cacheTtlMs, jwtExpMs(token)) })
 
-  req.auth = auth
+  req.auth = authToken
   next()
 }
 
@@ -75,9 +60,15 @@ export const requirePermission =
   (...required: string[]): RequestHandler =>
   (req, _res, next) => {
     const auth = req.auth
-    if (!auth) throw new UnauthorizedError('Not authenticated')
+    if (!auth) throw new UnauthorizedError('Not authenticated...')
 
-    const has = (p: string) => auth.permissionNames.has(p) || (p === SUPERUSER_PERMISSION && auth.isSuperUser)
-    if (!required.every(has)) throw new ForbiddenError('Insufficient permissions')
+    const has = (p: string) => {
+      console.log(p)
+      console.log(SUPERUSER_PERMISSION)
+      console.log(auth.isSuperUser)
+      return auth.isSuperUser || auth.permissions.some((permission) => permission.permissionName === p)
+    }
+
+    if (!required.some(has)) throw new ForbiddenError('Insufficient permissions...')
     next()
   }
