@@ -4,8 +4,6 @@ import { env } from '@/config/env'
 import { ForbiddenError, UnauthorizedError } from '@/errors'
 import { type AuthToken, hashToken, validateToken } from '@/lib/auth'
 
-const SUPERUSER_PERMISSION = 'TASKSVC_PERMISSION_SUPERUSER'
-
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
@@ -62,12 +60,8 @@ export const requirePermission =
     const auth = req.auth
     if (!auth) throw new UnauthorizedError('Not authenticated...')
 
-    const has = (p: string) => {
-      console.log(p)
-      console.log(SUPERUSER_PERMISSION)
-      console.log(auth.isSuperUser)
-      return auth.isSuperUser || auth.permissions.some((permission) => permission.permissionName === p)
-    }
+    const has = (p: string) =>
+      auth.isSuperUser || auth.permissions.some((permission) => permission.permissionName === p)
 
     if (!required.some(has)) throw new ForbiddenError('Insufficient permissions...')
     next()
