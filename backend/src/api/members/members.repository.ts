@@ -1,6 +1,7 @@
 import { asc, eq } from 'drizzle-orm'
 
 import type { Member, MemberCreate, MemberUpdate } from '@/api/members/members.types'
+import { withActor } from '@/lib/actor'
 import { db } from '@/database/drizzle'
 import type { Repository } from '@/database/repository'
 import { members } from '@/database/schema'
@@ -9,14 +10,12 @@ import { type PaginatedResult } from '@/types'
 export class MembersRepository implements Repository<Member, MemberCreate, MemberUpdate, bigint> {
   constructor(private readonly database: typeof db = db) {}
 
-  async create(member: MemberCreate): Promise<Member> {
-    const [createdMember] = await this.database.insert(members).values(member).returning()
-
-    if (!createdMember) {
-      throw new Error('Failed to create member')
-    }
-
-    return createdMember
+  async create(member: MemberCreate, actorId: number): Promise<Member> {
+    return withActor(actorId, async (tx) => {
+      const [created] = await tx.insert(members).values(member).returning()
+      if (!created) throw new Error('Failed to create member')
+      return created
+    })
   }
 
   async readAll(): Promise<Member[]> {
@@ -55,19 +54,21 @@ export class MembersRepository implements Repository<Member, MemberCreate, Membe
     return member ?? null
   }
 
-  async update(id: bigint, changes: MemberUpdate): Promise<Member | null> {
-    const [updatedMember] = await this.database
-      .update(members)
-      //.set({ ...changes, updatedAt: new Date() }) // updated_at trigger set in DB
-      .set({ ...changes })
-      .where(eq(members.id, id))
-      .returning()
-
-    return updatedMember ?? null
+  async update(id: bigint, changes: MemberUpdate, actorId: number): Promise<Member | null> {
+    return withActor(actorId, async (tx) => {
+      const [updated] = await tx
+        .update(members)
+        .set({ ...changes })
+        .where(eq(members.id, id))
+        .returning()
+      return updated ?? null
+    })
   }
 
-  async delete(id: bigint): Promise<boolean> {
-    const [deletedMember] = await this.database.delete(members).where(eq(members.id, id)).returning({ id: members.id })
-    return deletedMember !== undefined
+  async delete(id: bigint, actorId: number): Promise<boolean> {
+    return withActor(actorId, async (tx) => {
+      const [deleted] = await tx.delete(members).where(eq(members.id, id)).returning({ id: members.id })
+      return deleted !== undefined
+    })
   }
 }

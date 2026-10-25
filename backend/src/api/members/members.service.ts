@@ -17,12 +17,15 @@ export class MembersService {
     private readonly cache: typeof membersCache,
   ) {}
 
-  async createMember(dto: MemberCreateRequest): Promise<Member> {
-    const member = await this.repo.create({
-      name: dto.name,
-      email: dto.email,
-      timezone: dto.timezone,
-    })
+  async createMember(dto: MemberCreateRequest, actorId: number): Promise<Member> {
+    const member = await this.repo.create(
+      {
+        name: dto.name,
+        email: dto.email,
+        timezone: dto.timezone,
+      },
+      actorId,
+    )
     this.invalidate()
     return member
   }
@@ -51,18 +54,22 @@ export class MembersService {
     return includeHistory ? { member, history: history ?? [] } : { member }
   }
 
-  async updateMember(id: bigint, dto: MemberUpdateRequest): Promise<Member | null> {
-    const member = await this.repo.update(id, {
-      name: dto.name,
-      email: dto.email,
-      timezone: dto.timezone,
-    })
+  async updateMember(id: bigint, dto: MemberUpdateRequest, actorId: number): Promise<Member | null> {
+    const member = await this.repo.update(
+      id,
+      {
+        name: dto.name,
+        email: dto.email,
+        timezone: dto.timezone,
+      },
+      actorId,
+    )
     this.invalidate()
     return member
   }
 
-  async deleteMember(id: bigint): Promise<boolean> {
-    const deleted = await this.repo.delete(id)
+  async deleteMember(id: bigint, actorId: number): Promise<boolean> {
+    const deleted = await this.repo.delete(id, actorId)
     if (deleted) this.invalidate()
     return deleted
   }

@@ -22,6 +22,7 @@ export const auditLogs = pgTable('audit_logs', {
   oldData: jsonb('old_data'),
   newData: jsonb('new_data'),
   changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+  changedBy: bigint('changed_by', { mode: 'number' }),
 })
 
 export type AuditLog = typeof auditLogs.$inferSelect
@@ -39,12 +40,14 @@ export const members = appSchema.table(
     })
       .notNull()
       .defaultNow(),
+    createdBy: bigint('created_by', { mode: 'number' }),
     updatedAt: timestamp('updated_at', {
       withTimezone: true,
       mode: 'date',
     })
       .notNull()
       .defaultNow(),
+    updatedBy: bigint('updated_by', { mode: 'number' }),
   },
   (table) => [check('chk_members_email_format', sql`${table.email} ~* '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'`)],
 )

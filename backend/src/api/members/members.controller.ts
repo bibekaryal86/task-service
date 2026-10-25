@@ -12,6 +12,7 @@ import {
 import { toMemberDTO, toMemberDTOs } from '@/api/members/members.mapper'
 import type { MembersService } from '@/api/members/members.service'
 import { NotFoundError } from '@/errors/httpErrors'
+import { getActorId } from '@/lib/actor'
 import { okResponse } from '@/lib/requestResponse'
 
 export class MembersController {
@@ -19,7 +20,7 @@ export class MembersController {
 
   createMember = async (req: Request, _res: Response) => {
     const dto: MemberCreateRequest = MemberCreateSchema.parse(req.body)
-    const member = await this.service.createMember(dto)
+    const member = await this.service.createMember(dto, getActorId(req))
     //return res.json(okResponse(toMemberDTO([member]), { crud: { insertedRowsCount: 1 } }))
     // no need to do res.json here, just return the ApiResponse object, the handleRoute wrapper will do that for you
     return okResponse([toMemberDTO(member, [])], { crud: { insertedRowsCount: 1 } })
@@ -44,7 +45,7 @@ export class MembersController {
   updateMember = async (req: Request, _res: Response) => {
     const { id } = ParamIdSchema.parse(req.params)
     const dto: MemberUpdateRequest = MemberUpdateSchema.parse(req.body)
-    const member = await this.service.updateMember(id, dto)
+    const member = await this.service.updateMember(id, dto, getActorId(req))
 
     if (!member) throw new NotFoundError(`No member found with id ${id}`)
     return okResponse([toMemberDTO(member, [])], { crud: { updatedRowsCount: 1 } })
@@ -52,7 +53,7 @@ export class MembersController {
 
   deleteMember = async (req: Request, _res: Response) => {
     const { id } = ParamIdSchema.parse(req.params)
-    const deleted = await this.service.deleteMember(id)
+    const deleted = await this.service.deleteMember(id, getActorId(req))
 
     if (!deleted) throw new NotFoundError(`No member found with id ${id}`)
     return okResponse([], { crud: { deletedRowsCount: 1 } })

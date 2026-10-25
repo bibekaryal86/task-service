@@ -21,7 +21,9 @@ export const MemberDtoSchema = z.object({
   email: z.email().min(1),
   timezone: TimezoneSchema.optional().default('UTC'),
   createdAt: z.iso.datetime().optional(),
+  createdBy: IdStringSchema.nullable().optional(),
   updatedAt: z.iso.datetime().optional(),
+  updatedBy: IdStringSchema.nullable().optional(),
   history: AuditLogDtoSchema.array().optional().default([]),
 })
 

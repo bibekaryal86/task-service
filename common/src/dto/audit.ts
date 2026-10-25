@@ -8,5 +8,6 @@ export const AuditLogDtoSchema = z.object({
   oldData: z.record(z.string(), z.unknown()).nullable(),
   newData: z.record(z.string(), z.unknown()).nullable(),
   changedAt: z.iso.datetime(),
+  changedBy: IdStringSchema.nullable(),
 })
 export type AuditLogDto = z.infer<typeof AuditLogDtoSchema>

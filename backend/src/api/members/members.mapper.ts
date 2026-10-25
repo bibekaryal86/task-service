@@ -12,6 +12,8 @@ export const toMemberDTO = (entity: Member, auditLogs: AuditLog[]): MemberDto =>
   email: entity.email,
   timezone: entity.timezone,
   createdAt: entity.createdAt.toISOString(),
+  createdBy: entity.createdBy?.toString() ?? null,
   updatedAt: entity.updatedAt.toISOString(),
+  updatedBy: entity.updatedBy?.toString() ?? null,
   history: toAuditLogsDTO(auditLogs),
 })

@@ -57,7 +57,9 @@ CREATE TABLE members
     email      CITEXT       NOT NULL UNIQUE,
     timezone   VARCHAR(100) NOT NULL DEFAULT 'UTC',
     created_at TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    created_by BIGINT,
     updated_at TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_by BIGINT,
 
     CONSTRAINT chk_members_email_format CHECK (email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$')
 );
@@ -75,8 +77,10 @@ CREATE TABLE tasks
     start_date  TIMESTAMPTZ            NOT NULL,
     end_date    TIMESTAMPTZ,
     is_active   BOOLEAN                NOT NULL DEFAULT TRUE,
-    created_at  TIMESTAMPTZ            NOT NULL DEFAULT now(),
-    updated_at  TIMESTAMPTZ            NOT NULL DEFAULT now(),
+    created_at TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    created_by BIGINT,
+    updated_at TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_by BIGINT,
     CHECK (end_date IS NULL OR end_date > start_date)
 );
 
@@ -92,8 +96,10 @@ CREATE TABLE task_instances
     original_assigned_to BIGINT               NOT NULL REFERENCES members (id),
     completed_by         BIGINT REFERENCES members (id),
     completed_at         TIMESTAMPTZ,
-    created_at           TIMESTAMPTZ          NOT NULL DEFAULT now(),
-    updated_at           TIMESTAMPTZ          NOT NULL DEFAULT now(),
+    created_at TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    created_by BIGINT,
+    updated_at TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_by BIGINT,
     CHECK (
         (status = 'completed' AND completed_at IS NOT NULL AND completed_by IS NOT NULL)
             OR (status != 'completed' AND completed_at IS NULL AND completed_by IS NULL)
@@ -109,8 +115,10 @@ CREATE TABLE notification_configs
     lead_time INTERVAL NOT NULL DEFAULT '0 seconds' CHECK (lead_time >= '0 seconds'), -- '7 days', '1 day', '2 hours'; 0 = at due time
     send_time  TIME        NOT NULL DEFAULT '08:00:00',
     is_active  BOOLEAN     NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    created_at TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    created_by BIGINT,
+    updated_at TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_by BIGINT,
     UNIQUE (id, task_id),
     UNIQUE (task_id, lead_time, send_time)
 );
@@ -142,15 +150,16 @@ CREATE TABLE audit_logs
     action     audit_action NOT NULL,
     old_data   JSONB, -- NULL on insert; changed fields only on update; full row on delete
     new_data   JSONB, -- full row on insert; changed fields only on update; NULL on delete
-    changed_at TIMESTAMPTZ  NOT NULL DEFAULT now()
+    changed_at TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    changed_by BIGINT
 );
 
-CREATE INDEX idx_audit_logs_record ON audit_logs (table_name, record_id, changed_at);
+CREATE INDEX idx_audit_logs_record ON audit_logs (table_name, record_id, changed_at DESC, id DESC);
 CREATE UNIQUE INDEX uq_notification_logs_automatic ON notification_logs (task_instance_id, notification_config_id) WHERE notification_type = 'automatic';
 
 -- VALIDATION FUNCTIONS AND TRIGGERS begin
 -- Validate timezone for members
-CREATE FUNCTION trg_members_validate_timezone() RETURNS trigger
+CREATE OR REPLACE FUNCTION trg_members_validate_timezone() RETURNS trigger
     LANGUAGE plpgsql AS $$
     BEGIN
         IF
@@ -160,12 +169,12 @@ CREATE FUNCTION trg_members_validate_timezone() RETURNS trigger
         RETURN NEW;
     END $$;
 
-CREATE TRIGGER members_validate_timezone
+CREATE OR REPLACE TRIGGER members_validate_timezone
     BEFORE INSERT OR UPDATE OF timezone
     ON members
     FOR EACH ROW EXECUTE FUNCTION trg_members_validate_timezone();
 
-CREATE FUNCTION trg_tasks_window_guard() RETURNS trigger
+CREATE OR REPLACE FUNCTION trg_tasks_window_guard() RETURNS trigger
     LANGUAGE plpgsql AS $$
 BEGIN
     IF
@@ -180,13 +189,13 @@ BEGIN
     RETURN NEW;
 END $$;
 
-CREATE TRIGGER tasks_window_guard
+CREATE OR REPLACE TRIGGER tasks_window_guard
     BEFORE UPDATE OF start_date, end_date
     ON tasks
     FOR EACH ROW EXECUTE FUNCTION trg_tasks_window_guard();
 
 -- Validate task_instances against task window and enforce immutability of certain fields
-CREATE FUNCTION trg_task_instances_validate() RETURNS trigger
+CREATE OR REPLACE FUNCTION trg_task_instances_validate() RETURNS trigger
     LANGUAGE plpgsql AS $$
 DECLARE
     t tasks%ROWTYPE;
@@ -214,39 +223,57 @@ BEGIN
     RETURN NEW;
 END $$;
 
-CREATE TRIGGER task_instances_validate
+CREATE OR REPLACE TRIGGER task_instances_validate
     BEFORE INSERT OR UPDATE ON task_instances
     FOR EACH ROW EXECUTE FUNCTION trg_task_instances_validate();
 -- VALIDATION FUNCTIONS AND TRIGGERS end
 
--- UPDATED_AT TRIGGER begin
-CREATE FUNCTION trg_set_updated_at() RETURNS trigger
+-- UPDATED_AT and UPDATED_BY TRIGGER begin
+CREATE OR REPLACE FUNCTION app_user_id() RETURNS BIGINT
+    LANGUAGE sql STABLE AS
+$$
+SELECT NULLIF(current_setting('app.user_id', true), '')::BIGINT
+$$;
+
+CREATE OR REPLACE FUNCTION trg_set_updated_at_by() RETURNS trigger
     LANGUAGE plpgsql AS $$
 BEGIN
-    NEW.updated_at := now();
-    RETURN NEW;
+    IF TG_OP = 'INSERT' THEN
+        NEW.created_by := app_user_id();
+        NEW.updated_by := app_user_id();
+        NEW.created_at := COALESCE(NEW.created_at, now());
+        NEW.updated_at := COALESCE(NEW.updated_at, now());
+    ELSE
+        NEW.created_by := OLD.created_by; -- immutable
+        NEW.created_at := OLD.created_at; -- immutable
+        IF (to_jsonb(NEW) - 'updated_at' - 'updated_by')
+           = (to_jsonb(OLD) - 'updated_at' - 'updated_by') THEN
+            NEW.updated_by := OLD.updated_by; -- no real change
+            NEW.updated_at := OLD.updated_at;
+        ELSE
+            NEW.updated_by := app_user_id();
+            NEW.updated_at := now();
+        END IF;
+    END IF;
+RETURN NEW;
 END $$;
 
-CREATE TRIGGER members_set_updated_at
-    BEFORE UPDATE
-    ON members
-    FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
-CREATE TRIGGER tasks_set_updated_at
-    BEFORE UPDATE
-    ON tasks
-    FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
-CREATE TRIGGER task_instances_set_updated_at
-    BEFORE UPDATE
-    ON task_instances
-    FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
-CREATE TRIGGER notification_configs_set_updated_at
-    BEFORE UPDATE
-    ON notification_configs
-    FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
--- UPDATED_AT TRIGGER end
+CREATE OR REPLACE TRIGGER members_set_updated_at_by
+    BEFORE INSERT OR UPDATE ON members
+        FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at_by();
+CREATE OR REPLACE TRIGGER tasks_set_updated_at_by
+    BEFORE INSERT OR UPDATE ON tasks
+        FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at_by();
+CREATE OR REPLACE TRIGGER task_instances_set_updated_at_by
+    BEFORE INSERT OR UPDATE ON task_instances
+        FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at_by();
+CREATE OR REPLACE TRIGGER notification_configs_set_updated_at_by
+    BEFORE INSERT OR UPDATE ON notification_configs
+        FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at_by();
+-- UPDATED_AT and UPDATED_BY TRIGGER end
 
 -- AUDIT FUNCTIONS AND TRIGGERS begin
-CREATE FUNCTION trg_audit_row() RETURNS trigger
+CREATE OR REPLACE FUNCTION trg_audit_row() RETURNS trigger
     LANGUAGE plpgsql AS $$
 DECLARE
     v_old       JSONB;
@@ -256,29 +283,29 @@ DECLARE
 BEGIN
     IF
         TG_OP = 'INSERT' THEN
-        INSERT INTO audit_logs (table_name, record_id, action, new_data)
-        VALUES (TG_TABLE_NAME, NEW.id, 'created', to_jsonb(NEW));
-    ELSIF
-        TG_OP = 'UPDATE' THEN
-        v_old := to_jsonb(OLD) - 'updated_at';
-        v_new := to_jsonb(NEW) - 'updated_at';
-        -- skip no-op updates (updated_at alone doesn't count as a change)
+            INSERT INTO audit_logs (table_name, record_id, action, new_data, changed_by)
+            VALUES (TG_TABLE_NAME, NEW.id, 'INSERT', to_jsonb(NEW), app_user_id());
+        ELSIF
+            TG_OP = 'UPDATE' THEN
+            v_old := to_jsonb(OLD) - 'updated_at' - 'updated_by';
+            v_new := to_jsonb(NEW) - 'updated_at' - 'updated_by';
+          -- skip no-op updates (updated_at alone doesn't count as a change)
         IF
             v_old = v_new THEN
             RETURN NULL;
         END IF;
 
         SELECT
-            jsonb_object_agg(n.key, v_old - > n.key), jsonb_object_agg(n.key, n.value)
+            jsonb_object_agg(n.key, v_old -> n.key), jsonb_object_agg(n.key, n.value)
         INTO v_old_diff, v_new_diff
         FROM jsonb_each(v_new) n
-        WHERE v_old - > n.key IS DISTINCT FROM n.value;
+        WHERE v_old -> n.key IS DISTINCT FROM n.value;
 
-        INSERT INTO audit_logs (table_name, record_id, action, old_data, new_data)
-        VALUES (TG_TABLE_NAME, NEW.id, 'updated', v_old_diff, v_new_diff);
+        INSERT INTO audit_logs (table_name, record_id, action, old_data, new_data, changed_by)
+        VALUES (TG_TABLE_NAME, NEW.id, 'UPDATE', v_old_diff, v_new_diff, app_user_id());
     ELSE
-        INSERT INTO audit_logs (table_name, record_id, action, old_data)
-        VALUES (TG_TABLE_NAME, OLD.id, 'deleted', to_jsonb(OLD));
+        INSERT INTO audit_logs (table_name, record_id, action, old_data, changed_by)
+        VALUES (TG_TABLE_NAME, OLD.id, 'DELETE', to_jsonb(OLD), app_user_id());
     END IF;
     RETURN NULL;
 END $$;
@@ -316,5 +343,5 @@ DROP TYPE audit_action;
 DROP FUNCTION trg_task_instances_validate;
 DROP FUNCTION trg_tasks_window_guard;
 DROP FUNCTION trg_members_validate_timezone;
-DROP FUNCTION trg_set_updated_at;
+DROP FUNCTION trg_set_updated_at_by;
 DROP FUNCTION trg_audit_row;

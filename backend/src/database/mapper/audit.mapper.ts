@@ -10,4 +10,5 @@ const toAuditLogDTO = (a: AuditLog): AuditLogDto => ({
   oldData: a.oldData as Record<string, unknown> | null,
   newData: a.newData as Record<string, unknown> | null,
   changedAt: a.changedAt.toISOString(),
+  changedBy: a.changedBy?.toString() ?? null,
 })
