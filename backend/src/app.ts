@@ -6,6 +6,7 @@ import { isDbReady } from '@/database/drizzle'
 import { mountDocs } from '@/docs'
 import { errorHandler } from '@/middleware/errorHandler'
 import { notFound } from '@/middleware/notFound'
+import { authProxy } from '@/middleware/proxy'
 import { requestId } from '@/middleware/requestId'
 import { requestLogger } from '@/middleware/requestLogger'
 import { responseBody } from '@/middleware/responseBody'
@@ -31,6 +32,7 @@ export async function createApp(): Promise<Express> {
   )
 
   app.use(requestId)
+  app.use(authProxy)
   app.use(express.json({ limit: '1mb' }))
   app.use(responseBody)
   app.use(requestLogger)
