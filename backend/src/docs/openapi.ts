@@ -15,6 +15,12 @@ extendZodWithOpenApi(z)
 
 const registry = new OpenAPIRegistry()
 
+registry.registerComponent('securitySchemes', 'bearerAuth', {
+  type: 'http',
+  scheme: 'bearer',
+  bearerFormat: 'JWT',
+})
+
 const AuditLog = z.object(AuditLogDtoSchema.shape).openapi('AuditLog')
 const Metadata = z.object(ResponseMetadataSchema.shape).openapi('Metadata')
 

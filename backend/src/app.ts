@@ -11,6 +11,7 @@ import { requestId } from '@/middleware/requestId'
 import { requestLogger } from '@/middleware/requestLogger'
 import { responseBody } from '@/middleware/responseBody'
 import { v1Router } from '@/routes'
+import { requireAuth } from '@/middleware/security'
 
 /** Builds the Express app without starting it, so tests can import it. */
 export async function createApp(): Promise<Express> {
@@ -46,6 +47,7 @@ export async function createApp(): Promise<Express> {
     })
   })
 
+  app.use('/api', requireAuth)
   app.use('/api/v1', v1Router)
 
   await mountDocs(app)

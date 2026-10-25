@@ -7,7 +7,7 @@ import { createProxyMiddleware } from 'http-proxy-middleware'
 import { env } from '@/config/env'
 import { logger } from '@/lib/logger'
 
-const target = new URL(env.authApiBaseUrl)
+const target = new URL(env.auth.apiBaseUrl)
 
 const REQUEST_ID_HEADER = 'x-request-id'
 // restricts charset and length; avoids log/header injection
@@ -27,7 +27,7 @@ function getRequestId(req: IncomingMessage): string {
 }
 
 export const authProxy = createProxyMiddleware({
-  target: env.authApiBaseUrl,
+  target: env.auth.apiBaseUrl,
   pathFilter: '/auth/api',
   pathRewrite: { '^/auth/api': '' },
   changeOrigin: true,

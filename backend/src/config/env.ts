@@ -7,6 +7,8 @@ const baseSchema = z.object({
   PORT: z.coerce.number().int().positive().default(7401),
   NODE_ENV: z.enum([NODE_ENV_SANDBOX, NODE_ENV_PRODUCTION]).default(NODE_ENV_SANDBOX),
   AUTH_API_BASE_URL: z.url('Must be a valid URL'),
+  VITE_TSKSVC_APPID: z.coerce.number().int().positive(),
+  AUTH_CACHE_TTL_MS: z.coerce.number().int().min(0).default(30000),
   CORS_ORIGINS: z.string('Must include CORS Origins'),
   CORS_HEADERS: z.string('Must include CORS Headers'),
   CORS_METHODS: z.string('Must include CORS Methods'),
@@ -108,7 +110,11 @@ export const env = Object.freeze({
   nodeEnv: config.NODE_ENV,
   isSandbox: config.NODE_ENV === NODE_ENV_SANDBOX,
   isProd: config.NODE_ENV === NODE_ENV_PRODUCTION,
-  authApiBaseUrl: config.AUTH_API_BASE_URL,
+  auth: {
+    apiBaseUrl: config.AUTH_API_BASE_URL,
+    appId: config.VITE_TSKSVC_APPID,
+    cacheTtlMs: config.AUTH_CACHE_TTL_MS,
+  },
   cors: {
     origin: config.CORS_ORIGINS.split(',')
       .map((o) => o.trim())
