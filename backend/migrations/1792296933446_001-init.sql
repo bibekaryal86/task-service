@@ -108,6 +108,51 @@ CREATE TABLE task_instances
     UNIQUE (id, task_id)
 );
 
+CREATE TABLE task_items
+(
+    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    task_id     BIGINT      NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+    title       TEXT        NOT NULL CHECK (char_length(trim(title)) > 0),
+    description TEXT,
+    position    INTEGER     NOT NULL DEFAULT 0 CHECK (position >= 0),
+    is_active   BOOLEAN     NOT NULL DEFAULT TRUE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    created_by  BIGINT,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_by  BIGINT,
+    UNIQUE (id, task_id),
+    UNIQUE (task_id, position) DEFERRABLE INITIALLY DEFERRED
+);
+
+CREATE TABLE task_instance_items
+(
+    id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    task_id          BIGINT      NOT NULL,
+    task_instance_id BIGINT      NOT NULL,
+    task_item_id     BIGINT      NOT NULL,
+    title            TEXT        NOT NULL,  -- snapshot of task_items.title
+    position         INTEGER     NOT NULL,  -- snapshot of task_items.position
+    is_completed     BOOLEAN     NOT NULL DEFAULT FALSE,
+    notes            TEXT,
+    completed_by     BIGINT REFERENCES members (id),
+    completed_at     TIMESTAMPTZ,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    created_by       BIGINT,
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_by       BIGINT,
+    FOREIGN KEY (task_instance_id, task_id) REFERENCES task_instances (id, task_id) ON DELETE CASCADE,
+    FOREIGN KEY (task_item_id, task_id) REFERENCES task_items (id, task_id),
+    CONSTRAINT chk_task_instance_items_completion CHECK (
+        (is_completed AND completed_at IS NOT NULL AND completed_by IS NOT NULL)
+            OR (NOT is_completed AND completed_at IS NULL AND completed_by IS NULL)
+        ),
+    UNIQUE (task_instance_id, task_item_id)
+);
+
+CREATE INDEX idx_task_items_task ON task_items (task_id, position);
+CREATE INDEX idx_task_instance_items_instance ON task_instance_items (task_instance_id, position);
+CREATE INDEX idx_task_instance_items_item ON task_instance_items (task_item_id);
+
 CREATE TABLE notification_configs
 (
     id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -226,6 +271,51 @@ END $$;
 CREATE OR REPLACE TRIGGER task_instances_validate
     BEFORE INSERT OR UPDATE ON task_instances
     FOR EACH ROW EXECUTE FUNCTION trg_task_instances_validate();
+
+-- Validate task_instances can't be closed with open tasks
+CREATE OR REPLACE FUNCTION trg_task_instances_items_guard() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.status = 'completed'
+       AND (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM 'completed')
+       AND EXISTS (SELECT 1
+                   FROM task_instance_items i
+                   WHERE i.task_instance_id = NEW.id
+                     AND NOT i.is_completed) THEN
+        RAISE EXCEPTION 'Task instance % has incomplete items', NEW.id
+            USING ERRCODE = '23514', CONSTRAINT = 'chk_task_instance_all_items_completed';
+    END IF;
+RETURN NEW;
+END $$;
+
+CREATE OR REPLACE TRIGGER task_instances_items_guard
+    BEFORE INSERT OR UPDATE OF status ON task_instances
+    FOR EACH ROW EXECUTE FUNCTION trg_task_instances_items_guard();
+
+-- Validate task_items on completed tasks can't be updated
+CREATE OR REPLACE FUNCTION trg_task_instance_items_guard() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+DECLARE
+    v_status task_instance_status;
+BEGIN
+    IF NOT NEW.is_completed THEN
+        SELECT status INTO v_status
+        FROM task_instances
+        WHERE id = NEW.task_instance_id
+        FOR SHARE;
+
+        IF v_status = 'completed' THEN
+            RAISE EXCEPTION 'Task instance % is completed; reopen it before adding or reopening items',
+                NEW.task_instance_id
+                USING ERRCODE = '23514', CONSTRAINT = 'chk_task_instance_items_instance_open';
+        END IF;
+    END IF;
+RETURN NEW;
+END $$;
+
+CREATE OR REPLACE TRIGGER task_instance_items_guard
+    BEFORE INSERT OR UPDATE OF is_completed ON task_instance_items
+    FOR EACH ROW EXECUTE FUNCTION trg_task_instance_items_guard();
 -- VALIDATION FUNCTIONS AND TRIGGERS end
 
 -- UPDATED_AT and UPDATED_BY TRIGGER begin
@@ -269,6 +359,12 @@ CREATE OR REPLACE TRIGGER task_instances_set_updated_at_by
         FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at_by();
 CREATE OR REPLACE TRIGGER notification_configs_set_updated_at_by
     BEFORE INSERT OR UPDATE ON notification_configs
+        FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at_by();
+CREATE OR REPLACE TRIGGER task_items_set_updated_at_by
+    BEFORE INSERT OR UPDATE ON task_items
+        FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at_by();
+CREATE OR REPLACE TRIGGER task_instance_items_set_updated_at_by
+    BEFORE INSERT OR UPDATE ON task_instance_items
         FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at_by();
 -- UPDATED_AT and UPDATED_BY TRIGGER end
 
@@ -322,12 +418,20 @@ CREATE TRIGGER task_instances_audit
 CREATE TRIGGER notification_configs_audit
     AFTER INSERT OR UPDATE OR DELETE ON notification_configs
     FOR EACH ROW EXECUTE FUNCTION trg_audit_row();
+CREATE TRIGGER task_items_audit
+    AFTER INSERT OR UPDATE OR DELETE ON task_items
+    FOR EACH ROW EXECUTE FUNCTION trg_audit_row();
+CREATE TRIGGER task_instance_items_audit
+    AFTER INSERT OR UPDATE OR DELETE ON task_instance_items
+    FOR EACH ROW EXECUTE FUNCTION trg_audit_row();
 -- AUDIT FUNCTIONS AND TRIGGERS end
 
 -- Down Migration
 DROP TABLE audit_logs;
 DROP TABLE notification_logs;
 DROP TABLE notification_configs;
+DROP TABLE task_instance_items;
+DROP TABLE task_items;
 DROP TABLE task_instances;
 DROP TABLE tasks;
 DROP TABLE members;
