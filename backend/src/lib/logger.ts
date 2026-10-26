@@ -15,7 +15,7 @@ function buildTransport() {
     isSandbox
       ? {
           target: 'pino-pretty',
-          level: logLevel,
+          level: 'debug',
           options: {
             colorize: true,
             translateTime: 'SYS:HH:MM:ss',
@@ -33,7 +33,7 @@ function buildTransport() {
   if (isSandbox && logDir) {
     targets.push({
       target: 'pino/file',
-      level: logLevel,
+      level: 'debug',
       options: {
         destination: path.join(logDir, 'app.log'),
         mkdir: true,

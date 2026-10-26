@@ -1,10 +1,10 @@
 import { asc, eq } from 'drizzle-orm'
 
 import type { Member, MemberCreate, MemberUpdate } from '@/api/members/members.types'
-import { withActor } from '@/lib/actor'
 import { db } from '@/database/drizzle'
 import type { Repository } from '@/database/repository'
 import { members } from '@/database/schema'
+import { withActor } from '@/lib/actor'
 import { type PaginatedResult } from '@/types'
 
 export class MembersRepository implements Repository<Member, MemberCreate, MemberUpdate, bigint> {

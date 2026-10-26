@@ -45,9 +45,9 @@ CREATE TYPE task_effort AS ENUM (
 );
 
 CREATE TYPE audit_action AS ENUM (
-    'created',
-    'updated',
-    'deleted'
+    'INSERT',
+    'UPDATE',
+    'DELETE'
 );
 
 CREATE TABLE members

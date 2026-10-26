@@ -16,6 +16,18 @@ const AuthTokenSchema = z.object({
 })
 export type AuthToken = z.infer<typeof AuthTokenSchema>
 
+const ProfileListSchema = z.object({
+  profiles: z.array(
+    z.looseObject({
+      id: z.number(),
+      firstName: z.string().nullish(),
+      lastName: z.string().nullish(),
+      email: z.string(),
+    }),
+  ),
+})
+export type ProfileList = z.infer<typeof ProfileListSchema>
+
 const unavailable = () => new AppError(503, 'AUTH_UNAVAILABLE', 'Authentication service unavailable')
 
 const authApi = createAxiosClient({
@@ -50,6 +62,35 @@ export async function validateToken(token: string): Promise<AuthToken> {
   const parsed = AuthTokenSchema.safeParse(body)
   if (!parsed.success) {
     logger.error({ issues: parsed.error.issues }, 'Unexpected AuthToken shape...')
+    throw unavailable()
+  }
+  return parsed.data
+}
+
+export async function listProfiles(token: string): Promise<ProfileList> {
+  let body: unknown
+  try {
+    body = await authApi.get<unknown>(`/v1/sso/${env.auth.appId}/ba_profiles/list`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  } catch (err) {
+    if (err instanceof ExternalApiError && err.status === 401) {
+      throw new UnauthorizedError('Invalid or expired token...')
+    }
+    if (err instanceof ExternalApiError && err.status === 403) {
+      throw new ForbiddenError('Token not valid for this platform...')
+    }
+    if (err instanceof ExternalApiError && err.status !== undefined) {
+      logger.error({ status: err.status }, 'Auth service validate error...')
+      throw unavailable()
+    }
+    logger.error({ err }, 'Auth service unreachable...')
+    throw unavailable()
+  }
+
+  const parsed = ProfileListSchema.safeParse(body)
+  if (!parsed.success) {
+    logger.error({ issues: parsed.error.issues }, 'Unexpected Profiles List shape...')
     throw unavailable()
   }
   return parsed.data
