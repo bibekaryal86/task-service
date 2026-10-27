@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 
 import { z } from 'zod'
 
+import { usersCache } from '@/config/cache'
 import { env } from '@/config/env'
 import { AppError, ForbiddenError, UnauthorizedError } from '@/errors'
 import { logger } from '@/lib/logger'
@@ -14,18 +15,20 @@ const AuthTokenSchema = z.object({
   permissions: z.array(z.looseObject({ id: z.number(), permissionName: z.string() })).default([]),
   isSuperUser: z.boolean().nullish().default(false),
 })
-export type AuthToken = z.infer<typeof AuthTokenSchema>
 
-const ProfileListSchema = z.object({
-  profiles: z.array(
-    z.looseObject({
-      id: z.number(),
-      firstName: z.string().nullish(),
-      lastName: z.string().nullish(),
-      email: z.string(),
-    }),
-  ),
+export const ProfileSchema = z.looseObject({
+  id: z.number(),
+  firstName: z.string(),
+  lastName: z.string(),
+  email: z.string(),
 })
+
+export const ProfileListSchema = z.object({
+  profiles: z.array(ProfileSchema),
+})
+
+export type AuthToken = z.infer<typeof AuthTokenSchema>
+export type Profile = z.infer<typeof ProfileSchema>
 export type ProfileList = z.infer<typeof ProfileListSchema>
 
 const unavailable = () => new AppError(503, 'AUTH_UNAVAILABLE', 'Authentication service unavailable')
@@ -81,6 +84,23 @@ export async function validateToken(token: string): Promise<AuthToken> {
   return requestAuth(`/v1/sso/${env.auth.appId}/validate/token`, token, AuthTokenSchema, 'validateToken')
 }
 
-export async function listProfiles(token: string): Promise<ProfileList> {
-  return requestAuth(`/v1/sso/${env.auth.appId}/ba_profiles/list`, token, ProfileListSchema, 'listProfiles')
+export async function listProfiles(token: string): Promise<Profile[]> {
+  try {
+    if (usersCache.size > 0) {
+      return usersCache.getAll()
+    }
+
+    const result = await requestAuth(
+      `/v1/sso/${env.auth.appId}/ba_profiles/list`,
+      token,
+      ProfileListSchema,
+      'listProfiles',
+    )
+
+    result.profiles.map((p) => usersCache.set(p.id, p))
+    return result.profiles
+  } catch {
+    // eat exception, this should be not breaking
+    return []
+  }
 }

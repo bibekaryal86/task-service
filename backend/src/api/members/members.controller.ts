@@ -13,7 +13,9 @@ import { toMemberDTO, toMemberDTOs } from '@/api/members/members.mapper'
 import type { MembersService } from '@/api/members/members.service'
 import { NotFoundError } from '@/errors/httpErrors'
 import { getActorId } from '@/lib/actor'
+import { listProfiles } from '@/lib/auth'
 import { okResponse } from '@/lib/requestResponse'
+import { extractBearer } from '@/middleware/security'
 
 export class MembersController {
   constructor(private readonly service: MembersService) {}
@@ -23,7 +25,7 @@ export class MembersController {
     const member = await this.service.createMember(dto, getActorId(req))
     //return res.json(okResponse(toMemberDTO([member]), { crud: { insertedRowsCount: 1 } }))
     // no need to do res.json here, just return the ApiResponse object, the handleRoute wrapper will do that for you
-    return okResponse([toMemberDTO(member, [])], { crud: { insertedRowsCount: 1 } })
+    return okResponse([toMemberDTO(member, [], [])], { crud: { insertedRowsCount: 1 } })
   }
 
   readMembers = async (req: Request, _res: Response) => {
@@ -39,7 +41,10 @@ export class MembersController {
     const result = await this.service.readMember(id, includeHistory)
     if (!result || !result.member) throw new NotFoundError(`No member found with id ${id}`)
 
-    return okResponse([toMemberDTO(result.member, result.history || [])])
+    const token = extractBearer(req.headers.authorization) || 'token_error'
+    const profiles = await listProfiles(token)
+
+    return okResponse([toMemberDTO(result.member, result.history || [], profiles)])
   }
 
   updateMember = async (req: Request, _res: Response) => {
@@ -48,7 +53,7 @@ export class MembersController {
     const member = await this.service.updateMember(id, dto, getActorId(req))
 
     if (!member) throw new NotFoundError(`No member found with id ${id}`)
-    return okResponse([toMemberDTO(member, [])], { crud: { updatedRowsCount: 1 } })
+    return okResponse([toMemberDTO(member, [], [])], { crud: { updatedRowsCount: 1 } })
   }
 
   deleteMember = async (req: Request, _res: Response) => {

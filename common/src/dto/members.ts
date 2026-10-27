@@ -22,8 +22,10 @@ export const MemberDtoSchema = z.object({
   timezone: TimezoneSchema.optional().default('UTC'),
   createdAt: z.iso.datetime().optional(),
   createdBy: IdStringSchema.nullable().optional(),
+  createdByUser: z.string().nullable().default(''),
   updatedAt: z.iso.datetime().optional(),
   updatedBy: IdStringSchema.nullable().optional(),
+  updatedByUser: z.string().nullable().default(''),
   history: AuditLogDtoSchema.array().optional().default([]),
 })
 

@@ -25,7 +25,7 @@ function jwtExpMs(token: string): number {
   }
 }
 
-const extractBearer = (header: string | undefined) => header?.match(/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/i)?.[1]
+export const extractBearer = (header: string | undefined) => header?.match(/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/i)?.[1]
 
 export const requireAuth: RequestHandler = async (req, res, next) => {
   const token = extractBearer(req.headers.authorization)

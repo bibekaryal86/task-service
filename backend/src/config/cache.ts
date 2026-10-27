@@ -1,4 +1,5 @@
 import type { Member } from '@/api/members/members.types'
+import type { Profile } from '@/lib/auth'
 import { logger } from '@/lib/logger'
 
 /**
@@ -92,3 +93,4 @@ function createTTLMap<K extends CacheKey, T>(name: string, max = 1000, ttl = 60 
 }
 
 export const membersCache = createTTLMap<bigint, Member>('members', 1000, 60 * 60 * 1000)
+export const usersCache = createTTLMap<number, Profile>('profiles', 1000, 60 * 60 * 1000)
