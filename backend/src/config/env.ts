@@ -9,6 +9,8 @@ const baseSchema = z.object({
   AUTH_API_BASE_URL: z.url('Must be a valid URL'),
   VITE_TSKSVC_APPID: z.coerce.number().int().positive(),
   AUTH_CACHE_TTL_MS: z.coerce.number().int().min(0).default(30000),
+  AUTHSVC_BASIC_USER: z.string('Must include authsvc user'),
+  AUTHSVC_BASIC_PWD: z.string('Must include authsvc password'),
   CORS_ORIGINS: z.string('Must include CORS Origins'),
   CORS_HEADERS: z.string('Must include CORS Headers'),
   CORS_METHODS: z.string('Must include CORS Methods'),
@@ -112,6 +114,8 @@ export const env = Object.freeze({
   isProd: config.NODE_ENV === NODE_ENV_PRODUCTION,
   auth: {
     apiBaseUrl: config.AUTH_API_BASE_URL,
+    basicUser: config.AUTHSVC_BASIC_USER,
+    basicPassword: config.AUTHSVC_BASIC_PWD,
     appId: config.VITE_TSKSVC_APPID,
     cacheTtlMs: config.AUTH_CACHE_TTL_MS,
   },

@@ -15,9 +15,9 @@ export const toMemberDTO = (entity: Member, auditLogs: AuditLog[], profiles: Pro
   timezone: entity.timezone,
   createdAt: entity.createdAt.toISOString(),
   createdBy: entity.createdBy?.toString() ?? null,
+  createdByUser: entity.createdBy ? getProfileUser(entity.createdBy, profiles) : null,
   updatedAt: entity.updatedAt.toISOString(),
   updatedBy: entity.updatedBy?.toString() ?? null,
-  history: toAuditLogsDTO(auditLogs, profiles),
-  createdByUser: entity.createdBy ? getProfileUser(entity.createdBy, profiles) : null,
   updatedByUser: entity.updatedBy ? getProfileUser(entity.updatedBy, profiles) : null,
+  history: toAuditLogsDTO(auditLogs, profiles),
 })

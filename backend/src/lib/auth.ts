@@ -41,16 +41,21 @@ const authApi = createAxiosClient({
 
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
 
-const getAuthHeaders = (token: string) => ({
-  Authorization: `Bearer ${token}`,
+const getAuthHeaders = (authType: string, token: string) => ({
+  Authorization: `${authType} ${token}`,
 })
 
-async function requestAuth<T>(path: string, token: string, schema: z.ZodType<T>, operation: string): Promise<T> {
+async function requestAuth<T>(
+  path: string,
+  authHeader: { Authorization: string },
+  schema: z.ZodType<T>,
+  operation: string,
+): Promise<T> {
   let body: unknown
 
   try {
     body = await authApi.get<unknown>(path, {
-      headers: getAuthHeaders(token),
+      headers: authHeader,
     })
   } catch (err) {
     if (err instanceof ExternalApiError) {
@@ -81,18 +86,21 @@ async function requestAuth<T>(path: string, token: string, schema: z.ZodType<T>,
 }
 
 export async function validateToken(token: string): Promise<AuthToken> {
-  return requestAuth(`/v1/sso/${env.auth.appId}/validate/token`, token, AuthTokenSchema, 'validateToken')
+  const authHeader = getAuthHeaders('Bearer', token)
+  return requestAuth(`/v1/sso/${env.auth.appId}/validate/token`, authHeader, AuthTokenSchema, 'validateToken')
 }
 
-export async function listProfiles(token: string): Promise<Profile[]> {
+export async function listProfiles(): Promise<Profile[]> {
   try {
     if (usersCache.size > 0) {
       return usersCache.getAll()
     }
 
+    const token = Buffer.from(`${env.auth.basicUser}:${env.auth.basicPassword}`).toString('base64')
+    const authHeader = getAuthHeaders('Basic', token)
     const result = await requestAuth(
       `/v1/sso/${env.auth.appId}/ba_profiles/list`,
-      token,
+      authHeader,
       ProfileListSchema,
       'listProfiles',
     )

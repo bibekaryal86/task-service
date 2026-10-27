@@ -15,7 +15,6 @@ import { NotFoundError } from '@/errors/httpErrors'
 import { getActorId } from '@/lib/actor'
 import { listProfiles } from '@/lib/auth'
 import { okResponse } from '@/lib/requestResponse'
-import { extractBearer } from '@/middleware/security'
 
 export class MembersController {
   constructor(private readonly service: MembersService) {}
@@ -38,13 +37,11 @@ export class MembersController {
     const { id } = ParamIdSchema.parse(req.params)
     const { includeHistory } = IncludeHistorySchema.parse(req.query)
 
-    const result = await this.service.readMember(id, includeHistory)
+    const [result, profiles] = await Promise.all([this.service.readMember(id, includeHistory), listProfiles()])
+
     if (!result || !result.member) throw new NotFoundError(`No member found with id ${id}`)
 
-    const token = extractBearer(req.headers.authorization) || 'token_error'
-    const profiles = await listProfiles(token)
-
-    return okResponse([toMemberDTO(result.member, result.history || [], profiles)])
+    return okResponse([toMemberDTO(result.member, result.history, profiles)])
   }
 
   updateMember = async (req: Request, _res: Response) => {

@@ -44,14 +44,14 @@ export class MembersService {
     return this.loading
   }
 
-  async readMember(id: bigint, includeHistory: boolean): Promise<{ member: Member; history?: AuditLog[] } | null> {
+  async readMember(id: bigint, includeHistory: boolean): Promise<{ member: Member; history: AuditLog[] } | null> {
     const [member, history] = await Promise.all([
       this.repo.readOne(id),
-      includeHistory ? this.auditRepo.readByRecord('members', id) : undefined,
+      includeHistory ? this.auditRepo.readByRecord('members', id) : [],
     ])
 
     if (!member) return null
-    return includeHistory ? { member, history: history ?? [] } : { member }
+    return { member, history }
   }
 
   async updateMember(id: bigint, dto: MemberUpdateRequest, actorId: number): Promise<Member | null> {
