@@ -59,9 +59,9 @@ export type TaskEffort = keyof typeof taskEfforts
 export const TaskEffortSchema = z.enum(keysOf(taskEfforts))
 
 export const auditActions = {
-  created: 'Record created',
-  updated: 'Record updated',
-  deleted: 'Record deleted',
+  INSERT: 'Record created',
+  UPDATE: 'Record updated',
+  DELETE: 'Record deleted',
 } as const
 export type AuditAction = keyof typeof auditActions
 export const AuditActionSchema = z.enum(keysOf(auditActions))
