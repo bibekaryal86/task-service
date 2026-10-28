@@ -103,7 +103,7 @@ export const TaskInstanceItemDtoSchema = z.object({
   taskItem: TaskItemDtoSchema.nullable().optional(),
   title: z.string().min(1),
   position: z.number().min(1),
-  isCompleted: z.boolean().default(false),
+  isCompleted: z.boolean(),
   notes: z.string().optional().default(''),
   completedBy: IdStringSchema.nullable().optional(),
   completedAt: z.iso.datetime().optional(),
@@ -122,7 +122,7 @@ const taskInstanceItemRequestFields = {
   taskItemId: IdStringSchema,
   title: z.string().min(1),
   position: z.number().min(1),
-  isCompleted: z.boolean().default(false),
+  isCompleted: z.boolean(),
   notes: z.string().optional().default(''),
 }
 

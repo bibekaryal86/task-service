@@ -12,7 +12,7 @@ export const NotificationConfigDtoSchema = z.object({
   task: TaskDtoSchema.nullable().optional(),
   leadTime: z.string().min(1),
   sendTime: z.iso.time(),
-  isActive: z.boolean().default(true),
+  isActive: z.boolean(),
   createdAt: z.iso.datetime(),
   createdBy: IdStringSchema.nullable().optional(),
   createdByUser: z.string().nullable().default(''),
@@ -26,7 +26,7 @@ const notificationConfigRequestFields = {
   taskId: IdStringSchema,
   leadTime: z.string().min(1),
   sendTime: z.string().min(1),
-  isActive: z.boolean().default(true),
+  isActive: z.boolean(),
 }
 
 export const NotificationLogDtoSchema = z.object({

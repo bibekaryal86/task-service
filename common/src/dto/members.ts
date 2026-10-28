@@ -19,7 +19,7 @@ export const MemberDtoSchema = z.object({
   id: IdStringSchema,
   name: z.string().min(1),
   email: z.email().min(1),
-  timezone: TimezoneSchema.optional().default('UTC'),
+  timezone: TimezoneSchema,
   createdAt: z.iso.datetime(),
   createdBy: IdStringSchema.nullable().optional(),
   createdByUser: z.string().nullable().default(''),
@@ -32,12 +32,11 @@ export const MemberDtoSchema = z.object({
 const memberRequestFields = {
   name: z.string().min(1),
   email: z.email(),
-  timezone: TimezoneSchema.optional().default('UTC'),
+  timezone: TimezoneSchema,
 }
 
 export const MemberCreateSchema = z.object({
   ...memberRequestFields,
-  timezone: memberRequestFields.timezone.default('UTC'),
 })
 
 export const MemberUpdateSchema = z
