@@ -2,18 +2,21 @@ import { z } from 'zod'
 
 import { AuditLogDtoSchema } from './audit'
 import { NotificationStatusSchema, NotificationTypeSchema } from './enums'
+import { MemberDtoSchema } from './members'
 import { IdStringSchema } from './request'
+import { TaskDtoSchema, TaskInstanceDtoSchema } from './tasks'
 
 export const NotificationConfigDtoSchema = z.object({
   id: IdStringSchema,
   taskId: IdStringSchema,
+  task: TaskDtoSchema.nullable().optional(),
   leadTime: z.string().min(1),
   sendTime: z.iso.time(),
   isActive: z.boolean().default(true),
-  createdAt: z.iso.datetime().optional(),
+  createdAt: z.iso.datetime(),
   createdBy: IdStringSchema.nullable().optional(),
   createdByUser: z.string().nullable().default(''),
-  updatedAt: z.iso.datetime().optional(),
+  updatedAt: z.iso.datetime(),
   updatedBy: IdStringSchema.nullable().optional(),
   updatedByUser: z.string().nullable().default(''),
   history: AuditLogDtoSchema.array().optional().default([]),
@@ -29,10 +32,14 @@ const notificationConfigRequestFields = {
 export const NotificationLogDtoSchema = z.object({
   id: IdStringSchema,
   notificationConfigId: IdStringSchema,
+  notificationConfig: NotificationConfigDtoSchema.nullable().optional(),
   taskId: IdStringSchema,
+  task: TaskDtoSchema.nullable().optional(),
   taskInstanceId: IdStringSchema,
+  taskInstance: TaskInstanceDtoSchema.nullable().optional(),
   notificationType: NotificationTypeSchema,
   recipientMemberId: IdStringSchema,
+  recipientMember: MemberDtoSchema.nullable().optional(),
   sentAt: z.iso.datetime(),
   status: NotificationStatusSchema,
   messageDetails: z.string().nullable().optional(),
