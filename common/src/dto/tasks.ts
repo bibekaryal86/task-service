@@ -40,7 +40,6 @@ const taskRequestFields = {
 export const TaskInstanceDtoSchema = z.object({
   id: IdStringSchema,
   taskId: IdStringSchema,
-  task: TaskDtoSchema.nullable().optional(),
   dueDate: z.iso.datetime(),
   assignedTo: IdStringSchema,
   status: TaskInstanceStatusSchema,
@@ -71,7 +70,6 @@ const taskInstanceRequestFields = {
 export const TaskItemDtoSchema = z.object({
   id: IdStringSchema,
   taskId: IdStringSchema,
-  task: TaskDtoSchema.nullable().optional(),
   title: z.string().min(1),
   description: z.string().optional().default(''),
   position: z.number().min(1),
@@ -96,11 +94,8 @@ const taskItemRequestFields = {
 export const TaskInstanceItemDtoSchema = z.object({
   id: IdStringSchema,
   taskId: IdStringSchema,
-  task: TaskDtoSchema.nullable().optional(),
   taskInstanceId: IdStringSchema,
-  taskInstance: TaskInstanceDtoSchema.nullable().optional(),
   taskItemId: IdStringSchema,
-  taskItem: TaskItemDtoSchema.nullable().optional(),
   title: z.string().min(1),
   position: z.number().min(1),
   isCompleted: z.boolean(),
