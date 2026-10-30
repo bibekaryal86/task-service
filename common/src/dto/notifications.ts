@@ -2,14 +2,13 @@ import { z } from 'zod'
 
 import { AuditLogDtoSchema } from './audit'
 import { NotificationStatusSchema, NotificationTypeSchema } from './enums'
-import { MemberDtoSchema } from './members'
+import type { MemberDto } from './members'
 import { IdStringSchema } from './request'
-import { TaskDtoSchema, TaskInstanceDtoSchema } from './tasks'
+import type { TaskDto, TaskInstanceDto } from './tasks'
 
 export const NotificationConfigDtoSchema = z.object({
   id: IdStringSchema,
   taskId: IdStringSchema,
-  task: TaskDtoSchema.nullable().optional(),
   leadTime: z.string().min(1),
   sendTime: z.iso.time(),
   isActive: z.boolean(),
@@ -32,14 +31,10 @@ const notificationConfigRequestFields = {
 export const NotificationLogDtoSchema = z.object({
   id: IdStringSchema,
   notificationConfigId: IdStringSchema,
-  notificationConfig: NotificationConfigDtoSchema.nullable().optional(),
   taskId: IdStringSchema,
-  task: TaskDtoSchema.nullable().optional(),
   taskInstanceId: IdStringSchema,
-  taskInstance: TaskInstanceDtoSchema.nullable().optional(),
   notificationType: NotificationTypeSchema,
   recipientMemberId: IdStringSchema,
-  recipientMember: MemberDtoSchema.nullable().optional(),
   sentAt: z.iso.datetime(),
   status: NotificationStatusSchema,
   messageDetails: z.string().nullable().optional(),
@@ -57,8 +52,13 @@ export const NotificationConfigUpdateSchema = z
   .partial()
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'At least one field is required')
 
-export type NotificationConfigDto = z.infer<typeof NotificationConfigDtoSchema>
+export type NotificationConfigDto = z.infer<typeof NotificationConfigDtoSchema> & { task: TaskDto | null }
 export type NotificationConfigCreateRequest = z.infer<typeof NotificationConfigCreateSchema>
 export type NotificationConfigUpdateRequest = z.infer<typeof NotificationConfigUpdateSchema>
 
-export type NotificationLogDto = z.infer<typeof NotificationLogDtoSchema>
+export type NotificationLogDto = z.infer<typeof NotificationLogDtoSchema> & {
+  notificationConfig: NotificationConfigDto | null
+  task: TaskDto | null
+  taskInstance: TaskInstanceDto | null
+  recipientMember: MemberDto | null
+}

@@ -14,8 +14,8 @@ export const TaskDtoSchema = z.object({
   taskArea: z.array(z.string()).optional().default([]),
   assignedTo: IdStringSchema,
   startDate: z.iso.datetime(),
-  endDate: z.iso.datetime().optional(),
-  isActive: z.boolean().default(true),
+  endDate: z.iso.datetime().nullable().optional(),
+  isActive: z.boolean(),
   createdAt: z.iso.datetime(),
   createdBy: IdStringSchema.nullable().optional(),
   createdByUser: z.string().nullable().default(''),
@@ -34,7 +34,8 @@ const taskRequestFields = {
   taskArea: z.array(z.string()).optional().default([]),
   assignedTo: IdStringSchema,
   startDate: z.iso.datetime(),
-  endDate: z.iso.datetime().optional(),
+  endDate: z.iso.datetime().nullable().optional(),
+  isActive: z.boolean(),
 }
 
 export const TaskInstanceDtoSchema = z.object({
@@ -73,7 +74,7 @@ export const TaskItemDtoSchema = z.object({
   title: z.string().min(1),
   description: z.string().optional().default(''),
   position: z.number().min(1),
-  isActive: z.boolean().default(true),
+  isActive: z.boolean(),
   createdAt: z.iso.datetime(),
   createdBy: IdStringSchema.nullable().optional(),
   createdByUser: z.string().nullable().default(''),
@@ -88,7 +89,7 @@ const taskItemRequestFields = {
   title: z.string().min(1),
   description: z.string().optional().default(''),
   position: z.number().min(1),
-  isActive: z.boolean().default(true),
+  isActive: z.boolean(),
 }
 
 export const TaskInstanceItemDtoSchema = z.object({

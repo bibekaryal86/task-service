@@ -6,7 +6,7 @@ import {
   MemberDtoSchema,
   MemberUpdateSchema,
   PaginationQuerySchema,
-  ParamIdSchema,
+  IdParamSchema,
   ResponseMetadataSchema,
 } from 'task-service-common'
 import { z } from 'zod'
@@ -37,6 +37,14 @@ const BadRequest = { description: 'Validation error' }
 const Member = z.object(MemberDtoSchema.shape).openapi('Member')
 
 registry.registerPath({
+  method: 'post',
+  path: '/api/v1/members',
+  tags: ['Members'],
+  request: { body: body(MemberCreateSchema) },
+  responses: { 200: { description: 'Created', content: json(single(Member)) }, 400: BadRequest },
+})
+
+registry.registerPath({
   method: 'get',
   path: '/api/v1/members',
   tags: ['Members'],
@@ -45,18 +53,10 @@ registry.registerPath({
 })
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/v1/members',
-  tags: ['Members'],
-  request: { body: body(MemberCreateSchema) },
-  responses: { 201: { description: 'Created', content: json(single(Member)) }, 400: BadRequest },
-})
-
-registry.registerPath({
   method: 'get',
   path: '/api/v1/members/{id}',
   tags: ['Members'],
-  request: { params: ParamIdSchema, query: IncludeHistorySchema },
+  request: { params: IdParamSchema, query: IncludeHistorySchema },
   responses: {
     200: { description: 'Member (history if includeHistory=true)', content: json(singleWithHistory(Member, AuditLog)) },
     400: BadRequest,
@@ -68,7 +68,7 @@ registry.registerPath({
   method: 'patch',
   path: '/api/v1/members/{id}',
   tags: ['Members'],
-  request: { params: ParamIdSchema, body: body(MemberUpdateSchema) },
+  request: { params: IdParamSchema, body: body(MemberUpdateSchema) },
   responses: { 200: { description: 'Updated', content: json(single(Member)) }, 400: BadRequest, 404: NotFound },
 })
 
@@ -76,7 +76,7 @@ registry.registerPath({
   method: 'delete',
   path: '/api/v1/members/{id}',
   tags: ['Members'],
-  request: { params: ParamIdSchema },
+  request: { params: IdParamSchema },
   responses: { 200: { description: 'Deleted' }, 404: NotFound },
 })
 

@@ -12,10 +12,21 @@ export const IdStringSchema = z
   .string()
   .refine((s) => /^[1-9]\d{0,18}$/.test(s) && BigInt(s) <= PG_BIGINT_MAX, 'Invalid id')
 
-export const ParamIdSchema = z.object({
+export const IdParamSchema = z.object({
   id: IdStringSchema.transform((s) => BigInt(s)),
 })
-export type ParamId = z.infer<typeof ParamIdSchema>
+export type IdParam = z.infer<typeof IdParamSchema>
+
+export const TaskIdParamSchema = z.object({
+  taskId: IdStringSchema.transform((s) => BigInt(s)),
+})
+export type TaskIdParam = z.infer<typeof TaskIdParamSchema>
+
+export const TaskItemParamsSchema = z.object({
+  taskId: IdStringSchema.transform((s) => BigInt(s)),
+  itemId: IdStringSchema.transform((s) => BigInt(s)),
+})
+export type TaskItemParamsSchema = z.infer<typeof TaskItemParamsSchema>
 
 export const IncludeHistorySchema = z.object({
   includeHistory: z
@@ -24,3 +35,19 @@ export const IncludeHistorySchema = z.object({
     .transform((v) => v === 'true'),
 })
 export type IncludeHistory = z.infer<typeof IncludeHistorySchema>
+
+export const IncludeTaskItemsSchema = z.object({
+  includeItems: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+})
+export type IncludeTaskItems = z.infer<typeof IncludeTaskItemsSchema>
+
+export const IncludeTaskInstancesSchema = z.object({
+  includeInstances: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+})
+export type IncludeTaskInstances = z.infer<typeof IncludeTaskInstancesSchema>

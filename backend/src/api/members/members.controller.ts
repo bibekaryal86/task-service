@@ -5,7 +5,7 @@ import {
   MemberCreateSchema,
   MemberUpdateSchema,
   PaginationQuerySchema,
-  ParamIdSchema,
+  IdParamSchema,
   IncludeHistorySchema,
 } from 'task-service-common'
 
@@ -34,7 +34,7 @@ export class MembersController {
   }
 
   readMember = async (req: Request, _res: Response) => {
-    const { id } = ParamIdSchema.parse(req.params)
+    const { id } = IdParamSchema.parse(req.params)
     const { includeHistory } = IncludeHistorySchema.parse(req.query)
 
     const [result, profiles] = await Promise.all([this.service.readMember(id, includeHistory), listProfiles()])
@@ -45,7 +45,7 @@ export class MembersController {
   }
 
   updateMember = async (req: Request, _res: Response) => {
-    const { id } = ParamIdSchema.parse(req.params)
+    const { id } = IdParamSchema.parse(req.params)
     const dto: MemberUpdateRequest = MemberUpdateSchema.parse(req.body)
     const member = await this.service.updateMember(id, dto, getActorId(req))
 
@@ -54,7 +54,7 @@ export class MembersController {
   }
 
   deleteMember = async (req: Request, _res: Response) => {
-    const { id } = ParamIdSchema.parse(req.params)
+    const { id } = IdParamSchema.parse(req.params)
     const deleted = await this.service.deleteMember(id, getActorId(req))
 
     if (!deleted) throw new NotFoundError(`No member found with id ${id}`)

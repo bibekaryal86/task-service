@@ -2,11 +2,14 @@ import type { TaskItemsService } from '@/api/tasks/taskItems.service'
 import type { TaskItem } from '@/api/tasks/taskItems.types'
 import type { TasksRepository } from '@/api/tasks/tasks.repository'
 import type { Task, TaskCreate, TaskUpdate } from '@/api/tasks/tasks.types'
+import type { AuditLogsRepository } from '@/database/repository/audit'
+import type { AuditLog } from '@/database/schema'
 import type { PaginatedResult } from '@/types'
 
 export class TasksService {
   constructor(
     private readonly repo: TasksRepository,
+    private readonly auditRepo: AuditLogsRepository,
     private readonly itemsService: TaskItemsService,
   ) {}
 
@@ -18,14 +21,19 @@ export class TasksService {
     return this.repo.read(pageNumber, perPage)
   }
 
-  async readTask(id: bigint, includeItems: boolean): Promise<{ task: Task; items?: TaskItem[] } | null> {
-    const [task, items] = await Promise.all([
+  async readTask(
+    id: bigint,
+    includeItems: boolean,
+    includeHistory: boolean,
+  ): Promise<{ task: Task; items: TaskItem[] | null; history: AuditLog[] } | null> {
+    const [task, items, history] = await Promise.all([
       this.repo.readOne(id),
-      includeItems ? this.itemsService.readItems(id) : undefined,
+      includeItems ? this.itemsService.readItems(id) : [],
+      includeHistory ? this.auditRepo.readByRecord('tasks', id) : [],
     ])
 
     if (!task) return null
-    return includeItems ? { task, items: items ?? [] } : { task }
+    return { task, items, history }
   }
 
   async updateTask(id: bigint, changes: TaskUpdate, actorId: number): Promise<Task | null> {

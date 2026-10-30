@@ -1,0 +1,65 @@
+import type { Request, Response } from 'express'
+import {
+  TaskIdParamSchema,
+  TaskItemCreateSchema,
+  TaskItemParamsSchema,
+  TaskItemUpdateSchema,
+} from 'task-service-common'
+
+import { toTaskItemDTO, toTaskItemDTOs } from '@/api/tasks/taskItems.mapper'
+import type { TaskItemsService } from '@/api/tasks/taskItems.service'
+import { getActorId } from '@/lib/actor'
+import { failResponse, okResponse } from '@/lib/requestResponse'
+
+export class TaskItemsController {
+  constructor(private readonly taskItemsService: TaskItemsService) {}
+
+  createTaskItem = async (req: Request, _res: Response) => {
+    const { taskId } = TaskIdParamSchema.parse(req.params)
+    const dto = TaskItemCreateSchema.parse(req.body)
+
+    const item = await this.taskItemsService.createItem(
+      taskId,
+      { title: dto.title, description: dto.description, position: dto.position, isActive: dto.isActive },
+      getActorId(req),
+    )
+
+    if (!item) return failResponse('Task not found...')
+    return okResponse([toTaskItemDTO(item, [], [], null)], { crud: { insertedRowsCount: 1 } })
+  }
+
+  readTaskItems = async (req: Request, _res: Response) => {
+    const { taskId } = TaskIdParamSchema.parse(req.params)
+    const items = await this.taskItemsService.readItems(taskId)
+    if (!items) return failResponse('Task not found...')
+    return okResponse(toTaskItemDTOs(items))
+  }
+
+  updateTaskItem = async (req: Request, _res: Response) => {
+    const { taskId, itemId } = TaskItemParamsSchema.parse(req.params)
+    const dto = TaskItemUpdateSchema.parse(req.body)
+
+    const item = await this.taskItemsService.updateItem(
+      taskId,
+      itemId,
+      {
+        ...(dto.title !== undefined && { title: dto.title }),
+        ...(dto.description !== undefined && { description: dto.description }),
+        ...(dto.position !== undefined && { position: dto.position }),
+        ...(dto.isActive !== undefined && { isActive: dto.isActive }),
+      },
+      getActorId(req),
+    )
+
+    if (!item) return failResponse('Task item not found...')
+    return okResponse([toTaskItemDTO(item, [], [], null)], { crud: { updatedRowsCount: 1 } })
+  }
+
+  deleteTaskItem = async (req: Request, _res: Response) => {
+    const { taskId, itemId } = TaskItemParamsSchema.parse(req.params)
+    const deleted = await this.taskItemsService.deleteItem(taskId, itemId, getActorId(req))
+    if (!deleted) return failResponse('Task item not found')
+
+    return okResponse([], { crud: { deletedRowsCount: 1 } })
+  }
+}
