@@ -1,6 +1,5 @@
 import { extendZodWithOpenApi, OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi'
 import {
-  AuditLogDtoSchema,
   IncludeHistorySchema,
   MemberCreateSchema,
   MemberDtoSchema,
@@ -28,18 +27,15 @@ registry.registerComponent('securitySchemes', 'bearerAuth', {
   bearerFormat: 'JWT',
 })
 
-const AuditLog = z.object(AuditLogDtoSchema.shape).openapi('AuditLog')
 const Metadata = z.object(ResponseMetadataSchema.shape).openapi('Metadata')
 
-const single = <T extends z.ZodType>(data: T) => z.object({ data, metadata: Metadata })
-const singleWithHistory = <T extends z.ZodType, H extends z.ZodType>(data: T, history: H) =>
-  z.object({ data, history: z.array(history).optional(), metadata: Metadata })
-const list = <T extends z.ZodType>(item: T) => z.object({ data: z.array(item), metadata: Metadata })
+const apiResponse = <T extends z.ZodType>(item: T) => z.object({ data: z.array(item), metadata: Metadata })
+const ApiErrorResponse = apiResponse(z.unknown())
 
 const json = (schema: z.ZodType) => ({ 'application/json': { schema } })
 const body = (schema: z.ZodType) => ({ content: json(schema), required: true })
-const NotFound = { description: 'Not found' }
-const BadRequest = { description: 'Validation error' }
+const NotFound = { description: 'Not found', content: json(ApiErrorResponse) }
+const BadRequest = { description: 'Validation error', content: json(ApiErrorResponse) }
 
 const Member = z.object(MemberDtoSchema.shape).openapi('Member')
 const Task = z.object(TaskDtoSchema.shape).openapi('Task')
@@ -50,7 +46,7 @@ registry.registerPath({
   path: '/api/v1/members',
   tags: ['Members'],
   request: { body: body(MemberCreateSchema) },
-  responses: { 200: { description: 'Created', content: json(single(Member)) }, 400: BadRequest },
+  responses: { 200: { description: 'Created', content: json(apiResponse(Member)) }, 400: BadRequest },
 })
 
 registry.registerPath({
@@ -58,7 +54,7 @@ registry.registerPath({
   path: '/api/v1/members',
   tags: ['Members'],
   request: { query: PaginationQuerySchema },
-  responses: { 200: { description: 'Paginated members', content: json(list(Member)) } },
+  responses: { 200: { description: 'Paginated members', content: json(apiResponse(Member)) } },
 })
 
 registry.registerPath({
@@ -67,7 +63,7 @@ registry.registerPath({
   tags: ['Members'],
   request: { params: IdParamSchema, query: IncludeHistorySchema },
   responses: {
-    200: { description: 'Member (history if includeHistory=true)', content: json(singleWithHistory(Member, AuditLog)) },
+    200: { description: 'Member (history if includeHistory=true)', content: json(apiResponse(Member)) },
     400: BadRequest,
     404: NotFound,
   },
@@ -78,7 +74,7 @@ registry.registerPath({
   path: '/api/v1/members/{id}',
   tags: ['Members'],
   request: { params: IdParamSchema, body: body(MemberUpdateSchema) },
-  responses: { 200: { description: 'Updated', content: json(single(Member)) }, 400: BadRequest, 404: NotFound },
+  responses: { 200: { description: 'Updated', content: json(apiResponse(Member)) }, 400: BadRequest, 404: NotFound },
 })
 
 registry.registerPath({
@@ -86,7 +82,7 @@ registry.registerPath({
   path: '/api/v1/members/{id}',
   tags: ['Members'],
   request: { params: IdParamSchema },
-  responses: { 200: { description: 'Deleted' }, 404: NotFound },
+  responses: { 200: { description: 'Deleted', content: json(apiResponse(z.unknown())) }, 404: NotFound },
 })
 
 registry.registerPath({
@@ -94,7 +90,7 @@ registry.registerPath({
   path: '/api/v1/tasks',
   tags: ['Tasks'],
   request: { body: body(TaskCreateSchema) },
-  responses: { 200: { description: 'Created', content: json(single(Task)) }, 400: BadRequest },
+  responses: { 200: { description: 'Created', content: json(apiResponse(Task)) }, 400: BadRequest },
 })
 
 registry.registerPath({
@@ -102,7 +98,7 @@ registry.registerPath({
   path: '/api/v1/tasks',
   tags: ['Tasks'],
   request: { query: PaginationQuerySchema },
-  responses: { 200: { description: 'Paginated tasks', content: json(list(Task)) } },
+  responses: { 200: { description: 'Paginated tasks', content: json(apiResponse(Task)) } },
 })
 
 registry.registerPath({
@@ -116,7 +112,7 @@ registry.registerPath({
   responses: {
     200: {
       description: 'Task (history if includeHistory=true, taskItems if includeItems=true)',
-      content: json(singleWithHistory(Task, AuditLog)),
+      content: json(apiResponse(Task)),
     },
     400: BadRequest,
     404: NotFound,
@@ -128,7 +124,7 @@ registry.registerPath({
   path: '/api/v1/tasks/{id}',
   tags: ['Tasks'],
   request: { params: IdParamSchema, body: body(TaskUpdateSchema) },
-  responses: { 200: { description: 'Updated', content: json(single(Task)) }, 400: BadRequest, 404: NotFound },
+  responses: { 200: { description: 'Updated', content: json(apiResponse(Task)) }, 400: BadRequest, 404: NotFound },
 })
 
 registry.registerPath({
@@ -136,7 +132,7 @@ registry.registerPath({
   path: '/api/v1/tasks/{id}',
   tags: ['Tasks'],
   request: { params: IdParamSchema },
-  responses: { 200: { description: 'Deleted' }, 404: NotFound },
+  responses: { 200: { description: 'Deleted', content: json(apiResponse(z.unknown())) }, 404: NotFound },
 })
 
 registry.registerPath({
@@ -144,7 +140,7 @@ registry.registerPath({
   path: '/api/v1/tasks/{taskId}/items',
   tags: ['Tasks'],
   request: { body: body(TaskItemCreateSchema) },
-  responses: { 200: { description: 'Created', content: json(single(TaskItem)) }, 400: BadRequest },
+  responses: { 200: { description: 'Created', content: json(apiResponse(TaskItem)) }, 400: BadRequest },
 })
 
 registry.registerPath({
@@ -157,7 +153,7 @@ registry.registerPath({
   responses: {
     200: {
       description: 'Task Items by Task Id',
-      content: json(single(TaskItem)),
+      content: json(apiResponse(TaskItem)),
     },
     400: BadRequest,
     404: NotFound,
@@ -169,7 +165,7 @@ registry.registerPath({
   path: '/api/v1/tasks/{taskId}/items/{itemId}',
   tags: ['Tasks'],
   request: { params: TaskIdParamSchema, body: body(TaskItemUpdateSchema) },
-  responses: { 200: { description: 'Updated', content: json(single(TaskItem)) }, 400: BadRequest, 404: NotFound },
+  responses: { 200: { description: 'Updated', content: json(apiResponse(TaskItem)) }, 400: BadRequest, 404: NotFound },
 })
 
 registry.registerPath({
@@ -177,7 +173,7 @@ registry.registerPath({
   path: '/api/v1/tasks/{taskId}/items/{itemId}',
   tags: ['Tasks'],
   request: { params: TaskIdParamSchema },
-  responses: { 200: { description: 'Deleted' }, 404: NotFound },
+  responses: { 200: { description: 'Deleted', content: json(apiResponse(z.unknown())) }, 404: NotFound },
 })
 
 export const openApiDocument = new OpenApiGeneratorV31(registry.definitions).generateDocument({
