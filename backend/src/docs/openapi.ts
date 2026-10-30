@@ -8,6 +8,10 @@ import {
   PaginationQuerySchema,
   IdParamSchema,
   ResponseMetadataSchema,
+  TaskDtoSchema,
+  TaskCreateSchema,
+  IncludeTaskItemsSchema,
+  TaskUpdateSchema,
 } from 'task-service-common'
 import { z } from 'zod'
 
@@ -35,6 +39,7 @@ const NotFound = { description: 'Not found' }
 const BadRequest = { description: 'Validation error' }
 
 const Member = z.object(MemberDtoSchema.shape).openapi('Member')
+const Task = z.object(TaskDtoSchema.shape).openapi('Task')
 
 registry.registerPath({
   method: 'post',
@@ -76,6 +81,56 @@ registry.registerPath({
   method: 'delete',
   path: '/api/v1/members/{id}',
   tags: ['Members'],
+  request: { params: IdParamSchema },
+  responses: { 200: { description: 'Deleted' }, 404: NotFound },
+})
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/tasks',
+  tags: ['Tasks'],
+  request: { body: body(TaskCreateSchema) },
+  responses: { 200: { description: 'Created', content: json(single(Task)) }, 400: BadRequest },
+})
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/tasks',
+  tags: ['Tasks'],
+  request: { query: PaginationQuerySchema },
+  responses: { 200: { description: 'Paginated tasks', content: json(list(Task)) } },
+})
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/tasks/{id}',
+  tags: ['Tasks'],
+  request: {
+    params: IdParamSchema,
+    query: z.object({ ...IncludeHistorySchema.shape, ...IncludeTaskItemsSchema.shape }),
+  },
+  responses: {
+    200: {
+      description: 'Task (history if includeHistory=true, taskItems if includeItems=true)',
+      content: json(singleWithHistory(Task, AuditLog)),
+    },
+    400: BadRequest,
+    404: NotFound,
+  },
+})
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/v1/tasks/{id}',
+  tags: ['Tasks'],
+  request: { params: IdParamSchema, body: body(TaskUpdateSchema) },
+  responses: { 200: { description: 'Updated', content: json(single(Task)) }, 400: BadRequest, 404: NotFound },
+})
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/v1/tasks/{id}',
+  tags: ['Tasks'],
   request: { params: IdParamSchema },
   responses: { 200: { description: 'Deleted' }, 404: NotFound },
 })
