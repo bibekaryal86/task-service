@@ -157,18 +157,21 @@ export const TaskInstanceItemUpdateSchema = z
   .partial()
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'At least one field is required')
 
-export type TaskDto = z.infer<typeof TaskDtoSchema>
+export type TaskDto = z.infer<typeof TaskDtoSchema> & { taskInstances: TaskInstanceDto[]; taskItems: TaskItemDto[] }
 export type TaskCreateRequest = z.infer<typeof TaskCreateSchema>
 export type TaskUpdateRequest = z.infer<typeof TaskUpdateSchema>
 
-export type TaskInstanceDto = z.infer<typeof TaskInstanceDtoSchema>
+export type TaskInstanceDto = z.infer<typeof TaskInstanceDtoSchema> & {
+  task: TaskDto | null
+  taskInstanceItems: TaskInstanceItemDto[]
+}
 export type TaskInstanceCreateRequest = z.infer<typeof TaskInstanceCreateSchema>
 export type TaskInstanceUpdateRequest = z.infer<typeof TaskInstanceUpdateSchema>
 
-export type TaskItemDto = z.infer<typeof TaskItemDtoSchema>
+export type TaskItemDto = z.infer<typeof TaskItemDtoSchema> & { task: TaskDto | null }
 export type TaskItemCreateRequest = z.infer<typeof TaskItemCreateSchema>
 export type TaskItemUpdateRequest = z.infer<typeof TaskItemUpdateSchema>
 
-export type TaskInstanceItemDto = z.infer<typeof TaskInstanceItemDtoSchema>
+export type TaskInstanceItemDto = z.infer<typeof TaskInstanceItemDtoSchema> & { taskItem: TaskItemDto | null }
 export type TaskInstanceItemCreateRequest = z.infer<typeof TaskInstanceItemCreateSchema>
 export type TaskInstanceItemUpdateRequest = z.infer<typeof TaskInstanceItemUpdateSchema>
