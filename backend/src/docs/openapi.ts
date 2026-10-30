@@ -12,6 +12,9 @@ import {
   TaskCreateSchema,
   IncludeTaskItemsSchema,
   TaskUpdateSchema,
+  TaskItemCreateSchema,
+  TaskIdParamSchema,
+  TaskItemUpdateSchema,
 } from 'task-service-common'
 import { z } from 'zod'
 
@@ -40,6 +43,7 @@ const BadRequest = { description: 'Validation error' }
 
 const Member = z.object(MemberDtoSchema.shape).openapi('Member')
 const Task = z.object(TaskDtoSchema.shape).openapi('Task')
+const TaskItem = z.object(TaskDtoSchema.shape).openapi('TaskItem')
 
 registry.registerPath({
   method: 'post',
@@ -132,6 +136,47 @@ registry.registerPath({
   path: '/api/v1/tasks/{id}',
   tags: ['Tasks'],
   request: { params: IdParamSchema },
+  responses: { 200: { description: 'Deleted' }, 404: NotFound },
+})
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/tasks/{taskId}/items',
+  tags: ['Tasks'],
+  request: { body: body(TaskItemCreateSchema) },
+  responses: { 200: { description: 'Created', content: json(single(TaskItem)) }, 400: BadRequest },
+})
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/tasks/{taskId}/items',
+  tags: ['Tasks'],
+  request: {
+    params: TaskIdParamSchema,
+  },
+  responses: {
+    200: {
+      description: 'Task Items by Task Id',
+      content: json(single(TaskItem)),
+    },
+    400: BadRequest,
+    404: NotFound,
+  },
+})
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/v1/tasks/{taskId}/items/{itemId}',
+  tags: ['Tasks'],
+  request: { params: TaskIdParamSchema, body: body(TaskItemUpdateSchema) },
+  responses: { 200: { description: 'Updated', content: json(single(TaskItem)) }, 400: BadRequest, 404: NotFound },
+})
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/v1/tasks/{taskId}/items/{itemId}',
+  tags: ['Tasks'],
+  request: { params: TaskIdParamSchema },
   responses: { 200: { description: 'Deleted' }, 404: NotFound },
 })
 
