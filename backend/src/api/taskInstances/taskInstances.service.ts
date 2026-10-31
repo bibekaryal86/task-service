@@ -1,0 +1,92 @@
+import type { TaskInstanceItemsRepository } from '@/api/taskInstances/taskInstanceItems.repository'
+import type { TaskInstanceItem } from '@/api/taskInstances/taskInstanceItems.types'
+import type { TaskInstancesRepository } from '@/api/taskInstances/taskInstances.repository'
+import type {
+  TaskInstance,
+  TaskInstanceCreate,
+  TaskInstanceEditable,
+  TaskInstanceFilter,
+} from '@/api/taskInstances/taskInstances.types'
+import type { TasksRepository } from '@/api/tasks/tasks.repository'
+import type { Task } from '@/api/tasks/tasks.types'
+import type { AuditLogsRepository } from '@/database/repository/audit'
+import type { AuditLog } from '@/database/schema'
+import type { PaginatedResult } from '@/types'
+
+export class TaskInstancesService {
+  constructor(
+    private readonly repo: TaskInstancesRepository,
+    private readonly itemsRepo: TaskInstanceItemsRepository,
+    private readonly tasksRepo: TasksRepository,
+    private readonly auditRepo: AuditLogsRepository,
+  ) {}
+
+  /** null = task not found. */
+  async createTaskInstance(
+    taskId: bigint,
+    data: TaskInstanceCreate,
+    actorId: number,
+  ): Promise<{ instance: TaskInstance; items: TaskInstanceItem[] } | null> {
+    const task = await this.tasksRepo.readOne(taskId)
+    if (!task) return null
+
+    return this.repo.createWithItems(
+      taskId,
+      {
+        ...data,
+        assignedTo: data.assignedTo ?? task.assignedTo,
+      },
+      actorId,
+    )
+  }
+
+  async readTaskInstances(
+    pageNumber: number,
+    perPage: number,
+    filter: TaskInstanceFilter = {},
+  ): Promise<PaginatedResult<TaskInstance>> {
+    return this.repo.read(pageNumber, perPage, filter)
+  }
+
+  // deprecated
+  async readTask(taskId: bigint): Promise<Task | null> {
+    return this.tasksRepo.readOne(taskId)
+  }
+
+  async readTaskInstance(
+    id: bigint,
+    includeItems: boolean,
+    includeHistory: boolean,
+  ): Promise<{ instance: TaskInstance; items: TaskInstanceItem[]; history: AuditLog[] } | null> {
+    const instance = await this.repo.readOne(id)
+    if (!instance) return null
+
+    const [items, history] = await Promise.all([
+      includeItems ? this.itemsRepo.readByInstance(id) : [],
+      includeHistory ? this.auditRepo.readByRecord('task_instances', id) : [],
+    ])
+
+    return { instance, items, history }
+  }
+
+  async updateInstance(id: bigint, changes: TaskInstanceEditable, actorId: number): Promise<TaskInstance | null> {
+    return this.repo.update(id, changes, actorId)
+  }
+
+  /** Fails with 23514 if any item is still pending (DB trigger). */
+  async completeInstance(id: bigint, completedBy: bigint, actorId: number): Promise<TaskInstance | null> {
+    return this.repo.update(id, { status: 'completed', completedBy, completedAt: new Date() }, actorId)
+  }
+
+  async skipInstance(id: bigint, actorId: number): Promise<TaskInstance | null> {
+    return this.repo.update(id, { status: 'skipped', completedBy: null, completedAt: null }, actorId)
+  }
+
+  async reopenInstance(id: bigint, actorId: number): Promise<TaskInstance | null> {
+    return this.repo.update(id, { status: 'pending', completedBy: null, completedAt: null }, actorId)
+  }
+
+  async deleteInstance(id: bigint, actorId: number): Promise<boolean> {
+    return this.repo.delete(id, actorId)
+  }
+}

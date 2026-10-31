@@ -8,6 +8,11 @@ import { withActor } from '@/lib/actor'
 export class TaskInstanceItemsRepository {
   constructor(private readonly database: typeof db = db) {}
 
+  async readOne(id: bigint): Promise<TaskInstanceItem | null> {
+    const [item] = await this.database.select().from(taskInstanceItems).where(eq(taskInstanceItems.id, id)).limit(1)
+    return item ?? null
+  }
+
   async readByInstance(taskInstanceId: bigint): Promise<TaskInstanceItem[]> {
     return this.database
       .select()

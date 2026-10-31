@@ -45,12 +45,9 @@ export class MembersService {
   }
 
   async readMember(id: bigint, includeHistory: boolean): Promise<{ member: Member; history: AuditLog[] } | null> {
-    const [member, history] = await Promise.all([
-      this.repo.readOne(id),
-      includeHistory ? this.auditRepo.readByRecord('members', id) : [],
-    ])
-
+    const member = await this.repo.readOne(id)
     if (!member) return null
+    const history = includeHistory ? await this.auditRepo.readByRecord('members', id) : []
     return { member, history }
   }
 

@@ -60,6 +60,6 @@ export const toTaskDTO = (
   updatedBy: entity.updatedBy?.toString() ?? null,
   updatedByUser: entity.updatedBy ? getProfileUser(entity.updatedBy, profiles) : null,
   history: toAuditLogsDTO(auditLogs, profiles),
-  taskInstances: [],
+  taskInstances: [], // TODO
   taskItems: toTaskItemDTOs(taskItems),
 })

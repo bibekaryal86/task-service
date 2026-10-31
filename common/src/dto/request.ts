@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { TaskInstanceStatusSchema } from './enums'
+
 const PG_BIGINT_MAX = 9223372036854775807n
 
 export const PaginationQuerySchema = z.object({
@@ -22,11 +24,22 @@ export const TaskIdParamSchema = z.object({
 })
 export type TaskIdParam = z.infer<typeof TaskIdParamSchema>
 
+export const TaskInstanceIdParamSchema = z.object({
+  taskInstanceId: IdStringSchema.transform((s) => BigInt(s)),
+})
+export type TaskInstanceIdParam = z.infer<typeof TaskInstanceIdParamSchema>
+
 export const TaskItemParamsSchema = z.object({
   taskId: IdStringSchema.transform((s) => BigInt(s)),
   itemId: IdStringSchema.transform((s) => BigInt(s)),
 })
 export type TaskItemParamsSchema = z.infer<typeof TaskItemParamsSchema>
+
+export const TaskInstanceItemParamsSchema = z.object({
+  taskInstanceId: IdStringSchema.transform((s) => BigInt(s)),
+  itemId: IdStringSchema.transform((s) => BigInt(s)),
+})
+export type TaskInstanceItemParamsSchema = z.infer<typeof TaskInstanceItemParamsSchema>
 
 export const IncludeHistorySchema = z.object({
   includeHistory: z
@@ -51,3 +64,11 @@ export const IncludeTaskInstancesSchema = z.object({
     .transform((v) => v === 'true'),
 })
 export type IncludeTaskInstances = z.infer<typeof IncludeTaskInstancesSchema>
+
+export const TaskInstanceQuerySchema = PaginationQuerySchema.extend({
+  taskId: IdStringSchema.optional(),
+  assignedTo: IdStringSchema.optional(),
+  status: TaskInstanceStatusSchema.optional(),
+  dueFrom: z.iso.datetime().optional(),
+  dueTo: z.iso.datetime().optional(),
+})

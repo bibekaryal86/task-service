@@ -61,7 +61,7 @@ export const TaskInstanceDtoSchema = z.object({
 const taskInstanceRequestFields = {
   taskId: IdStringSchema,
   dueDate: z.iso.datetime(),
-  assignedTo: IdStringSchema,
+  assignedTo: IdStringSchema.optional(), // defaults to the task's assignee
   status: TaskInstanceStatusSchema,
   notes: z.string().optional().default(''),
   completedBy: IdStringSchema.nullable().optional(),
@@ -158,6 +158,9 @@ export const TaskInstanceItemUpdateSchema = z
   .partial()
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'At least one field is required')
 
+export const TasksNotesSchema = z.object({ notes: z.string().nullable() })
+export const TasksCompletedBySchema = z.object({ completedBy: IdStringSchema })
+
 export type TaskDto = z.infer<typeof TaskDtoSchema> & { taskInstances: TaskInstanceDto[]; taskItems: TaskItemDto[] }
 export type TaskCreateRequest = z.infer<typeof TaskCreateSchema>
 export type TaskUpdateRequest = z.infer<typeof TaskUpdateSchema>
@@ -176,3 +179,6 @@ export type TaskItemUpdateRequest = z.infer<typeof TaskItemUpdateSchema>
 export type TaskInstanceItemDto = z.infer<typeof TaskInstanceItemDtoSchema> & { taskItem: TaskItemDto | null }
 export type TaskInstanceItemCreateRequest = z.infer<typeof TaskInstanceItemCreateSchema>
 export type TaskInstanceItemUpdateRequest = z.infer<typeof TaskInstanceItemUpdateSchema>
+
+export type TaskNotesDto = z.infer<typeof TasksNotesSchema>
+export type TaskCompletedByDto = z.infer<typeof TasksCompletedBySchema>

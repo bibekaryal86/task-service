@@ -14,6 +14,15 @@ import {
   TaskItemCreateSchema,
   TaskIdParamSchema,
   TaskItemUpdateSchema,
+  TaskInstanceIdParamSchema,
+  TaskInstanceCreateSchema,
+  TaskInstanceDtoSchema,
+  TaskInstanceItemDtoSchema,
+  TaskInstanceItemParamsSchema,
+  TaskInstanceQuerySchema,
+  TaskInstanceUpdateSchema,
+  TasksCompletedBySchema,
+  TasksNotesSchema,
 } from 'task-service-common'
 import { z } from 'zod'
 
@@ -60,6 +69,8 @@ const BadRequest = { description: 'Validation error', content: json(apiErrorResp
 const Member = z.object(MemberDtoSchema.shape).openapi('Member')
 const Task = z.object(TaskDtoSchema.shape).openapi('Task')
 const TaskItem = z.object(TaskDtoSchema.shape).openapi('TaskItem')
+const TaskInstance = z.object(TaskInstanceDtoSchema.shape).openapi('TaskInstance')
+const TaskInstanceItem = z.object(TaskInstanceItemDtoSchema.shape).openapi('TaskInstanceItem')
 
 registry.registerPath({
   method: 'post',
@@ -210,6 +221,149 @@ registry.registerPath({
   request: { params: TaskIdParamSchema, body: body(TaskItemUpdateSchema) },
   responses: {
     200: { description: 'Updated', content: json(apiCrudResponse(TaskItem, 'updatedRowsCount')) },
+    400: BadRequest,
+    404: NotFound,
+  },
+})
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/taskInstances',
+  tags: ['Task Instances'],
+  request: { body: body(TaskInstanceCreateSchema) },
+  responses: {
+    200: { description: 'Created', content: json(apiCrudResponse(TaskInstance, 'insertedRowsCount')) },
+    400: BadRequest,
+    404: NotFound,
+  },
+})
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/taskInstances',
+  tags: ['Task Instances'],
+  request: { query: TaskInstanceQuerySchema },
+  responses: { 200: { description: 'Paginated task instances', content: json(apiResponse(TaskInstance)) } },
+})
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/taskInstances/{id}',
+  tags: ['Task Instances'],
+  request: {
+    params: IdParamSchema,
+    query: z.object({ ...IncludeTaskItemsSchema.shape, ...IncludeHistorySchema.shape }),
+  },
+  responses: {
+    200: {
+      description: 'Task instance (history if includeHistory=true, items if includeItems=true)',
+      content: json(apiResponse(TaskInstance)),
+    },
+    400: BadRequest,
+    404: NotFound,
+  },
+})
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/v1/taskInstances/{id}',
+  tags: ['Task Instances'],
+  request: { params: IdParamSchema, body: body(TaskInstanceUpdateSchema) },
+  responses: {
+    200: { description: 'Updated', content: json(apiCrudResponse(TaskInstance, 'updatedRowsCount')) },
+    400: BadRequest,
+    404: NotFound,
+  },
+})
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/v1/taskInstances/{id}',
+  tags: ['Task Instances'],
+  request: { params: IdParamSchema },
+  responses: {
+    200: { description: 'Deleted', content: json(apiCrudResponse(z.unknown(), 'deletedRowsCount')) },
+    404: NotFound,
+  },
+})
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/taskInstances/{id}/complete',
+  tags: ['Task Instances'],
+  request: { params: IdParamSchema, body: body(TasksCompletedBySchema) },
+  responses: {
+    200: { description: 'Completed', content: json(apiCrudResponse(TaskInstance, 'updatedRowsCount')) },
+    400: BadRequest,
+    404: NotFound,
+  },
+})
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/taskInstances/{id}/skip',
+  tags: ['Task Instances'],
+  request: { params: IdParamSchema },
+  responses: {
+    200: { description: 'Skipped', content: json(apiCrudResponse(TaskInstance, 'updatedRowsCount')) },
+    404: NotFound,
+  },
+})
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/taskInstances/{id}/reopen',
+  tags: ['Task Instances'],
+  request: { params: IdParamSchema },
+  responses: {
+    200: { description: 'Reopened', content: json(apiCrudResponse(TaskInstance, 'updatedRowsCount')) },
+    404: NotFound,
+  },
+})
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/taskInstances/{taskInstanceId}/items',
+  tags: ['Task Instances'],
+  request: { params: TaskInstanceIdParamSchema },
+  responses: {
+    200: { description: 'Task instance items', content: json(apiResponse(TaskInstanceItem)) },
+    400: BadRequest,
+    404: NotFound,
+  },
+})
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/v1/taskInstances/{taskInstanceId}/items/{itemId}',
+  tags: ['Task Instances'],
+  request: { params: TaskInstanceItemParamsSchema, body: body(TasksNotesSchema) },
+  responses: {
+    200: { description: 'Updated', content: json(apiCrudResponse(TaskInstanceItem, 'updatedRowsCount')) },
+    400: BadRequest,
+    404: NotFound,
+  },
+})
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/taskInstances/{taskInstanceId}/items/{itemId}/complete',
+  tags: ['Task Instances'],
+  request: { params: TaskInstanceItemParamsSchema, body: body(TasksCompletedBySchema) },
+  responses: {
+    200: { description: 'Completed', content: json(apiCrudResponse(TaskInstanceItem, 'updatedRowsCount')) },
+    400: BadRequest,
+    404: NotFound,
+  },
+})
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/taskInstances/{taskInstanceId}/items/{itemId}/reopen',
+  tags: ['Task Instances'],
+  request: { params: TaskInstanceItemParamsSchema },
+  responses: {
+    200: { description: 'Reopened', content: json(apiCrudResponse(TaskInstanceItem, 'updatedRowsCount')) },
     400: BadRequest,
     404: NotFound,
   },

@@ -26,13 +26,14 @@ export class TasksService {
     includeItems: boolean,
     includeHistory: boolean,
   ): Promise<{ task: Task; items: TaskItem[] | null; history: AuditLog[] } | null> {
-    const [task, items, history] = await Promise.all([
-      this.repo.readOne(id),
+    const task = await this.repo.readOne(id)
+    if (!task) return null
+
+    const [items, history] = await Promise.all([
       includeItems ? this.itemsService.readItems(id) : [],
       includeHistory ? this.auditRepo.readByRecord('tasks', id) : [],
     ])
 
-    if (!task) return null
     return { task, items, history }
   }
 
