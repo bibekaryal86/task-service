@@ -10,6 +10,7 @@ import type {
 import { db } from '@/database/drizzle'
 import type { Repository } from '@/database/repository'
 import { taskInstanceItems, taskInstances, taskItems } from '@/database/schema'
+import { NotImplementedError } from '@/errors'
 import { withActor } from '@/lib/actor'
 import type { PaginatedResult } from '@/types'
 
@@ -128,10 +129,10 @@ export class TaskInstancesRepository implements Repository<
   }
 
   async create(_data: TaskInstanceCreate, _actorId: number): Promise<TaskInstance> {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
   }
 
   readAll(): Promise<TaskInstance[]> {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
   }
 }

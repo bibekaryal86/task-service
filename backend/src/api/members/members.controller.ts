@@ -39,7 +39,7 @@ export class MembersController {
 
     const [result, profiles] = await Promise.all([this.service.readMember(id, includeHistory), listProfiles()])
 
-    if (!result || !result.member) throw new NotFoundError(`No member found with id ${id}`)
+    if (!result || !result.member) throw new NotFoundError(`Member not found with id ${id}`)
 
     return okResponse([toMemberDTO(result.member, result.history, profiles)])
   }
@@ -49,7 +49,7 @@ export class MembersController {
     const dto: MemberUpdateRequest = MemberUpdateSchema.parse(req.body)
     const member = await this.service.updateMember(id, dto, getActorId(req))
 
-    if (!member) throw new NotFoundError(`No member found with id ${id}`)
+    if (!member) throw new NotFoundError(`Member not found with id ${id}`)
     return okResponse([toMemberDTO(member, [], [])], { crud: { updatedRowsCount: 1 } })
   }
 
@@ -57,7 +57,7 @@ export class MembersController {
     const { id } = IdParamSchema.parse(req.params)
     const deleted = await this.service.deleteMember(id, getActorId(req))
 
-    if (!deleted) throw new NotFoundError(`No member found with id ${id}`)
+    if (!deleted) throw new NotFoundError(`Member not found with id ${id}`)
     return okResponse([], { crud: { deletedRowsCount: 1 } })
   }
 }

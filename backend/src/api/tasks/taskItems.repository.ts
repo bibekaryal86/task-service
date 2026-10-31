@@ -4,6 +4,7 @@ import type { TaskItem, TaskItemCreate, TaskItemUpdate } from '@/api/tasks/taskI
 import { db } from '@/database/drizzle'
 import type { Repository } from '@/database/repository'
 import { taskItems } from '@/database/schema'
+import { NotImplementedError } from '@/errors'
 import { withActor } from '@/lib/actor'
 import type { PaginatedResult } from '@/types'
 
@@ -18,33 +19,6 @@ export class TaskItemsRepository implements Repository<TaskItem, TaskItemCreate,
     })
   }
 
-  // TODO cleanup
-  // async readAll(): Promise<TaskItem[]> {
-  //   return this.database.select().from(taskItems).orderBy(asc(taskItems.taskId), asc(taskItems.position))
-  // }
-  //
-  // async read(pageNumber: number, perPage: number): Promise<PaginatedResult<TaskItem>> {
-  //   pageNumber = Math.max(1, pageNumber)
-  //   perPage = Math.max(1, perPage)
-  //
-  //   const [totalItems, data] = await Promise.all([
-  //     this.database.$count(taskItems),
-  //     this.database
-  //       .select()
-  //       .from(taskItems)
-  //       .orderBy(asc(taskItems.taskId), asc(taskItems.position), asc(taskItems.id))
-  //       .limit(perPage)
-  //       .offset((pageNumber - 1) * perPage),
-  //   ])
-  //
-  //   const totalPages = totalItems === 0 ? 0 : Math.ceil(totalItems / perPage)
-  //
-  //   return {
-  //     content: data,
-  //     pagination: { totalItems, totalPages, pageNumber, perPage },
-  //   }
-  // }
-  //
   async readOne(id: bigint): Promise<TaskItem | null> {
     const [item] = await this.database.select().from(taskItems).where(eq(taskItems.id, id)).limit(1)
     return item ?? null
@@ -79,10 +53,10 @@ export class TaskItemsRepository implements Repository<TaskItem, TaskItemCreate,
   }
 
   read(_pageNumber: number, _perPage: number): Promise<PaginatedResult<TaskItem>> {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
   }
 
   readAll(): Promise<TaskItem[]> {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
   }
 }

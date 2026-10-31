@@ -10,9 +10,10 @@ import {
 
 import { toTaskCreate, toTaskDTO, toTaskDTOs, toTaskUpdate } from '@/api/tasks/tasks.mapper'
 import type { TasksService } from '@/api/tasks/tasks.service'
+import { NotFoundError } from '@/errors'
 import { getActorId } from '@/lib/actor'
 import { listProfiles } from '@/lib/auth'
-import { failResponse, okResponse } from '@/lib/requestResponse'
+import { okResponse } from '@/lib/requestResponse'
 
 export class TasksController {
   constructor(private readonly tasksService: TasksService) {}
@@ -37,7 +38,7 @@ export class TasksController {
       this.tasksService.readTask(id, includeItems, includeHistory),
       listProfiles(),
     ])
-    if (!result || !result.task) return failResponse('Task not found...')
+    if (!result || !result.task) throw new NotFoundError(`Task not found for id ${id}`)
     return okResponse([toTaskDTO(result.task, result.items || [], result.history, profiles)], {})
   }
 
@@ -45,14 +46,14 @@ export class TasksController {
     const { id } = IdParamSchema.parse(req.params)
     const dto = TaskUpdateSchema.parse(req.body)
     const task = await this.tasksService.updateTask(id, toTaskUpdate(dto), getActorId(req))
-    if (!task) return failResponse('Task not found...')
+    if (!task) throw new NotFoundError(`Task not found for id ${id}`)
     return okResponse([toTaskDTO(task, [], [], [])], { crud: { updatedRowsCount: 1 } })
   }
 
   deleteTask = async (req: Request, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
     const deleted = await this.tasksService.deleteTask(id, getActorId(req))
-    if (!deleted) return failResponse('Task not found...')
+    if (!deleted) throw new NotFoundError(`Task not found for id ${id}`)
 
     return okResponse([], { crud: { deletedRowsCount: 1 } })
   }

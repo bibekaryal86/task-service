@@ -35,3 +35,8 @@ export class TooManyRequestsError extends AppError {
     super(429, 'RATE_LIMITED', message)
   }
 }
+export class NotImplementedError extends AppError {
+  constructor(message = 'Functionality not implemented...') {
+    super(501, 'NOT_IMPLEMENTED', message)
+  }
+}

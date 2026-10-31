@@ -128,9 +128,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
     return
   }
 
-  if (req.id) res.setHeader('x-request-id', String(req.id))
-
-  const errMsg = appError.statusCode >= 500 ? 'Internal server error' : appError.message
-
+  const requestId = req.id ? String(req.id) : ''
+  const errMsg = appError.statusCode >= 500 ? `${requestId} Internal server error` : `${requestId} ${appError.message}`
   res.status(appError.statusCode).json(failResponse(errMsg))
 }

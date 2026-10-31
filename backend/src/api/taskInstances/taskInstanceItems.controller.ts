@@ -8,8 +8,9 @@ import {
 
 import { toTaskInstanceItemDTO, toTaskInstanceItemDTOs } from '@/api/taskInstances/taskInstanceItems.mapper'
 import type { TaskInstanceItemsService } from '@/api/taskInstances/taskInstanceTypes.service'
+import { NotFoundError } from '@/errors'
 import { getActorId } from '@/lib/actor'
-import { failResponse, okResponse } from '@/lib/requestResponse'
+import { okResponse } from '@/lib/requestResponse'
 
 export class TaskInstanceItemsController {
   constructor(private readonly service: TaskInstanceItemsService) {}
@@ -17,7 +18,7 @@ export class TaskInstanceItemsController {
   readTaskInstanceItems = async (req: Request, _res: Response) => {
     const { taskInstanceId } = TaskInstanceIdParamSchema.parse(req.params)
     const items = await this.service.readItems(taskInstanceId)
-    if (!items) return failResponse('Task instance not found...')
+    if (!items) throw new NotFoundError(`Task instance not found for id ${taskInstanceId}`)
     return okResponse(toTaskInstanceItemDTOs(items))
   }
 
@@ -26,7 +27,8 @@ export class TaskInstanceItemsController {
     const { completedBy } = TasksCompletedBySchema.parse(req.body)
 
     const item = await this.service.completeItem(taskInstanceId, itemId, BigInt(completedBy), getActorId(req))
-    if (!item) return failResponse('Task instance item not found')
+    if (!item)
+      throw new NotFoundError(`Task instance item not found for task instance ${taskInstanceId} and id ${itemId}`)
 
     return okResponse([toTaskInstanceItemDTO(item, [], [], null)], { crud: { updatedRowsCount: 1 } })
   }
@@ -35,7 +37,8 @@ export class TaskInstanceItemsController {
     const { taskInstanceId, itemId } = TaskInstanceItemParamsSchema.parse(req.params)
 
     const item = await this.service.reopenItem(taskInstanceId, itemId, getActorId(req))
-    if (!item) return failResponse('Task instance item not found')
+    if (!item)
+      throw new NotFoundError(`Task instance item not found for task instance ${taskInstanceId} and id ${itemId}`)
 
     return okResponse([toTaskInstanceItemDTO(item, [], [], null)], { crud: { updatedRowsCount: 1 } })
   }
@@ -45,7 +48,8 @@ export class TaskInstanceItemsController {
     const { notes } = TasksNotesSchema.parse(req.body)
 
     const item = await this.service.updateNotes(taskInstanceId, itemId, notes, getActorId(req))
-    if (!item) return failResponse('Task instance item not found')
+    if (!item)
+      throw new NotFoundError(`Task instance item not found for task instance ${taskInstanceId} and id ${itemId}`)
 
     return okResponse([toTaskInstanceItemDTO(item, [], [], null)], { crud: { updatedRowsCount: 1 } })
   }

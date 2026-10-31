@@ -8,8 +8,9 @@ import {
 
 import { toTaskItemDTO, toTaskItemDTOs } from '@/api/tasks/taskItems.mapper'
 import type { TaskItemsService } from '@/api/tasks/taskItems.service'
+import { NotFoundError } from '@/errors'
 import { getActorId } from '@/lib/actor'
-import { failResponse, okResponse } from '@/lib/requestResponse'
+import { okResponse } from '@/lib/requestResponse'
 
 export class TaskItemsController {
   constructor(private readonly taskItemsService: TaskItemsService) {}
@@ -24,14 +25,14 @@ export class TaskItemsController {
       getActorId(req),
     )
 
-    if (!item) return failResponse('Task not found...')
+    if (!item) throw new NotFoundError(`Task not found for id ${taskId}`)
     return okResponse([toTaskItemDTO(item, [], [], null)], { crud: { insertedRowsCount: 1 } })
   }
 
   readTaskItems = async (req: Request, _res: Response) => {
     const { taskId } = TaskIdParamSchema.parse(req.params)
     const items = await this.taskItemsService.readItems(taskId)
-    if (!items) return failResponse('Task not found...')
+    if (!items) throw new NotFoundError(`Task not found for id ${taskId}`)
     return okResponse(toTaskItemDTOs(items))
   }
 
@@ -51,14 +52,14 @@ export class TaskItemsController {
       getActorId(req),
     )
 
-    if (!item) return failResponse('Task item not found...')
+    if (!item) throw new NotFoundError(`Task item not found for taskId ${taskId} and id ${itemId}`)
     return okResponse([toTaskItemDTO(item, [], [], null)], { crud: { updatedRowsCount: 1 } })
   }
 
   deleteTaskItem = async (req: Request, _res: Response) => {
     const { taskId, itemId } = TaskItemParamsSchema.parse(req.params)
     const deleted = await this.taskItemsService.deleteItem(taskId, itemId, getActorId(req))
-    if (!deleted) return failResponse('Task item not found')
+    if (!deleted) throw new NotFoundError(`Task item not found for taskId ${taskId} and id ${itemId}`)
 
     return okResponse([], { crud: { deletedRowsCount: 1 } })
   }
