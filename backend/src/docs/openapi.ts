@@ -26,6 +26,10 @@ import {
   IncludeHistorySchema,
   NotificationLogDtoSchema,
   NotificationLogsQuerySchema,
+  NotificationConfigCreateSchema,
+  NotificationConfigDtoSchema,
+  NotificationConfigParamsSchema,
+  NotificationConfigUpdateSchema,
   TaskItemDtoSchema,
 } from 'task-service-common'
 import { z } from 'zod'
@@ -80,6 +84,7 @@ const TaskItem = z.object(TaskItemDtoSchema.shape).openapi('TaskItem')
 const TaskInstance = z.object(TaskInstanceDtoSchema.shape).openapi('TaskInstance')
 const TaskInstanceItem = z.object(TaskInstanceItemDtoSchema.shape).openapi('TaskInstanceItem')
 const NotificationLog = z.object(NotificationLogDtoSchema.shape).openapi('NotificationLog')
+const NotificationConfig = z.object(NotificationConfigDtoSchema.shape).openapi('NotificationConfig')
 
 registry.registerPath({
   method: 'post',
@@ -416,6 +421,57 @@ registry.registerPath({
   responses: {
     200: { description: 'Reopened', content: json(apiCrudResponse(TaskInstanceItem, 'updatedRowsCount')) },
     400: BadRequest,
+    404: NotFound,
+    500: InternalServerError,
+  },
+})
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/tasks/{taskId}/notification-configs',
+  tags: ['Notification Configs'],
+  request: { params: TaskIdParamSchema, body: body(NotificationConfigCreateSchema) },
+  responses: {
+    200: { description: 'Created', content: json(apiCrudResponse(NotificationConfig, 'insertedRowsCount')) },
+    400: BadRequest,
+    404: NotFound,
+    500: InternalServerError,
+  },
+})
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/tasks/{taskId}/notification-configs',
+  tags: ['Notification Configs'],
+  request: { params: TaskIdParamSchema },
+  responses: {
+    200: { description: 'Notification configs for task', content: json(apiResponse(NotificationConfig)) },
+    400: BadRequest,
+    404: NotFound,
+    500: InternalServerError,
+  },
+})
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/v1/tasks/{taskId}/notification-configs/{configId}',
+  tags: ['Notification Configs'],
+  request: { params: NotificationConfigParamsSchema, body: body(NotificationConfigUpdateSchema) },
+  responses: {
+    200: { description: 'Updated', content: json(apiCrudResponse(NotificationConfig, 'updatedRowsCount')) },
+    400: BadRequest,
+    404: NotFound,
+    500: InternalServerError,
+  },
+})
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/v1/tasks/{taskId}/notification-configs/{configId}',
+  tags: ['Notification Configs'],
+  request: { params: NotificationConfigParamsSchema },
+  responses: {
+    200: { description: 'Deleted', content: json(apiCrudResponse(z.unknown(), 'deletedRowsCount')) },
     404: NotFound,
     500: InternalServerError,
   },
