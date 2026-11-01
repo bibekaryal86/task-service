@@ -25,16 +25,6 @@ export class ConflictError extends AppError {
     super(409, 'CONFLICT', message, details)
   }
 }
-export class ValidationError extends AppError {
-  constructor(message = 'Validation failed', details?: unknown) {
-    super(422, 'VALIDATION_ERROR', message, details)
-  }
-}
-export class TooManyRequestsError extends AppError {
-  constructor(message = 'Too many requests, please try again later') {
-    super(429, 'RATE_LIMITED', message)
-  }
-}
 export class NotImplementedError extends AppError {
   constructor(message = 'Functionality not implemented...') {
     super(501, 'NOT_IMPLEMENTED', message)
