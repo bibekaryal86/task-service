@@ -1,10 +1,9 @@
 import type { Request, Response } from 'express'
 import {
   IdParamSchema,
-  IncludeHistorySchema,
-  IncludeTaskItemsSchema,
   TaskInstanceCreateSchema,
   TaskInstanceQuerySchema,
+  TaskInstancesQuerySchema,
   TaskInstanceUpdateSchema,
   TasksCompletedBySchema,
 } from 'task-service-common'
@@ -39,18 +38,17 @@ export class TaskInstancesController {
   }
 
   readTaskInstances = async (req: Request, _res: Response) => {
-    const { page, limit, ...filter } = TaskInstanceQuerySchema.parse(req.query)
+    const { page, limit, ...filter } = TaskInstancesQuerySchema.parse(req.query)
     const { content, pagination } = await this.service.readTaskInstances(page, limit, toTaskInstanceFilter(filter))
     return okResponse(toTaskInstanceDTOs(content), { page: pagination })
   }
 
   readTaskInstance = async (req: Request, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
-    const { includeItems, includeHistory } = IncludeTaskItemsSchema.extend(IncludeHistorySchema.shape).parse(req.query)
+    const { includeItems, includeHistory } = TaskInstanceQuerySchema.parse(req.query)
 
     const result = await this.service.readTaskInstance(id, includeItems, includeHistory)
     if (!result || !result.instance) throw new NotFoundError(`Task instance not found for id ${id}`)
-    // TODO throw not found error instead of fail response
     const profiles = await listProfiles()
     const task = await this.service.readTask(result.instance.taskId)
 

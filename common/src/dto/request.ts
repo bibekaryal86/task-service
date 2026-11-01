@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { TaskInstanceStatusSchema } from './enums'
+import { NotificationStatusSchema, NotificationTypeSchema, TaskInstanceStatusSchema } from './enums'
 
 const PG_BIGINT_MAX = 9223372036854775807n
 
@@ -41,6 +41,12 @@ export const TaskInstanceItemParamsSchema = z.object({
 })
 export type TaskInstanceItemParamsSchema = z.infer<typeof TaskInstanceItemParamsSchema>
 
+export const NotificationConfigParamsSchema = z.object({
+  taskId: IdStringSchema.transform((s) => BigInt(s)),
+  configId: IdStringSchema.transform((s) => BigInt(s)),
+})
+export type NotificationConfigParams = z.infer<typeof NotificationConfigParamsSchema>
+
 export const IncludeHistorySchema = z.object({
   includeHistory: z
     .enum(['true', 'false'])
@@ -49,26 +55,43 @@ export const IncludeHistorySchema = z.object({
 })
 export type IncludeHistory = z.infer<typeof IncludeHistorySchema>
 
-export const IncludeTaskItemsSchema = z.object({
+export const TaskQuerySchema = IncludeHistorySchema.extend({
   includeItems: z
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
-})
-export type IncludeTaskItems = z.infer<typeof IncludeTaskItemsSchema>
-
-export const IncludeTaskInstancesSchema = z.object({
   includeInstances: z
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
 })
-export type IncludeTaskInstances = z.infer<typeof IncludeTaskInstancesSchema>
+export type TaskQuery = z.infer<typeof TaskQuerySchema>
 
-export const TaskInstanceQuerySchema = PaginationQuerySchema.extend({
+export const TaskInstanceQuerySchema = IncludeHistorySchema.extend({
+  includeItems: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+})
+export type TaskInstanceQuery = z.infer<typeof TaskInstanceQuerySchema>
+
+export const TaskInstancesQuerySchema = PaginationQuerySchema.extend({
   taskId: IdStringSchema.optional(),
   assignedTo: IdStringSchema.optional(),
   status: TaskInstanceStatusSchema.optional(),
   dueFrom: z.iso.datetime().optional(),
   dueTo: z.iso.datetime().optional(),
 })
+export type TaskInstancesQuery = z.infer<typeof TaskInstancesQuerySchema>
+
+export const NotificationLogsQuerySchema = PaginationQuerySchema.extend({
+  taskId: IdStringSchema.optional(),
+  taskInstanceId: IdStringSchema.optional(),
+  notificationConfigId: IdStringSchema.optional(),
+  recipientMemberId: IdStringSchema.optional(),
+  type: NotificationTypeSchema.optional(),
+  status: NotificationStatusSchema.optional(),
+  sentFrom: z.iso.datetime().optional(),
+  sentTo: z.iso.datetime().optional(),
+})
+export type NotificationLogsQuery = z.infer<typeof NotificationLogsQuerySchema>

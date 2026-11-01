@@ -1,10 +1,9 @@
 import type { Request, Response } from 'express'
 import {
   IdParamSchema,
-  IncludeHistorySchema,
-  IncludeTaskItemsSchema,
   PaginationQuerySchema,
   TaskCreateSchema,
+  TaskQuerySchema,
   TaskUpdateSchema,
 } from 'task-service-common'
 
@@ -32,7 +31,7 @@ export class TasksController {
 
   readTask = async (req: Request, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
-    const { includeItems, includeHistory } = IncludeTaskItemsSchema.extend(IncludeHistorySchema.shape).parse(req.query)
+    const { includeItems, includeHistory } = TaskQuerySchema.parse(req.query)
 
     const [result, profiles] = await Promise.all([
       this.tasksService.readTask(id, includeItems, includeHistory),

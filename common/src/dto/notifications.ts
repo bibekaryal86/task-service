@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { AuditLogDtoSchema } from './audit'
-import { NotificationStatusSchema, NotificationTypeSchema } from './enums'
+import { LeadTimeSchema, NotificationStatusSchema, NotificationTypeSchema } from './enums'
 import type { MemberDto } from './members'
 import { IdStringSchema } from './request'
 import type { TaskDto, TaskInstanceDto } from './tasks'
@@ -9,7 +9,7 @@ import type { TaskDto, TaskInstanceDto } from './tasks'
 export const NotificationConfigDtoSchema = z.object({
   id: IdStringSchema,
   taskId: IdStringSchema,
-  leadTime: z.string().min(1),
+  leadTime: LeadTimeSchema,
   sendTime: z.iso.time(),
   isActive: z.boolean(),
   createdAt: z.iso.datetime(),
@@ -22,8 +22,7 @@ export const NotificationConfigDtoSchema = z.object({
 })
 
 const notificationConfigRequestFields = {
-  taskId: IdStringSchema,
-  leadTime: z.string().min(1),
+  leadTime: LeadTimeSchema,
   sendTime: z.string().min(1),
   isActive: z.boolean(),
 }

@@ -1,5 +1,8 @@
 import { Router } from 'express'
 
+import { NotificationConfigsController } from '@/api/notificationConfigs/notificationConfig.controller'
+import { NotificationConfigsRepository } from '@/api/notificationConfigs/notificationConfigs.repository'
+import { NotificationConfigsService } from '@/api/notificationConfigs/notificationConfigs.service'
 import { TaskItemsController } from '@/api/tasks/taskItems.controller'
 import { TaskItemsRepository } from '@/api/tasks/taskItems.repository'
 import { TaskItemsService } from '@/api/tasks/taskItems.service'
@@ -12,11 +15,14 @@ import { requirePermission } from '@/middleware/security'
 
 const tasksRepository = new TasksRepository()
 const taskItemsRepository = new TaskItemsRepository()
+const notificationConfigsRepository = new NotificationConfigsRepository()
 const auditLogRepository = new AuditLogsRepository()
 const taskItemsService = new TaskItemsService(taskItemsRepository, tasksRepository)
+const notificationConfigsService = new NotificationConfigsService(notificationConfigsRepository, tasksRepository)
 const tasksService = new TasksService(tasksRepository, auditLogRepository, taskItemsService)
 const tasksController = new TasksController(tasksService)
 const taskItemsController = new TaskItemsController(taskItemsService)
+const notificationConfigsController = new NotificationConfigsController(notificationConfigsService)
 
 export const tasksRouterV1 = Router()
 
@@ -47,4 +53,26 @@ tasksRouterV1.delete(
   '/:taskId/items/:itemId',
   requirePermission('TASKSVC_TASK_ITEM_DELETE'),
   handleRoute(taskItemsController.deleteTaskItem),
+)
+
+// notification configs
+tasksRouterV1.post(
+  '/:taskId/notification-configs',
+  requirePermission('TASKSVC_NOTIFICATION_CONFIG_CREATE'),
+  handleRoute(notificationConfigsController.createConfig),
+)
+tasksRouterV1.get(
+  '/:taskId/notification-configs',
+  requirePermission('TASKSVC_NOTIFICATION_CONFIG_READ'),
+  handleRoute(notificationConfigsController.readConfigs),
+)
+tasksRouterV1.patch(
+  '/:taskId/notification-configs/:configId',
+  requirePermission('TASKSVC_NOTIFICATION_CONFIG_UPDATE'),
+  handleRoute(notificationConfigsController.updateConfig),
+)
+tasksRouterV1.delete(
+  '/:taskId/notification-configs/:configId',
+  requirePermission('TASKSVC_NOTIFICATION_CONFIG_DELETE'),
+  handleRoute(notificationConfigsController.deleteConfig),
 )

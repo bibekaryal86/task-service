@@ -65,3 +65,31 @@ export const auditActions = {
 } as const
 export type AuditAction = keyof typeof auditActions
 export const AuditActionSchema = z.enum(keysOf(auditActions))
+
+export const leadTimes = {
+  '00:00:00': 'At due time',
+  // Minutes
+  '00:01:00': '1 minute before',
+  '00:05:00': '5 minutes before',
+  '00:10:00': '10 minutes before',
+  '00:15:00': '15 minutes before',
+  '00:30:00': '30 minutes before',
+  '00:45:00': '45 minutes before',
+  // Hours
+  '01:00:00': '1 hour before',
+  '02:00:00': '2 hours before',
+  '03:00:00': '3 hours before',
+  '06:00:00': '6 hours before',
+  '12:00:00': '12 hours before',
+  // Days
+  '1 day': '1 day before',
+  '2 days': '2 days before',
+  '3 days': '3 days before',
+  '5 days': '5 days before',
+  '7 days': '1 week before',
+  '14 days': '2 weeks before',
+  '30 days': '30 days before',
+} as const
+
+export type LeadTime = keyof typeof leadTimes
+export const LeadTimeSchema = z.enum(keysOf(leadTimes))

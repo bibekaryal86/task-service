@@ -1,6 +1,5 @@
 import { extendZodWithOpenApi, OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi'
 import {
-  IncludeHistorySchema,
   MemberCreateSchema,
   MemberDtoSchema,
   MemberUpdateSchema,
@@ -9,7 +8,6 @@ import {
   ResponseMetadataSchema,
   TaskDtoSchema,
   TaskCreateSchema,
-  IncludeTaskItemsSchema,
   TaskUpdateSchema,
   TaskItemCreateSchema,
   TaskIdParamSchema,
@@ -23,6 +21,9 @@ import {
   TaskInstanceUpdateSchema,
   TasksCompletedBySchema,
   TasksNotesSchema,
+  TaskQuerySchema,
+  TaskInstancesQuerySchema,
+  IncludeHistorySchema,
 } from 'task-service-common'
 import { z } from 'zod'
 
@@ -151,7 +152,7 @@ registry.registerPath({
   tags: ['Tasks'],
   request: {
     params: IdParamSchema,
-    query: z.object({ ...IncludeHistorySchema.shape, ...IncludeTaskItemsSchema.shape }),
+    query: TaskQuerySchema,
   },
   responses: {
     200: {
@@ -253,7 +254,7 @@ registry.registerPath({
   method: 'get',
   path: '/api/v1/taskInstances',
   tags: ['Task Instances'],
-  request: { query: TaskInstanceQuerySchema },
+  request: { query: TaskInstancesQuerySchema },
   responses: { 200: { description: 'Paginated task instances', content: json(apiResponse(TaskInstance)) } },
 })
 
@@ -263,7 +264,7 @@ registry.registerPath({
   tags: ['Task Instances'],
   request: {
     params: IdParamSchema,
-    query: z.object({ ...IncludeTaskItemsSchema.shape, ...IncludeHistorySchema.shape }),
+    query: TaskInstanceQuerySchema,
   },
   responses: {
     200: {
