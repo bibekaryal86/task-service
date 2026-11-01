@@ -25,7 +25,7 @@ export const TaskIdParamSchema = z.object({
 export type TaskIdParam = z.infer<typeof TaskIdParamSchema>
 
 export const TaskInstanceIdParamSchema = z.object({
-  taskInstanceId: IdStringSchema.transform((s) => BigInt(s)),
+  instanceId: IdStringSchema.transform((s) => BigInt(s)),
 })
 export type TaskInstanceIdParam = z.infer<typeof TaskInstanceIdParamSchema>
 
@@ -36,7 +36,7 @@ export const TaskItemParamsSchema = z.object({
 export type TaskItemParamsSchema = z.infer<typeof TaskItemParamsSchema>
 
 export const TaskInstanceItemParamsSchema = z.object({
-  taskInstanceId: IdStringSchema.transform((s) => BigInt(s)),
+  instanceId: IdStringSchema.transform((s) => BigInt(s)),
   itemId: IdStringSchema.transform((s) => BigInt(s)),
 })
 export type TaskInstanceItemParamsSchema = z.infer<typeof TaskInstanceItemParamsSchema>

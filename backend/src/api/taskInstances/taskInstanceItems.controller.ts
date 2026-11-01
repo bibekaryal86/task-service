@@ -16,40 +16,37 @@ export class TaskInstanceItemsController {
   constructor(private readonly service: TaskInstanceItemsService) {}
 
   readTaskInstanceItems = async (req: Request, _res: Response) => {
-    const { taskInstanceId } = TaskInstanceIdParamSchema.parse(req.params)
-    const items = await this.service.readItems(taskInstanceId)
-    if (!items) throw new NotFoundError(`Task instance not found for id ${taskInstanceId}`)
+    const { instanceId } = TaskInstanceIdParamSchema.parse(req.params)
+    const items = await this.service.readItems(instanceId)
+    if (!items) throw new NotFoundError(`Task instance not found for id ${instanceId}`)
     return okResponse(toTaskInstanceItemDTOs(items))
   }
 
   completeTaskInstanceItem = async (req: AuthedRequest, _res: Response) => {
-    const { taskInstanceId, itemId } = TaskInstanceItemParamsSchema.parse(req.params)
+    const { instanceId, itemId } = TaskInstanceItemParamsSchema.parse(req.params)
     const { completedBy } = TasksCompletedBySchema.parse(req.body)
 
-    const item = await this.service.completeItem(taskInstanceId, itemId, BigInt(completedBy), getActorId(req))
-    if (!item)
-      throw new NotFoundError(`Task instance item not found for task instance ${taskInstanceId} and id ${itemId}`)
+    const item = await this.service.completeItem(instanceId, itemId, BigInt(completedBy), getActorId(req))
+    if (!item) throw new NotFoundError(`Task instance item not found for task instance ${instanceId} and id ${itemId}`)
 
     return okResponse([toTaskInstanceItemDTO(item, [], [], null)], { crud: { updatedRowsCount: 1 } })
   }
 
   reopenTaskInstanceItem = async (req: AuthedRequest, _res: Response) => {
-    const { taskInstanceId, itemId } = TaskInstanceItemParamsSchema.parse(req.params)
+    const { instanceId, itemId } = TaskInstanceItemParamsSchema.parse(req.params)
 
-    const item = await this.service.reopenItem(taskInstanceId, itemId, getActorId(req))
-    if (!item)
-      throw new NotFoundError(`Task instance item not found for task instance ${taskInstanceId} and id ${itemId}`)
+    const item = await this.service.reopenItem(instanceId, itemId, getActorId(req))
+    if (!item) throw new NotFoundError(`Task instance item not found for task instance ${instanceId} and id ${itemId}`)
 
     return okResponse([toTaskInstanceItemDTO(item, [], [], null)], { crud: { updatedRowsCount: 1 } })
   }
 
   updateTaskInstanceItemNotes = async (req: AuthedRequest, _res: Response) => {
-    const { taskInstanceId, itemId } = TaskInstanceItemParamsSchema.parse(req.params)
+    const { instanceId, itemId } = TaskInstanceItemParamsSchema.parse(req.params)
     const { notes } = TasksNotesSchema.parse(req.body)
 
-    const item = await this.service.updateNotes(taskInstanceId, itemId, notes, getActorId(req))
-    if (!item)
-      throw new NotFoundError(`Task instance item not found for task instance ${taskInstanceId} and id ${itemId}`)
+    const item = await this.service.updateNotes(instanceId, itemId, notes, getActorId(req))
+    if (!item) throw new NotFoundError(`Task instance item not found for task instance ${instanceId} and id ${itemId}`)
 
     return okResponse([toTaskInstanceItemDTO(item, [], [], null)], { crud: { updatedRowsCount: 1 } })
   }

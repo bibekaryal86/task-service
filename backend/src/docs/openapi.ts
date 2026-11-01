@@ -297,7 +297,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/v1/taskInstances',
+  path: '/api/v1/task-instances',
   tags: ['Task Instances'],
   request: { body: body(TaskInstanceCreateSchema) },
   responses: {
@@ -310,7 +310,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/v1/taskInstances',
+  path: '/api/v1/task-instances',
   tags: ['Task Instances'],
   request: { query: TaskInstancesQuerySchema },
   responses: {
@@ -321,7 +321,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/v1/taskInstances/{id}',
+  path: '/api/v1/task-instances/{id}',
   tags: ['Task Instances'],
   request: {
     params: IdParamSchema,
@@ -340,7 +340,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'patch',
-  path: '/api/v1/taskInstances/{id}',
+  path: '/api/v1/task-instances/{id}',
   tags: ['Task Instances'],
   request: { params: IdParamSchema, body: body(TaskInstanceUpdateSchema) },
   responses: {
@@ -353,7 +353,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'delete',
-  path: '/api/v1/taskInstances/{id}',
+  path: '/api/v1/task-instances/{id}',
   tags: ['Task Instances'],
   request: { params: IdParamSchema },
   responses: {
@@ -365,7 +365,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'patch',
-  path: '/api/v1/taskInstances/{id}/complete',
+  path: '/api/v1/task-instances/{id}/complete',
   tags: ['Task Instances'],
   request: { params: IdParamSchema, body: body(TasksCompletedBySchema) },
   responses: {
@@ -378,7 +378,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'patch',
-  path: '/api/v1/taskInstances/{id}/skip',
+  path: '/api/v1/task-instances/{id}/skip',
   tags: ['Task Instances'],
   request: { params: IdParamSchema },
   responses: {
@@ -390,7 +390,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'patch',
-  path: '/api/v1/taskInstances/{id}/reopen',
+  path: '/api/v1/task-instances/{id}/reopen',
   tags: ['Task Instances'],
   request: { params: IdParamSchema },
   responses: {
@@ -402,7 +402,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/v1/taskInstances/{taskInstanceId}/items',
+  path: '/api/v1/task-instances/{instanceId}/items',
   tags: ['Task Instance Items'],
   request: { params: TaskInstanceIdParamSchema },
   responses: {
@@ -415,7 +415,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'patch',
-  path: '/api/v1/taskInstances/{taskInstanceId}/items/{itemId}',
+  path: '/api/v1/task-instances/{instanceId}/items/{itemId}',
   tags: ['Task Instance Items'],
   request: { params: TaskInstanceItemParamsSchema, body: body(TasksNotesSchema) },
   responses: {
@@ -428,7 +428,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'patch',
-  path: '/api/v1/taskInstances/{taskInstanceId}/items/{itemId}/complete',
+  path: '/api/v1/task-instances/{instanceId}/items/{itemId}/complete',
   tags: ['Task Instance Items'],
   request: { params: TaskInstanceItemParamsSchema, body: body(TasksCompletedBySchema) },
   responses: {
@@ -441,7 +441,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'patch',
-  path: '/api/v1/taskInstances/{taskInstanceId}/items/{itemId}/reopen',
+  path: '/api/v1/task-instances/{instanceId}/items/{itemId}/reopen',
   tags: ['Task Instance Items'],
   request: { params: TaskInstanceItemParamsSchema },
   responses: {
@@ -454,7 +454,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'patch',
-  path: '/api/v1/tasks/{taskId}/notificationConfigs',
+  path: '/api/v1/tasks/{taskId}/notification-configs',
   tags: ['Notification Configs'],
   request: { params: TaskIdParamSchema, body: body(NotificationConfigCreateSchema) },
   responses: {
@@ -467,7 +467,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/v1/tasks/{taskId}/notificationConfigs',
+  path: '/api/v1/tasks/{taskId}/notification-configs',
   tags: ['Notification Configs'],
   request: { params: TaskIdParamSchema },
   responses: {
@@ -480,7 +480,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'patch',
-  path: '/api/v1/tasks/{taskId}/notificationConfigs/{configId}',
+  path: '/api/v1/tasks/{taskId}/notification-configs/{configId}',
   tags: ['Notification Configs'],
   request: { params: NotificationConfigParamsSchema, body: body(NotificationConfigUpdateSchema) },
   responses: {
@@ -493,7 +493,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'delete',
-  path: '/api/v1/tasks/{taskId}/notificationConfigs/{configId}',
+  path: '/api/v1/tasks/{taskId}/notification-configs/{configId}',
   tags: ['Notification Configs'],
   request: { params: NotificationConfigParamsSchema },
   responses: {
@@ -505,7 +505,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/v1/notificationLogs',
+  path: '/api/v1/notification-logs',
   tags: ['Notification Logs'],
   request: { query: NotificationLogsQuerySchema },
   responses: {
