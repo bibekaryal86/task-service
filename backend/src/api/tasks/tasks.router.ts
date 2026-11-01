@@ -57,22 +57,22 @@ tasksRouterV1.delete(
 
 // notification configs
 tasksRouterV1.post(
-  '/:taskId/notification-configs',
+  '/:taskId/notificationConfigs',
   requirePermission('TASKSVC_NOTIFICATION_CONFIG_CREATE'),
   handleRoute(notificationConfigsController.createConfig),
 )
 tasksRouterV1.get(
-  '/:taskId/notification-configs',
+  '/:taskId/notificationConfigs',
   requirePermission('TASKSVC_NOTIFICATION_CONFIG_READ'),
   handleRoute(notificationConfigsController.readConfigs),
 )
 tasksRouterV1.patch(
-  '/:taskId/notification-configs/:configId',
+  '/:taskId/notificationConfigs/:configId',
   requirePermission('TASKSVC_NOTIFICATION_CONFIG_UPDATE'),
   handleRoute(notificationConfigsController.updateConfig),
 )
 tasksRouterV1.delete(
-  '/:taskId/notification-configs/:configId',
+  '/:taskId/notificationConfigs/:configId',
   requirePermission('TASKSVC_NOTIFICATION_CONFIG_DELETE'),
   handleRoute(notificationConfigsController.deleteConfig),
 )
