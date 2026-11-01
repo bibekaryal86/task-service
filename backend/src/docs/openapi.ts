@@ -24,6 +24,9 @@ import {
   TaskQuerySchema,
   TaskInstancesQuerySchema,
   IncludeHistorySchema,
+  NotificationLogDtoSchema,
+  NotificationLogsQuerySchema,
+  TaskItemDtoSchema,
 } from 'task-service-common'
 import { z } from 'zod'
 
@@ -73,9 +76,10 @@ const InternalServerError = {
 
 const Member = z.object(MemberDtoSchema.shape).openapi('Member')
 const Task = z.object(TaskDtoSchema.shape).openapi('Task')
-const TaskItem = z.object(TaskDtoSchema.shape).openapi('TaskItem')
+const TaskItem = z.object(TaskItemDtoSchema.shape).openapi('TaskItem')
 const TaskInstance = z.object(TaskInstanceDtoSchema.shape).openapi('TaskInstance')
 const TaskInstanceItem = z.object(TaskInstanceItemDtoSchema.shape).openapi('TaskInstanceItem')
+const NotificationLog = z.object(NotificationLogDtoSchema.shape).openapi('NotificationLog')
 
 registry.registerPath({
   method: 'post',
@@ -413,6 +417,17 @@ registry.registerPath({
     200: { description: 'Reopened', content: json(apiCrudResponse(TaskInstanceItem, 'updatedRowsCount')) },
     400: BadRequest,
     404: NotFound,
+    500: InternalServerError,
+  },
+})
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/notificationLogs',
+  tags: ['Notification Logs'],
+  request: { query: NotificationLogsQuerySchema },
+  responses: {
+    200: { description: 'Notification logs', content: json(apiResponse(NotificationLog)) },
     500: InternalServerError,
   },
 })
