@@ -107,6 +107,14 @@ export class TaskInstancesRepository implements Repository<
     return instance ?? null
   }
 
+  async readByTask(taskId: bigint): Promise<TaskInstance[]> {
+    return this.database
+      .select()
+      .from(taskInstances)
+      .where(eq(taskInstances.taskId, taskId))
+      .orderBy(asc(taskInstances.dueDate), asc(taskInstances.id))
+  }
+
   async update(id: bigint, changes: TaskInstanceUpdate, actorId: number): Promise<TaskInstance | null> {
     return withActor(actorId, async (tx) => {
       const [updated] = await tx

@@ -1,5 +1,7 @@
 import type { TaskCreateRequest, TaskDto, TaskUpdateRequest } from 'task-service-common'
 
+import { toTaskInstanceDTOs } from '@/api/taskInstances/taskInstances.mapper'
+import type { TaskInstance } from '@/api/taskInstances/taskInstances.types'
 import { toTaskItemDTOs } from '@/api/tasks/taskItems.mapper'
 import type { TaskItem } from '@/api/tasks/taskItems.types'
 import type { Task, TaskCreate, TaskUpdate } from '@/api/tasks/tasks.types'
@@ -34,10 +36,11 @@ export const toTaskUpdate = (dto: TaskUpdateRequest): TaskUpdate => ({
   ...(dto.isActive !== undefined && { isActive: dto.isActive }),
 })
 
-export const toTaskDTOs = (entities: Task[]) => entities.map((entity) => toTaskDTO(entity, [], [], []))
+export const toTaskDTOs = (entities: Task[]) => entities.map((entity) => toTaskDTO(entity, [], [], [], []))
 
 export const toTaskDTO = (
   entity: Task,
+  taskInstances: TaskInstance[],
   taskItems: TaskItem[],
   auditLogs: AuditLog[],
   profiles: Profile[],
@@ -55,11 +58,11 @@ export const toTaskDTO = (
   isActive: entity.isActive,
   createdAt: entity.createdAt.toISOString(),
   createdBy: entity.createdBy?.toString() ?? null,
-  createdByUser: entity.createdBy ? getProfileUser(entity.createdBy, profiles) : null,
+  createdByUser: entity.createdBy && profiles.length > 0 ? getProfileUser(entity.createdBy, profiles) : null,
   updatedAt: entity.updatedAt.toISOString(),
   updatedBy: entity.updatedBy?.toString() ?? null,
-  updatedByUser: entity.updatedBy ? getProfileUser(entity.updatedBy, profiles) : null,
-  history: toAuditLogsDTO(auditLogs, profiles),
-  taskInstances: [], // TODO
-  taskItems: toTaskItemDTOs(taskItems),
+  updatedByUser: entity.updatedBy && profiles.length > 0 ? getProfileUser(entity.updatedBy, profiles) : null,
+  history: auditLogs.length > 0 && profiles.length > 0 ? toAuditLogsDTO(auditLogs, profiles) : [],
+  taskItems: taskItems.length > 0 ? toTaskItemDTOs(taskItems) : [],
+  taskInstances: taskInstances.length > 0 ? toTaskInstanceDTOs(taskInstances) : [],
 })

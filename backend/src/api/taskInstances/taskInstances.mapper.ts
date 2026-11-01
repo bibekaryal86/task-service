@@ -32,13 +32,13 @@ export const toTaskInstanceDTO = (
   completedAt: entity.completedAt?.toISOString() || '',
   createdAt: entity.createdAt.toISOString(),
   createdBy: entity.createdBy?.toString() ?? null,
-  createdByUser: entity.createdBy ? getProfileUser(entity.createdBy, profiles) : null,
+  createdByUser: entity.createdBy && profiles.length > 0 ? getProfileUser(entity.createdBy, profiles) : null,
   updatedAt: entity.updatedAt.toISOString(),
   updatedBy: entity.updatedBy?.toString() ?? null,
-  updatedByUser: entity.updatedBy ? getProfileUser(entity.updatedBy, profiles) : null,
-  history: toAuditLogsDTO(auditLogs, profiles),
-  task: taskEntity ? toTaskDTO(taskEntity, [], [], []) : null,
-  taskInstanceItems: toTaskInstanceItemDTOs(taskInstanceItems),
+  updatedByUser: entity.updatedBy && profiles.length > 0 ? getProfileUser(entity.updatedBy, profiles) : null,
+  history: auditLogs.length > 0 && profiles.length > 0 ? toAuditLogsDTO(auditLogs, profiles) : [],
+  task: taskEntity ? toTaskDTO(taskEntity, [], [], [], []) : null,
+  taskInstanceItems: taskInstanceItems.length > 0 ? toTaskInstanceItemDTOs(taskInstanceItems) : [],
 })
 
 export const toTaskInstanceFilter = (q: {

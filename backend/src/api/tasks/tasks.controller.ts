@@ -20,7 +20,7 @@ export class TasksController {
   createTask = async (req: Request, _res: Response) => {
     const dto = TaskCreateSchema.parse(req.body)
     const task = await this.tasksService.createTask(toTaskCreate(dto), getActorId(req))
-    return okResponse([toTaskDTO(task, [], [], [])], { crud: { insertedRowsCount: 1 } })
+    return okResponse([toTaskDTO(task, [], [], [], [])], { crud: { insertedRowsCount: 1 } })
   }
 
   readTasks = async (req: Request, _res: Response) => {
@@ -31,14 +31,14 @@ export class TasksController {
 
   readTask = async (req: Request, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
-    const { includeItems, includeHistory } = TaskQuerySchema.parse(req.query)
+    const { includeInstances, includeItems, includeHistory } = TaskQuerySchema.parse(req.query)
 
     const [result, profiles] = await Promise.all([
-      this.tasksService.readTask(id, includeItems, includeHistory),
+      this.tasksService.readTask(id, includeInstances, includeItems, includeHistory),
       listProfiles(),
     ])
     if (!result || !result.task) throw new NotFoundError(`Task not found for id ${id}`)
-    return okResponse([toTaskDTO(result.task, result.items || [], result.history, profiles)], {})
+    return okResponse([toTaskDTO(result.task, result.instances, result.items, result.history, profiles)], {})
   }
 
   updateTask = async (req: Request, _res: Response) => {
@@ -46,7 +46,7 @@ export class TasksController {
     const dto = TaskUpdateSchema.parse(req.body)
     const task = await this.tasksService.updateTask(id, toTaskUpdate(dto), getActorId(req))
     if (!task) throw new NotFoundError(`Task not found for id ${id}`)
-    return okResponse([toTaskDTO(task, [], [], [])], { crud: { updatedRowsCount: 1 } })
+    return okResponse([toTaskDTO(task, [], [], [], [])], { crud: { updatedRowsCount: 1 } })
   }
 
   deleteTask = async (req: Request, _res: Response) => {

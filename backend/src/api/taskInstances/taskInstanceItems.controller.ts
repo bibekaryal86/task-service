@@ -7,7 +7,7 @@ import {
 } from 'task-service-common'
 
 import { toTaskInstanceItemDTO, toTaskInstanceItemDTOs } from '@/api/taskInstances/taskInstanceItems.mapper'
-import type { TaskInstanceItemsService } from '@/api/taskInstances/taskInstanceTypes.service'
+import type { TaskInstanceItemsService } from '@/api/taskInstances/taskInstanceItems.service'
 import { NotFoundError } from '@/errors'
 import { getActorId } from '@/lib/actor'
 import { okResponse } from '@/lib/requestResponse'

@@ -31,7 +31,7 @@ export const toNotificationLogDTO = (
   messageDetails: entity.messageDetails,
   errorDetails: entity.errorDetails,
   attemptCount: entity.attemptCount,
-  task: taskEntity ? toTaskDTO(taskEntity, [], [], []) : null,
+  task: taskEntity ? toTaskDTO(taskEntity, [], [], [], []) : null,
   taskInstance: taskInstanceEntity ? toTaskInstanceDTO(taskInstanceEntity, [], [], [], null) : null,
   notificationConfig: notificationConfigEntity ? toNotificationConfigDTO(notificationConfigEntity, [], [], null) : null,
   recipientMember: recipientMemberEntity ? toMemberDTO(recipientMemberEntity, [], []) : null,
@@ -56,5 +56,4 @@ export const toNotificationLogFilter = (q: {
   ...(q.sentFrom !== undefined && { sentFrom: new Date(q.sentFrom) }),
   ...(q.sentTo !== undefined && { sentTo: new Date(q.sentTo) }),
 })
-// TODO in mappers check size before converting another object
 // TODO DTO converter to return task, instance, etc

@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { NotificationConfigsController } from '@/api/notificationConfigs/notificationConfig.controller'
 import { NotificationConfigsRepository } from '@/api/notificationConfigs/notificationConfigs.repository'
 import { NotificationConfigsService } from '@/api/notificationConfigs/notificationConfigs.service'
+import { TaskInstancesRepository } from '@/api/taskInstances/taskInstances.repository'
 import { TaskItemsController } from '@/api/tasks/taskItems.controller'
 import { TaskItemsRepository } from '@/api/tasks/taskItems.repository'
 import { TaskItemsService } from '@/api/tasks/taskItems.service'
@@ -15,11 +16,12 @@ import { requirePermission } from '@/middleware/security'
 
 const tasksRepository = new TasksRepository()
 const taskItemsRepository = new TaskItemsRepository()
+const taskInstancesRepository = new TaskInstancesRepository()
 const notificationConfigsRepository = new NotificationConfigsRepository()
 const auditLogRepository = new AuditLogsRepository()
-const taskItemsService = new TaskItemsService(taskItemsRepository, tasksRepository)
 const notificationConfigsService = new NotificationConfigsService(notificationConfigsRepository, tasksRepository)
-const tasksService = new TasksService(tasksRepository, auditLogRepository, taskItemsService)
+const tasksService = new TasksService(tasksRepository, auditLogRepository, taskItemsRepository, taskInstancesRepository)
+const taskItemsService = new TaskItemsService(taskItemsRepository, tasksRepository)
 const tasksController = new TasksController(tasksService)
 const taskItemsController = new TaskItemsController(taskItemsService)
 const notificationConfigsController = new NotificationConfigsController(notificationConfigsService)

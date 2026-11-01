@@ -1,4 +1,6 @@
-import type { TaskItemsService } from '@/api/tasks/taskItems.service'
+import type { TaskInstancesRepository } from '@/api/taskInstances/taskInstances.repository'
+import type { TaskInstance } from '@/api/taskInstances/taskInstances.types'
+import type { TaskItemsRepository } from '@/api/tasks/taskItems.repository'
 import type { TaskItem } from '@/api/tasks/taskItems.types'
 import type { TasksRepository } from '@/api/tasks/tasks.repository'
 import type { Task, TaskCreate, TaskUpdate } from '@/api/tasks/tasks.types'
@@ -10,7 +12,8 @@ export class TasksService {
   constructor(
     private readonly repo: TasksRepository,
     private readonly auditRepo: AuditLogsRepository,
-    private readonly itemsService: TaskItemsService,
+    private readonly itemsRepo: TaskItemsRepository,
+    private readonly instancesRepo: TaskInstancesRepository,
   ) {}
 
   async createTask(data: TaskCreate, actorId: number): Promise<Task> {
@@ -23,18 +26,20 @@ export class TasksService {
 
   async readTask(
     id: bigint,
+    includeInstances: boolean,
     includeItems: boolean,
     includeHistory: boolean,
-  ): Promise<{ task: Task; items: TaskItem[] | null; history: AuditLog[] } | null> {
+  ): Promise<{ task: Task; instances: TaskInstance[]; items: TaskItem[]; history: AuditLog[] } | null> {
     const task = await this.repo.readOne(id)
     if (!task) return null
 
-    const [items, history] = await Promise.all([
-      includeItems ? this.itemsService.readItems(id) : [],
+    const [instances, items, history] = await Promise.all([
+      includeInstances ? this.instancesRepo.readByTask(id) : [],
+      includeItems ? this.itemsRepo.readByTask(id) : [],
       includeHistory ? this.auditRepo.readByRecord('tasks', id) : [],
     ])
 
-    return { task, items, history }
+    return { task, instances, items, history }
   }
 
   async updateTask(id: bigint, changes: TaskUpdate, actorId: number): Promise<Task | null> {
