@@ -11,3 +11,5 @@ v1Router.use('/members', membersRouterV1)
 v1Router.use('/tasks', tasksRouterV1)
 v1Router.use('/taskInstances', taskInstancesRouterV1)
 v1Router.use('/notificationLogs', notificationLogsRouterV1)
+
+// TODO no need for separate routers for each resource, just group them by resource type and mount them here.

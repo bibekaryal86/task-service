@@ -4,22 +4,23 @@ import type { Task, TaskCreate, TaskUpdate } from '@/api/tasks/tasks.types'
 import { db } from '@/database/drizzle'
 import type { Repository } from '@/database/repository'
 import { tasks } from '@/database/schema'
-import { withActor } from '@/lib/actor'
+import { NotImplementedError } from '@/errors'
+import { runAsActor, type Tx } from '@/lib/actor'
 import type { PaginatedResult } from '@/types'
 
 export class TasksRepository implements Repository<Task, TaskCreate, TaskUpdate, bigint> {
   constructor(private readonly database: typeof db = db) {}
 
-  async create(task: TaskCreate, actorId: number): Promise<Task> {
-    return withActor(actorId, async (tx) => {
-      const [created] = await tx.insert(tasks).values(task).returning()
+  async create(task: TaskCreate, actorId: number, tx?: Tx): Promise<Task> {
+    return runAsActor(actorId, tx, async (t) => {
+      const [created] = await t.insert(tasks).values(task).returning()
       if (!created) throw new Error('Failed to create task')
       return created
     })
   }
 
   async readAll(): Promise<Task[]> {
-    return this.database.select().from(tasks).orderBy(asc(tasks.id))
+    throw new NotImplementedError()
   }
 
   async read(pageNumber: number, perPage: number): Promise<PaginatedResult<Task>> {
@@ -44,14 +45,14 @@ export class TasksRepository implements Repository<Task, TaskCreate, TaskUpdate,
     }
   }
 
-  async readOne(id: bigint): Promise<Task | null> {
-    const [task] = await this.database.select().from(tasks).where(eq(tasks.id, id)).limit(1)
+  async readOne(id: bigint, tx?: Tx): Promise<Task | null> {
+    const [task] = await (tx ?? this.database).select().from(tasks).where(eq(tasks.id, id)).limit(1)
     return task ?? null
   }
 
-  async update(id: bigint, changes: TaskUpdate, actorId: number): Promise<Task | null> {
-    return withActor(actorId, async (tx) => {
-      const [updated] = await tx
+  async update(id: bigint, changes: TaskUpdate, actorId: number, tx?: Tx): Promise<Task | null> {
+    return runAsActor(actorId, tx, async (t) => {
+      const [updated] = await t
         .update(tasks)
         .set({ ...changes })
         .where(eq(tasks.id, id))
@@ -60,9 +61,9 @@ export class TasksRepository implements Repository<Task, TaskCreate, TaskUpdate,
     })
   }
 
-  async delete(id: bigint, actorId: number): Promise<boolean> {
-    return withActor(actorId, async (tx) => {
-      const [deleted] = await tx.delete(tasks).where(eq(tasks.id, id)).returning({ id: tasks.id })
+  async delete(id: bigint, actorId: number, tx?: Tx): Promise<boolean> {
+    return runAsActor(actorId, tx, async (t) => {
+      const [deleted] = await t.delete(tasks).where(eq(tasks.id, id)).returning({ id: tasks.id })
       return deleted !== undefined
     })
   }

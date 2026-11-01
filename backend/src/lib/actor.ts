@@ -6,6 +6,7 @@ import { UnauthorizedError } from '@/errors'
 import type { AuthToken } from '@/lib/auth'
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+export type Executor = typeof db | Tx
 export type AuthedRequest = Request & { auth?: AuthToken }
 
 export function getActorId(req: AuthedRequest): number {
@@ -14,7 +15,11 @@ export function getActorId(req: AuthedRequest): number {
   return id
 }
 
-export function withActor<T>(actorId: number, fn: (tx: Tx) => Promise<T>): Promise<T> {
+export function runAsActor<T>(actorId: number, tx: Tx | undefined, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return tx ? fn(tx) : withActor(actorId, fn)
+}
+
+function withActor<T>(actorId: number, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     // is_local = true: scoped to this transaction, so it can't leak across pooled connections
     await tx.execute(sql`SELECT set_config('app.user_id', ${String(actorId)}, true)`)

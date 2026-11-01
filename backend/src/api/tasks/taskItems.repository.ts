@@ -5,27 +5,35 @@ import { db } from '@/database/drizzle'
 import type { Repository } from '@/database/repository'
 import { taskItems } from '@/database/schema'
 import { NotImplementedError } from '@/errors'
-import { withActor } from '@/lib/actor'
+import { runAsActor, type Tx } from '@/lib/actor'
 import type { PaginatedResult } from '@/types'
 
-export class TaskItemsRepository implements Repository<TaskItem, TaskItemCreate, TaskItemUpdate, bigint> {
+export class TaskItemsRepository implements Repository<TaskItem, TaskItemCreate, TaskItemUpdate> {
   constructor(private readonly database: typeof db = db) {}
 
-  async create(item: TaskItemCreate, actorId: number): Promise<TaskItem> {
-    return withActor(actorId, async (tx) => {
-      const [created] = await tx.insert(taskItems).values(item).returning()
+  async create(item: TaskItemCreate, actorId: number, tx?: Tx): Promise<TaskItem> {
+    return runAsActor(actorId, tx, async (t) => {
+      const [created] = await t.insert(taskItems).values(item).returning()
       if (!created) throw new Error('Failed to create task item')
       return created
     })
   }
 
-  async readOne(id: bigint): Promise<TaskItem | null> {
-    const [item] = await this.database.select().from(taskItems).where(eq(taskItems.id, id)).limit(1)
+  readAll(): Promise<TaskItem[]> {
+    throw new NotImplementedError()
+  }
+
+  read(_pageNumber: number, _perPage: number): Promise<PaginatedResult<TaskItem>> {
+    throw new NotImplementedError()
+  }
+
+  async readOne(id: bigint, tx?: Tx): Promise<TaskItem | null> {
+    const [item] = await (tx ?? this.database).select().from(taskItems).where(eq(taskItems.id, id)).limit(1)
     return item ?? null
   }
 
-  async readByTask(taskId: bigint, activeOnly = false): Promise<TaskItem[]> {
-    return this.database
+  async readByTask(taskId: bigint, activeOnly = false, tx?: Tx): Promise<TaskItem[]> {
+    return (tx ?? this.database)
       .select()
       .from(taskItems)
       .where(
@@ -34,9 +42,9 @@ export class TaskItemsRepository implements Repository<TaskItem, TaskItemCreate,
       .orderBy(asc(taskItems.position), asc(taskItems.id))
   }
 
-  async update(id: bigint, changes: TaskItemUpdate, actorId: number): Promise<TaskItem | null> {
-    return withActor(actorId, async (tx) => {
-      const [updated] = await tx
+  async update(id: bigint, changes: TaskItemUpdate, actorId: number, tx?: Tx): Promise<TaskItem | null> {
+    return runAsActor(actorId, tx, async (t) => {
+      const [updated] = await t
         .update(taskItems)
         .set({ ...changes })
         .where(eq(taskItems.id, id))
@@ -45,18 +53,10 @@ export class TaskItemsRepository implements Repository<TaskItem, TaskItemCreate,
     })
   }
 
-  async delete(id: bigint, actorId: number): Promise<boolean> {
-    return withActor(actorId, async (tx) => {
-      const [deleted] = await tx.delete(taskItems).where(eq(taskItems.id, id)).returning({ id: taskItems.id })
+  async delete(id: bigint, actorId: number, tx?: Tx): Promise<boolean> {
+    return runAsActor(actorId, tx, async (t) => {
+      const [deleted] = await t.delete(taskItems).where(eq(taskItems.id, id)).returning({ id: taskItems.id })
       return deleted !== undefined
     })
-  }
-
-  read(_pageNumber: number, _perPage: number): Promise<PaginatedResult<TaskItem>> {
-    throw new NotImplementedError()
-  }
-
-  readAll(): Promise<TaskItem[]> {
-    throw new NotImplementedError()
   }
 }

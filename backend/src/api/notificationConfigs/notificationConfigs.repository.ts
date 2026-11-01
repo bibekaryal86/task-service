@@ -9,27 +9,34 @@ import { db } from '@/database/drizzle'
 import type { Repository } from '@/database/repository'
 import { notificationConfigs } from '@/database/schema'
 import { NotImplementedError } from '@/errors'
-import { withActor } from '@/lib/actor'
+import { runAsActor, type Tx } from '@/lib/actor'
 import type { PaginatedResult } from '@/types'
 
 export class NotificationConfigsRepository implements Repository<
   NotificationConfig,
   NotificationConfigCreate,
-  NotificationConfigUpdate,
-  bigint
+  NotificationConfigUpdate
 > {
   constructor(private readonly database: typeof db = db) {}
 
-  async create(data: NotificationConfigCreate, actorId: number): Promise<NotificationConfig> {
-    return withActor(actorId, async (tx) => {
-      const [created] = await tx.insert(notificationConfigs).values(data).returning()
+  async create(data: NotificationConfigCreate, actorId: number, tx?: Tx): Promise<NotificationConfig> {
+    return runAsActor(actorId, tx, async (t) => {
+      const [created] = await t.insert(notificationConfigs).values(data).returning()
       if (!created) throw new Error('Failed to create notification config')
       return created
     })
   }
 
-  async readOne(id: bigint): Promise<NotificationConfig | null> {
-    const [config] = await this.database
+  readAll(): Promise<NotificationConfig[]> {
+    throw new NotImplementedError()
+  }
+
+  read(_pageNumber: number, _perPage: number): Promise<PaginatedResult<NotificationConfig>> {
+    throw new NotImplementedError()
+  }
+
+  async readOne(id: bigint, tx?: Tx): Promise<NotificationConfig | null> {
+    const [config] = await (tx ?? this.database)
       .select()
       .from(notificationConfigs)
       .where(eq(notificationConfigs.id, id))
@@ -38,8 +45,8 @@ export class NotificationConfigsRepository implements Repository<
   }
 
   /** Main read path. A task has only a handful of configs, so no pagination. */
-  async readByTask(taskId: bigint, isActive = false): Promise<NotificationConfig[]> {
-    return this.database
+  async readByTask(taskId: bigint, isActive = false, tx?: Tx): Promise<NotificationConfig[]> {
+    return (tx ?? this.database)
       .select()
       .from(notificationConfigs)
       .where(
@@ -50,9 +57,14 @@ export class NotificationConfigsRepository implements Repository<
       .orderBy(asc(notificationConfigs.leadTime), asc(notificationConfigs.sendTime), asc(notificationConfigs.id))
   }
 
-  async update(id: bigint, changes: NotificationConfigUpdate, actorId: number): Promise<NotificationConfig | null> {
-    return withActor(actorId, async (tx) => {
-      const [updated] = await tx
+  async update(
+    id: bigint,
+    changes: NotificationConfigUpdate,
+    actorId: number,
+    tx?: Tx,
+  ): Promise<NotificationConfig | null> {
+    return runAsActor(actorId, tx, async (t) => {
+      const [updated] = await t
         .update(notificationConfigs)
         .set({ ...changes })
         .where(eq(notificationConfigs.id, id))
@@ -61,21 +73,13 @@ export class NotificationConfigsRepository implements Repository<
     })
   }
 
-  async delete(id: bigint, actorId: number): Promise<boolean> {
-    return withActor(actorId, async (tx) => {
-      const [deleted] = await tx
+  async delete(id: bigint, actorId: number, tx?: Tx): Promise<boolean> {
+    return runAsActor(actorId, tx, async (t) => {
+      const [deleted] = await t
         .delete(notificationConfigs)
         .where(eq(notificationConfigs.id, id))
         .returning({ id: notificationConfigs.id })
       return deleted !== undefined
     })
-  }
-
-  readAll(): Promise<NotificationConfig[]> {
-    throw new NotImplementedError()
-  }
-
-  read(_pageNumber: number, _perPage: number): Promise<PaginatedResult<NotificationConfig>> {
-    throw new NotImplementedError()
   }
 }

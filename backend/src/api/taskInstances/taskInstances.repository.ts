@@ -11,24 +11,24 @@ import { db } from '@/database/drizzle'
 import type { Repository } from '@/database/repository'
 import { taskInstanceItems, taskInstances, taskItems } from '@/database/schema'
 import { NotImplementedError } from '@/errors'
-import { withActor } from '@/lib/actor'
+import { runAsActor, type Tx } from '@/lib/actor'
 import type { PaginatedResult } from '@/types'
 
-export class TaskInstancesRepository implements Repository<
-  TaskInstance,
-  TaskInstanceCreate,
-  TaskInstanceUpdate,
-  bigint
-> {
+export class TaskInstancesRepository implements Repository<TaskInstance, TaskInstanceCreate, TaskInstanceUpdate> {
   constructor(private readonly database: typeof db = db) {}
+
+  async create(_data: TaskInstanceCreate, _actorId: number): Promise<TaskInstance> {
+    throw new NotImplementedError()
+  }
 
   async createWithItems(
     taskId: bigint,
     data: TaskInstanceCreate,
     actorId: number,
+    tx?: Tx,
   ): Promise<{ instance: TaskInstance; items: TaskInstanceItem[] }> {
-    return withActor(actorId, async (tx) => {
-      const [instance] = await tx
+    return runAsActor(actorId, tx, async (t) => {
+      const [instance] = await t
         .insert(taskInstances)
         // The trigger fills both assignee columns from the task before constraints are checked.
         .values({
@@ -41,7 +41,7 @@ export class TaskInstancesRepository implements Repository<
         .returning()
       if (!instance) throw new Error('Failed to create task instance...')
 
-      const template = await tx
+      const template = await t
         .select()
         .from(taskItems)
         .where(and(eq(taskItems.taskId, instance.taskId), eq(taskItems.isActive, true)))
@@ -50,7 +50,7 @@ export class TaskInstancesRepository implements Repository<
       const items =
         template.length === 0
           ? []
-          : await tx
+          : await t
               .insert(taskInstanceItems)
               .values(
                 template.map((t) => ({
@@ -65,6 +65,10 @@ export class TaskInstancesRepository implements Repository<
 
       return { instance, items }
     })
+  }
+
+  readAll(): Promise<TaskInstance[]> {
+    throw new NotImplementedError()
   }
 
   async read(
@@ -102,22 +106,22 @@ export class TaskInstancesRepository implements Repository<
     }
   }
 
-  async readOne(id: bigint): Promise<TaskInstance | null> {
-    const [instance] = await this.database.select().from(taskInstances).where(eq(taskInstances.id, id)).limit(1)
+  async readOne(id: bigint, tx?: Tx): Promise<TaskInstance | null> {
+    const [instance] = await (tx ?? this.database).select().from(taskInstances).where(eq(taskInstances.id, id)).limit(1)
     return instance ?? null
   }
 
-  async readByTask(taskId: bigint): Promise<TaskInstance[]> {
-    return this.database
+  async readByTask(taskId: bigint, tx?: Tx): Promise<TaskInstance[]> {
+    return (tx ?? this.database)
       .select()
       .from(taskInstances)
       .where(eq(taskInstances.taskId, taskId))
       .orderBy(asc(taskInstances.dueDate), asc(taskInstances.id))
   }
 
-  async update(id: bigint, changes: TaskInstanceUpdate, actorId: number): Promise<TaskInstance | null> {
-    return withActor(actorId, async (tx) => {
-      const [updated] = await tx
+  async update(id: bigint, changes: TaskInstanceUpdate, actorId: number, tx?: Tx): Promise<TaskInstance | null> {
+    return runAsActor(actorId, tx, async (t) => {
+      const [updated] = await t
         .update(taskInstances)
         .set({ ...changes })
         .where(eq(taskInstances.id, id))
@@ -126,21 +130,13 @@ export class TaskInstancesRepository implements Repository<
     })
   }
 
-  async delete(id: bigint, actorId: number): Promise<boolean> {
-    return withActor(actorId, async (tx) => {
-      const [deleted] = await tx
+  async delete(id: bigint, actorId: number, tx?: Tx): Promise<boolean> {
+    return runAsActor(actorId, tx, async (t) => {
+      const [deleted] = await t
         .delete(taskInstances)
         .where(eq(taskInstances.id, id))
         .returning({ id: taskInstances.id })
       return deleted !== undefined
     })
-  }
-
-  async create(_data: TaskInstanceCreate, _actorId: number): Promise<TaskInstance> {
-    throw new NotImplementedError()
-  }
-
-  readAll(): Promise<TaskInstance[]> {
-    throw new NotImplementedError()
   }
 }

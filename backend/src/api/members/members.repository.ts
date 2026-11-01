@@ -4,14 +4,14 @@ import type { Member, MemberCreate, MemberUpdate } from '@/api/members/members.t
 import { db } from '@/database/drizzle'
 import type { Repository } from '@/database/repository'
 import { members } from '@/database/schema'
-import { withActor } from '@/lib/actor'
+import { runAsActor } from '@/lib/actor'
 import { type PaginatedResult } from '@/types'
 
-export class MembersRepository implements Repository<Member, MemberCreate, MemberUpdate, bigint> {
+export class MembersRepository implements Repository<Member, MemberCreate, MemberUpdate> {
   constructor(private readonly database: typeof db = db) {}
 
   async create(member: MemberCreate, actorId: number): Promise<Member> {
-    return withActor(actorId, async (tx) => {
+    return runAsActor(actorId, undefined, async (tx) => {
       const [created] = await tx.insert(members).values(member).returning()
       if (!created) throw new Error('Failed to create member')
       return created
@@ -55,7 +55,7 @@ export class MembersRepository implements Repository<Member, MemberCreate, Membe
   }
 
   async update(id: bigint, changes: MemberUpdate, actorId: number): Promise<Member | null> {
-    return withActor(actorId, async (tx) => {
+    return runAsActor(actorId, undefined, async (tx) => {
       const [updated] = await tx
         .update(members)
         .set({ ...changes })
@@ -66,7 +66,7 @@ export class MembersRepository implements Repository<Member, MemberCreate, Membe
   }
 
   async delete(id: bigint, actorId: number): Promise<boolean> {
-    return withActor(actorId, async (tx) => {
+    return runAsActor(actorId, undefined, async (tx) => {
       const [deleted] = await tx.delete(members).where(eq(members.id, id)).returning({ id: members.id })
       return deleted !== undefined
     })
