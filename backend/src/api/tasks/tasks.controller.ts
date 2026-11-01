@@ -10,14 +10,14 @@ import {
 import { toTaskCreate, toTaskDTO, toTaskDTOs, toTaskUpdate } from '@/api/tasks/tasks.mapper'
 import type { TasksService } from '@/api/tasks/tasks.service'
 import { NotFoundError } from '@/errors'
-import { getActorId } from '@/lib/actor'
+import { type AuthedRequest, getActorId } from '@/lib/actor'
 import { listProfiles } from '@/lib/auth'
 import { okResponse } from '@/lib/requestResponse'
 
 export class TasksController {
   constructor(private readonly tasksService: TasksService) {}
 
-  createTask = async (req: Request, _res: Response) => {
+  createTask = async (req: AuthedRequest, _res: Response) => {
     const dto = TaskCreateSchema.parse(req.body)
     const task = await this.tasksService.createTask(toTaskCreate(dto), getActorId(req))
     return okResponse([toTaskDTO(task, [], [], [], [])], { crud: { insertedRowsCount: 1 } })
@@ -41,7 +41,7 @@ export class TasksController {
     return okResponse([toTaskDTO(result.task, result.instances, result.items, result.history, profiles)], {})
   }
 
-  updateTask = async (req: Request, _res: Response) => {
+  updateTask = async (req: AuthedRequest, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
     const dto = TaskUpdateSchema.parse(req.body)
     const task = await this.tasksService.updateTask(id, toTaskUpdate(dto), getActorId(req))
@@ -49,7 +49,7 @@ export class TasksController {
     return okResponse([toTaskDTO(task, [], [], [], [])], { crud: { updatedRowsCount: 1 } })
   }
 
-  deleteTask = async (req: Request, _res: Response) => {
+  deleteTask = async (req: AuthedRequest, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
     const deleted = await this.tasksService.deleteTask(id, getActorId(req))
     if (!deleted) throw new NotFoundError(`Task not found for id ${id}`)

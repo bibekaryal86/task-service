@@ -11,14 +11,14 @@ import {
 import { toTaskInstanceDTO, toTaskInstanceDTOs, toTaskInstanceFilter } from '@/api/taskInstances/taskInstances.mapper'
 import type { TaskInstancesService } from '@/api/taskInstances/taskInstances.service'
 import { NotFoundError } from '@/errors'
-import { getActorId } from '@/lib/actor'
+import { type AuthedRequest, getActorId } from '@/lib/actor'
 import { listProfiles } from '@/lib/auth'
 import { okResponse } from '@/lib/requestResponse'
 
 export class TaskInstancesController {
   constructor(private readonly service: TaskInstancesService) {}
 
-  createTaskInstance = async (req: Request, _res: Response) => {
+  createTaskInstance = async (req: AuthedRequest, _res: Response) => {
     const dto = TaskInstanceCreateSchema.parse(req.body)
 
     const result = await this.service.createTaskInstance(
@@ -55,7 +55,7 @@ export class TaskInstancesController {
     return okResponse([toTaskInstanceDTO(result.instance, result.history, profiles, result.items, task)])
   }
 
-  updateTaskInstance = async (req: Request, _res: Response) => {
+  updateTaskInstance = async (req: AuthedRequest, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
     const dto = TaskInstanceUpdateSchema.parse(req.body)
 
@@ -73,7 +73,7 @@ export class TaskInstancesController {
     return okResponse([toTaskInstanceDTO(instance, [], [], [], null)], { crud: { updatedRowsCount: 1 } })
   }
 
-  completeTaskInstance = async (req: Request, _res: Response) => {
+  completeTaskInstance = async (req: AuthedRequest, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
     const { completedBy } = TasksCompletedBySchema.parse(req.body)
 
@@ -83,7 +83,7 @@ export class TaskInstancesController {
     return okResponse([toTaskInstanceDTO(instance, [], [], [], null)], { crud: { updatedRowsCount: 1 } })
   }
 
-  skipTaskInstance = async (req: Request, _res: Response) => {
+  skipTaskInstance = async (req: AuthedRequest, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
     const instance = await this.service.skipInstance(id, getActorId(req))
     if (!instance) throw new NotFoundError(`Task instance not found for id ${id}`)
@@ -91,7 +91,7 @@ export class TaskInstancesController {
     return okResponse([toTaskInstanceDTO(instance, [], [], [], null)], { crud: { updatedRowsCount: 1 } })
   }
 
-  reopenTaskInstance = async (req: Request, _res: Response) => {
+  reopenTaskInstance = async (req: AuthedRequest, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
     const instance = await this.service.reopenInstance(id, getActorId(req))
     if (!instance) throw new NotFoundError(`Task instance not found for id ${id}`)
@@ -99,7 +99,7 @@ export class TaskInstancesController {
     return okResponse([toTaskInstanceDTO(instance, [], [], [], null)], { crud: { updatedRowsCount: 1 } })
   }
 
-  deleteTaskInstance = async (req: Request, _res: Response) => {
+  deleteTaskInstance = async (req: AuthedRequest, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
     const deleted = await this.service.deleteInstance(id, getActorId(req))
     if (!deleted) throw new NotFoundError(`Task instance not found for id ${id}`)

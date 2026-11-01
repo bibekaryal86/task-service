@@ -9,13 +9,13 @@ import {
 import { toTaskItemDTO, toTaskItemDTOs } from '@/api/tasks/taskItems.mapper'
 import type { TaskItemsService } from '@/api/tasks/taskItems.service'
 import { NotFoundError } from '@/errors'
-import { getActorId } from '@/lib/actor'
+import { type AuthedRequest, getActorId } from '@/lib/actor'
 import { okResponse } from '@/lib/requestResponse'
 
 export class TaskItemsController {
   constructor(private readonly taskItemsService: TaskItemsService) {}
 
-  createTaskItem = async (req: Request, _res: Response) => {
+  createTaskItem = async (req: AuthedRequest, _res: Response) => {
     const { taskId } = TaskIdParamSchema.parse(req.params)
     const dto = TaskItemCreateSchema.parse(req.body)
 
@@ -36,7 +36,7 @@ export class TaskItemsController {
     return okResponse(toTaskItemDTOs(items))
   }
 
-  updateTaskItem = async (req: Request, _res: Response) => {
+  updateTaskItem = async (req: AuthedRequest, _res: Response) => {
     const { taskId, itemId } = TaskItemParamsSchema.parse(req.params)
     const dto = TaskItemUpdateSchema.parse(req.body)
 
@@ -56,7 +56,7 @@ export class TaskItemsController {
     return okResponse([toTaskItemDTO(item, [], [], null)], { crud: { updatedRowsCount: 1 } })
   }
 
-  deleteTaskItem = async (req: Request, _res: Response) => {
+  deleteTaskItem = async (req: AuthedRequest, _res: Response) => {
     const { taskId, itemId } = TaskItemParamsSchema.parse(req.params)
     const deleted = await this.taskItemsService.deleteItem(taskId, itemId, getActorId(req))
     if (!deleted) throw new NotFoundError(`Task item not found for taskId ${taskId} and id ${itemId}`)

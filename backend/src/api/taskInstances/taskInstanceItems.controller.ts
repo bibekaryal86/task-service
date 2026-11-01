@@ -9,7 +9,7 @@ import {
 import { toTaskInstanceItemDTO, toTaskInstanceItemDTOs } from '@/api/taskInstances/taskInstanceItems.mapper'
 import type { TaskInstanceItemsService } from '@/api/taskInstances/taskInstanceItems.service'
 import { NotFoundError } from '@/errors'
-import { getActorId } from '@/lib/actor'
+import { type AuthedRequest, getActorId } from '@/lib/actor'
 import { okResponse } from '@/lib/requestResponse'
 
 export class TaskInstanceItemsController {
@@ -22,7 +22,7 @@ export class TaskInstanceItemsController {
     return okResponse(toTaskInstanceItemDTOs(items))
   }
 
-  completeTaskInstanceItem = async (req: Request, _res: Response) => {
+  completeTaskInstanceItem = async (req: AuthedRequest, _res: Response) => {
     const { taskInstanceId, itemId } = TaskInstanceItemParamsSchema.parse(req.params)
     const { completedBy } = TasksCompletedBySchema.parse(req.body)
 
@@ -33,7 +33,7 @@ export class TaskInstanceItemsController {
     return okResponse([toTaskInstanceItemDTO(item, [], [], null)], { crud: { updatedRowsCount: 1 } })
   }
 
-  reopenTaskInstanceItem = async (req: Request, _res: Response) => {
+  reopenTaskInstanceItem = async (req: AuthedRequest, _res: Response) => {
     const { taskInstanceId, itemId } = TaskInstanceItemParamsSchema.parse(req.params)
 
     const item = await this.service.reopenItem(taskInstanceId, itemId, getActorId(req))
@@ -43,7 +43,7 @@ export class TaskInstanceItemsController {
     return okResponse([toTaskInstanceItemDTO(item, [], [], null)], { crud: { updatedRowsCount: 1 } })
   }
 
-  updateTaskInstanceItemNotes = async (req: Request, _res: Response) => {
+  updateTaskInstanceItemNotes = async (req: AuthedRequest, _res: Response) => {
     const { taskInstanceId, itemId } = TaskInstanceItemParamsSchema.parse(req.params)
     const { notes } = TasksNotesSchema.parse(req.body)
 

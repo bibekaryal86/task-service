@@ -12,14 +12,14 @@ import {
 import { toMemberDTO, toMemberDTOs } from '@/api/members/members.mapper'
 import type { MembersService } from '@/api/members/members.service'
 import { NotFoundError } from '@/errors/httpErrors'
-import { getActorId } from '@/lib/actor'
+import { type AuthedRequest, getActorId } from '@/lib/actor'
 import { listProfiles } from '@/lib/auth'
 import { okResponse } from '@/lib/requestResponse'
 
 export class MembersController {
   constructor(private readonly service: MembersService) {}
 
-  createMember = async (req: Request, _res: Response) => {
+  createMember = async (req: AuthedRequest, _res: Response) => {
     const dto: MemberCreateRequest = MemberCreateSchema.parse(req.body)
     const member = await this.service.createMember(dto, getActorId(req))
     //return res.json(okResponse(toMemberDTO([member]), { crud: { insertedRowsCount: 1 } }))
@@ -44,7 +44,7 @@ export class MembersController {
     return okResponse([toMemberDTO(result.member, result.history, profiles)])
   }
 
-  updateMember = async (req: Request, _res: Response) => {
+  updateMember = async (req: AuthedRequest, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
     const dto: MemberUpdateRequest = MemberUpdateSchema.parse(req.body)
     const member = await this.service.updateMember(id, dto, getActorId(req))
@@ -53,7 +53,7 @@ export class MembersController {
     return okResponse([toMemberDTO(member, [], [])], { crud: { updatedRowsCount: 1 } })
   }
 
-  deleteMember = async (req: Request, _res: Response) => {
+  deleteMember = async (req: AuthedRequest, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
     const deleted = await this.service.deleteMember(id, getActorId(req))
 

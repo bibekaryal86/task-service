@@ -9,13 +9,13 @@ import {
 import { toNotificationConfigDTO, toNotificationConfigDTOs } from '@/api/notificationConfigs/notificationConfigs.mapper'
 import type { NotificationConfigsService } from '@/api/notificationConfigs/notificationConfigs.service'
 import { NotFoundError } from '@/errors'
-import { getActorId } from '@/lib/actor'
+import { type AuthedRequest, getActorId } from '@/lib/actor'
 import { okResponse } from '@/lib/requestResponse'
 
 export class NotificationConfigsController {
   constructor(private readonly service: NotificationConfigsService) {}
 
-  createConfig = async (req: Request, _res: Response) => {
+  createConfig = async (req: AuthedRequest, _res: Response) => {
     const { taskId } = TaskIdParamSchema.parse(req.params)
     const dto = NotificationConfigCreateSchema.parse(req.body)
 
@@ -36,7 +36,7 @@ export class NotificationConfigsController {
     return okResponse(toNotificationConfigDTOs(configs))
   }
 
-  updateConfig = async (req: Request, _res: Response) => {
+  updateConfig = async (req: AuthedRequest, _res: Response) => {
     const { taskId, configId } = NotificationConfigParamsSchema.parse(req.params)
     const dto = NotificationConfigUpdateSchema.parse(req.body)
 
@@ -55,7 +55,7 @@ export class NotificationConfigsController {
     return okResponse([toNotificationConfigDTO(config, [], [], null)], { crud: { updatedRowsCount: 1 } })
   }
 
-  deleteConfig = async (req: Request, _res: Response) => {
+  deleteConfig = async (req: AuthedRequest, _res: Response) => {
     const { taskId, configId } = NotificationConfigParamsSchema.parse(req.params)
     const deleted = await this.service.deleteConfig(taskId, configId, getActorId(req))
     if (!deleted) throw new NotFoundError(`Notification config not found with id ${configId} for task ${taskId}`)

@@ -81,3 +81,8 @@ Worker loop order
 2. Claim new due notifications (step 1).
 3. Claim retries (step 4).
 4. Send each one and record the outcome (step 3).
+
+
+
+* for workers, there will be no actorId, so send it as 0
+  * later update the mappers so that if actorId is 0, user is System
