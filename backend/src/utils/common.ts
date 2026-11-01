@@ -1,3 +1,4 @@
+import { SYSTEM_ACTOR_ID, SYSTEM_ACTOR_NAME } from '@/config/constants'
 import type { Profile } from '@/lib/auth'
 
 export const isEmptyString = (value: string) => value === null || value === undefined || value === ''
@@ -14,6 +15,10 @@ export function toInteger(s: string) {
 }
 
 export function getProfileUser(id: number, profiles: Profile[]) {
+  if (id === SYSTEM_ACTOR_ID) {
+    return SYSTEM_ACTOR_NAME
+  }
+
   const profile = profiles.find((item) => item.id === id)
 
   if (!profile) {
