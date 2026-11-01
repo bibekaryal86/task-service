@@ -73,9 +73,28 @@ const json = (schema: z.ZodType) => ({ 'application/json': { schema } })
 const body = (schema: z.ZodType) => ({ content: json(schema), required: true })
 const NotFound = { description: 'Not found', content: json(apiErrorResponse('Not found')) }
 const BadRequest = { description: 'Validation error', content: json(apiErrorResponse('Validation error')) }
-const InternalServerError = {
+const Unauthorized = { description: 'Authentication required', content: json(apiErrorResponse('Unauthorized')) }
+const Forbidden = { description: 'Insufficient permissions', content: json(apiErrorResponse('Forbidden')) }
+const Conflict = { description: 'Conflict', content: json(apiErrorResponse('Conflict')) }
+const InternalError = {
   description: 'Server error',
   content: json(apiErrorResponse('Internal server error')),
+}
+const NotImplemented = { description: 'Not implemented', content: json(apiErrorResponse('Not implemented')) }
+const Unavailable = {
+  description: 'Service temporarily unavailable',
+  content: json(apiErrorResponse('Service temporarily unavailable')),
+}
+
+const httpErrorResponses = {
+  400: BadRequest,
+  401: Unauthorized,
+  403: Forbidden,
+  404: NotFound,
+  409: Conflict,
+  500: InternalError,
+  501: NotImplemented,
+  503: Unavailable,
 }
 
 const Member = z.object(MemberDtoSchema.shape).openapi('Member')
@@ -86,6 +105,13 @@ const TaskInstanceItem = z.object(TaskInstanceItemDtoSchema.shape).openapi('Task
 const NotificationLog = z.object(NotificationLogDtoSchema.shape).openapi('NotificationLog')
 const NotificationConfig = z.object(NotificationConfigDtoSchema.shape).openapi('NotificationConfig')
 
+const registerPath = registry.registerPath.bind(registry)
+registry.registerPath = (path) =>
+  registerPath({
+    ...path,
+    responses: { ...httpErrorResponses, ...path.responses },
+  })
+
 registry.registerPath({
   method: 'post',
   path: '/api/v1/members',
@@ -94,7 +120,7 @@ registry.registerPath({
   responses: {
     200: { description: 'Created', content: json(apiCrudResponse(Member, 'insertedRowsCount')) },
     400: BadRequest,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -105,7 +131,7 @@ registry.registerPath({
   request: { query: PaginationQuerySchema },
   responses: {
     200: { description: 'Paginated members', content: json(apiResponse(Member)) },
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -118,7 +144,7 @@ registry.registerPath({
     200: { description: 'Member (history if includeHistory=true)', content: json(apiResponse(Member)) },
     400: BadRequest,
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -131,7 +157,7 @@ registry.registerPath({
     200: { description: 'Updated', content: json(apiCrudResponse(Member, 'updatedRowsCount')) },
     400: BadRequest,
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -143,7 +169,7 @@ registry.registerPath({
   responses: {
     200: { description: 'Deleted', content: json(apiCrudResponse(z.unknown(), 'deletedRowsCount')) },
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -155,7 +181,7 @@ registry.registerPath({
   responses: {
     200: { description: 'Created', content: json(apiCrudResponse(Task, 'insertedRowsCount')) },
     400: BadRequest,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -166,7 +192,7 @@ registry.registerPath({
   request: { query: PaginationQuerySchema },
   responses: {
     200: { description: 'Paginated tasks', content: json(apiResponse(Task)) },
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -185,7 +211,7 @@ registry.registerPath({
     },
     400: BadRequest,
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -198,7 +224,7 @@ registry.registerPath({
     200: { description: 'Updated', content: json(apiCrudResponse(Task, 'updatedRowsCount')) },
     400: BadRequest,
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -210,7 +236,7 @@ registry.registerPath({
   responses: {
     200: { description: 'Deleted', content: json(apiCrudResponse(z.unknown(), 'deletedRowsCount')) },
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -222,7 +248,7 @@ registry.registerPath({
   responses: {
     200: { description: 'Created', content: json(apiCrudResponse(TaskItem, 'insertedRowsCount')) },
     400: BadRequest,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -240,7 +266,7 @@ registry.registerPath({
     },
     400: BadRequest,
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -253,7 +279,7 @@ registry.registerPath({
     200: { description: 'Updated', content: json(apiCrudResponse(TaskItem, 'updatedRowsCount')) },
     400: BadRequest,
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -265,7 +291,7 @@ registry.registerPath({
   responses: {
     200: { description: 'Deleted', content: json(apiCrudResponse(z.unknown(), 'deletedRowsCount')) },
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -278,7 +304,7 @@ registry.registerPath({
     200: { description: 'Created', content: json(apiCrudResponse(TaskInstance, 'insertedRowsCount')) },
     400: BadRequest,
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -289,7 +315,7 @@ registry.registerPath({
   request: { query: TaskInstancesQuerySchema },
   responses: {
     200: { description: 'Paginated task instances', content: json(apiResponse(TaskInstance)) },
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -308,7 +334,7 @@ registry.registerPath({
     },
     400: BadRequest,
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -321,7 +347,7 @@ registry.registerPath({
     200: { description: 'Updated', content: json(apiCrudResponse(TaskInstance, 'updatedRowsCount')) },
     400: BadRequest,
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -333,7 +359,7 @@ registry.registerPath({
   responses: {
     200: { description: 'Deleted', content: json(apiCrudResponse(z.unknown(), 'deletedRowsCount')) },
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -346,7 +372,7 @@ registry.registerPath({
     200: { description: 'Completed', content: json(apiCrudResponse(TaskInstance, 'updatedRowsCount')) },
     400: BadRequest,
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -358,7 +384,7 @@ registry.registerPath({
   responses: {
     200: { description: 'Skipped', content: json(apiCrudResponse(TaskInstance, 'updatedRowsCount')) },
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -370,7 +396,7 @@ registry.registerPath({
   responses: {
     200: { description: 'Reopened', content: json(apiCrudResponse(TaskInstance, 'updatedRowsCount')) },
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -383,7 +409,7 @@ registry.registerPath({
     200: { description: 'Task instance items', content: json(apiResponse(TaskInstanceItem)) },
     400: BadRequest,
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -396,7 +422,7 @@ registry.registerPath({
     200: { description: 'Updated', content: json(apiCrudResponse(TaskInstanceItem, 'updatedRowsCount')) },
     400: BadRequest,
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -409,7 +435,7 @@ registry.registerPath({
     200: { description: 'Completed', content: json(apiCrudResponse(TaskInstanceItem, 'updatedRowsCount')) },
     400: BadRequest,
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -422,7 +448,7 @@ registry.registerPath({
     200: { description: 'Reopened', content: json(apiCrudResponse(TaskInstanceItem, 'updatedRowsCount')) },
     400: BadRequest,
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -435,7 +461,7 @@ registry.registerPath({
     200: { description: 'Created', content: json(apiCrudResponse(NotificationConfig, 'insertedRowsCount')) },
     400: BadRequest,
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -448,7 +474,7 @@ registry.registerPath({
     200: { description: 'Notification configs for task', content: json(apiResponse(NotificationConfig)) },
     400: BadRequest,
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -461,7 +487,7 @@ registry.registerPath({
     200: { description: 'Updated', content: json(apiCrudResponse(NotificationConfig, 'updatedRowsCount')) },
     400: BadRequest,
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -473,7 +499,7 @@ registry.registerPath({
   responses: {
     200: { description: 'Deleted', content: json(apiCrudResponse(z.unknown(), 'deletedRowsCount')) },
     404: NotFound,
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
@@ -484,7 +510,7 @@ registry.registerPath({
   request: { query: NotificationLogsQuerySchema },
   responses: {
     200: { description: 'Notification logs', content: json(apiResponse(NotificationLog)) },
-    500: InternalServerError,
+    500: InternalError,
   },
 })
 
