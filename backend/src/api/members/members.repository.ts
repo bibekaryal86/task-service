@@ -4,7 +4,7 @@ import type { Member, MemberCreate, MemberUpdate } from '@/api/members/members.t
 import { db } from '@/database/drizzle'
 import type { Repository } from '@/database/repository'
 import { members } from '@/database/schema'
-import { runAsActor } from '@/lib/actor'
+import { runAsActor, type Tx } from '@/lib/actor'
 import { type PaginatedResult } from '@/types'
 
 export class MembersRepository implements Repository<Member, MemberCreate, MemberUpdate> {
@@ -49,9 +49,14 @@ export class MembersRepository implements Repository<Member, MemberCreate, Membe
     }
   }
 
-  async readOne(id: bigint): Promise<Member | null> {
-    const [member] = await this.database.select().from(members).where(eq(members.id, id)).limit(1)
+  async readOne(id: bigint, tx?: Tx): Promise<Member | null> {
+    const [member] = await (tx || this.database).select().from(members).where(eq(members.id, id)).limit(1)
     return member ?? null
+  }
+
+  async readByEmail(email: string, tx?: Tx): Promise<Member | null> {
+    const [member] = await (tx ?? this.database).select().from(members).where(eq(members.email, email)).limit(1)
+    return member ?? null // email is CITEXT, so the match is case-insensitive
   }
 
   async update(id: bigint, changes: MemberUpdate, actorId: number): Promise<Member | null> {

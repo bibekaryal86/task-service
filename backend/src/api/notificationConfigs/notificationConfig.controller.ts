@@ -26,7 +26,7 @@ export class NotificationConfigsController {
     )
     if (!config) throw new NotFoundError(`Task not found with id ${taskId}`)
 
-    return okResponse([toNotificationConfigDTO(config, [], [], null)], { crud: { insertedRowsCount: 1 } })
+    return okResponse([toNotificationConfigDTO(config)], { crud: { insertedRowsCount: 1 } })
   }
 
   readConfigs = async (req: Request, _res: Response) => {
@@ -52,7 +52,7 @@ export class NotificationConfigsController {
     )
     if (!config) throw new NotFoundError(`Notification config not found with id ${configId} for task ${taskId}`)
 
-    return okResponse([toNotificationConfigDTO(config, [], [], null)], { crud: { updatedRowsCount: 1 } })
+    return okResponse([toNotificationConfigDTO(config)], { crud: { updatedRowsCount: 1 } })
   }
 
   deleteConfig = async (req: AuthedRequest, _res: Response) => {

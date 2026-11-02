@@ -8,6 +8,7 @@ import {
   TaskInstanceStatusSchema,
   TaskPrioritySchema,
 } from './enums'
+import type { NotificationConfigDto } from './notifications'
 import { IdStringSchema, SendTimeSchema } from './request'
 
 export const TaskDtoSchema = z.object({
@@ -134,14 +135,18 @@ export const TaskCreateSchema = z
   .object({
     ...taskRequestFields,
     items: z
-      .array(z.object(taskItemRequestFields).omit({ taskId: true }))
+      .array(
+        z.object({
+          title: z.string().min(1),
+          description: z.string().optional().default(''),
+        }),
+      )
       .max(100)
       .default([]),
     notificationConfigs: z
-      // same as notificationConfigRequestFields in notifications.ts
-      .array(z.object({ leadTime: LeadTimeSchema, sendTime: SendTimeSchema, isActive: z.boolean().default(true) }))
+      .array(z.object({ leadTime: LeadTimeSchema, sendTime: SendTimeSchema }))
       .max(10)
-      .default([{ leadTime: '00:00:00', sendTime: '08:00:00', isActive: true }]),
+      .default([{ leadTime: '00:00:00', sendTime: '08:00:00' }]),
   })
   .refine((v) => !v.endDate || new Date(v.endDate) > new Date(v.startDate), 'endDate must be after startDate')
   .refine(
@@ -190,6 +195,7 @@ export const TasksCompletedBySchema = z.object({ completedBy: IdStringSchema })
 export type TaskDto = z.infer<typeof TaskDtoSchema> & {
   taskInstances: TaskInstanceDto[]
   taskItems: TaskItemDto[]
+  notificationConfigs: NotificationConfigDto[]
 }
 export type TaskCreateRequest = z.infer<typeof TaskCreateSchema>
 export type TaskUpdateRequest = z.infer<typeof TaskUpdateSchema>

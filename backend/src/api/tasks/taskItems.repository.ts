@@ -19,6 +19,21 @@ export class TaskItemsRepository implements Repository<TaskItem, TaskItemCreate,
     })
   }
 
+  async createMany(
+    taskId: bigint,
+    items: { title: string; description: string }[],
+    actorId: number,
+    tx?: Tx,
+  ): Promise<TaskItem[]> {
+    if (items.length === 0) return []
+    return runAsActor(actorId, tx, (t) =>
+      t
+        .insert(taskItems)
+        .values(items.map((it, i) => ({ taskId, ...it, position: i + 1 })))
+        .returning(),
+    )
+  }
+
   readAll(): Promise<TaskItem[]> {
     throw new NotImplementedError()
   }

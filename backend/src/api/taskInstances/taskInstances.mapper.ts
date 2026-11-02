@@ -10,15 +10,14 @@ import type { AuditLog } from '@/database/schema'
 import type { Profile } from '@/lib/auth'
 import { getProfileUser } from '@/utils/common'
 
-export const toTaskInstanceDTOs = (entities: TaskInstance[]) =>
-  entities.map((entity) => toTaskInstanceDTO(entity, [], [], [], null))
+export const toTaskInstanceDTOs = (entities: TaskInstance[]) => entities.map((entity) => toTaskInstanceDTO(entity))
 
 export const toTaskInstanceDTO = (
   entity: TaskInstance,
-  auditLogs: AuditLog[],
-  profiles: Profile[],
-  taskInstanceItems: TaskInstanceItem[],
-  taskEntity: Task | null,
+  auditLogs: AuditLog[] = [],
+  profiles: Profile[] = [],
+  taskInstanceItems: TaskInstanceItem[] = [],
+  taskEntity: Task | null = null,
 ): TaskInstanceDto => ({
   id: entity.id.toString(),
   taskId: entity.taskId.toString(),
@@ -37,7 +36,7 @@ export const toTaskInstanceDTO = (
   updatedBy: entity.updatedBy?.toString() ?? null,
   updatedByUser: entity.updatedBy && profiles.length > 0 ? getProfileUser(entity.updatedBy, profiles) : null,
   history: auditLogs.length > 0 && profiles.length > 0 ? toAuditLogsDTO(auditLogs, profiles) : [],
-  task: taskEntity ? toTaskDTO(taskEntity, [], [], [], []) : null,
+  task: taskEntity ? toTaskDTO(taskEntity) : null,
   taskInstanceItems: taskInstanceItems.length > 0 ? toTaskInstanceItemDTOs(taskInstanceItems) : [],
 })
 

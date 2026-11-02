@@ -1,3 +1,8 @@
+export interface Caller {
+  actorId: number
+  email: string | null
+}
+
 export type PaginatedResult<T> = {
   content: T[]
   pagination: {

@@ -86,17 +86,17 @@ Email abstraction. An EmailSender interface sits in front of the provider, so SE
    Reschedule or snooze	Change due_date on one instance. original_due_date is kept.
 6. Code structure
    src/
-   domain/                 # orchestration across modules (transactional)
-   task-lifecycle.service.ts     # create aggregate, propagate edits, complete-all
-   scheduling/
-   recurrence.ts                 # pure date engine
-   notifications/
-   email-sender.ts               # interface + provider adapter
-   dispatcher.ts                 # find due, claim, send, record
-   workers/
-   worker.ts                     # entrypoint, schedules the jobs
-   jobs/generate-instances.ts
-   jobs/send-notifications.ts
+      domain/                 # orchestration across modules (transactional)
+         task-lifecycle.service.ts     # create aggregate, propagate edits, complete-all
+      scheduling/
+         recurrence.ts                 # pure date engine
+      notifications/
+         email-sender.ts               # interface + provider adapter
+         dispatcher.ts                 # find due, claim, send, record
+      workers/
+         worker.ts                     # entrypoint, schedules the jobs
+         jobs/generate-instances.ts
+         jobs/send-notifications.ts
 
 The existing CRUD services stay as they are. The new domain/ layer calls repositories inside one transaction, instead of services calling each other.
 

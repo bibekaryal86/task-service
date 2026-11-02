@@ -27,6 +27,21 @@ export class NotificationConfigsRepository implements Repository<
     })
   }
 
+  async createMany(
+    taskId: bigint,
+    configs: { leadTime: string; sendTime: string }[],
+    actorId: number,
+    tx?: Tx,
+  ): Promise<NotificationConfig[]> {
+    if (configs.length === 0) return []
+    return runAsActor(actorId, tx, (t) =>
+      t
+        .insert(notificationConfigs)
+        .values(configs.map((c) => ({ taskId, ...c })))
+        .returning(),
+    )
+  }
+
   readAll(): Promise<NotificationConfig[]> {
     throw new NotImplementedError()
   }

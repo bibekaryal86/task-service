@@ -70,7 +70,7 @@ export class TaskInstancesController {
     )
     if (!instance) throw new NotFoundError(`Task instance not found for id ${id}`)
 
-    return okResponse([toTaskInstanceDTO(instance, [], [], [], null)], { crud: { updatedRowsCount: 1 } })
+    return okResponse([toTaskInstanceDTO(instance)], { crud: { updatedRowsCount: 1 } })
   }
 
   completeTaskInstance = async (req: AuthedRequest, _res: Response) => {
@@ -80,7 +80,7 @@ export class TaskInstancesController {
     const instance = await this.service.completeInstance(id, BigInt(completedBy), getActorId(req))
     if (!instance) throw new NotFoundError(`Task instance not found for id ${id}`)
 
-    return okResponse([toTaskInstanceDTO(instance, [], [], [], null)], { crud: { updatedRowsCount: 1 } })
+    return okResponse([toTaskInstanceDTO(instance)], { crud: { updatedRowsCount: 1 } })
   }
 
   skipTaskInstance = async (req: AuthedRequest, _res: Response) => {
@@ -88,7 +88,7 @@ export class TaskInstancesController {
     const instance = await this.service.skipInstance(id, getActorId(req))
     if (!instance) throw new NotFoundError(`Task instance not found for id ${id}`)
 
-    return okResponse([toTaskInstanceDTO(instance, [], [], [], null)], { crud: { updatedRowsCount: 1 } })
+    return okResponse([toTaskInstanceDTO(instance)], { crud: { updatedRowsCount: 1 } })
   }
 
   reopenTaskInstance = async (req: AuthedRequest, _res: Response) => {
@@ -96,7 +96,7 @@ export class TaskInstancesController {
     const instance = await this.service.reopenInstance(id, getActorId(req))
     if (!instance) throw new NotFoundError(`Task instance not found for id ${id}`)
 
-    return okResponse([toTaskInstanceDTO(instance, [], [], [], null)], { crud: { updatedRowsCount: 1 } })
+    return okResponse([toTaskInstanceDTO(instance)], { crud: { updatedRowsCount: 1 } })
   }
 
   deleteTaskInstance = async (req: AuthedRequest, _res: Response) => {

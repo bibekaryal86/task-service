@@ -21,6 +21,31 @@ export class TaskInstancesRepository implements Repository<TaskInstance, TaskIns
     throw new NotImplementedError()
   }
 
+  async createMany(
+    taskId: bigint,
+    dueDates: Date[],
+    assignedTo: bigint,
+    actorId: number,
+    tx?: Tx,
+  ): Promise<TaskInstance[]> {
+    if (dueDates.length === 0) return []
+    return runAsActor(actorId, tx, (t) =>
+      t
+        .insert(taskInstances)
+        .values(
+          dueDates.map((d) => ({
+            taskId,
+            dueDate: d,
+            originalDueDate: d,
+            assignedTo,
+            originalAssignedTo: assignedTo, // placeholder, the validate trigger overwrites it
+          })),
+        )
+        .onConflictDoNothing({ target: [taskInstances.taskId, taskInstances.originalDueDate] })
+        .returning(),
+    )
+  }
+
   async createWithItems(
     taskId: bigint,
     data: TaskInstanceCreate,

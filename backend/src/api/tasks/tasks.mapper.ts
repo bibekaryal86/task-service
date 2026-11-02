@@ -1,16 +1,18 @@
 import type { TaskCreateRequest, TaskDto, TaskUpdateRequest } from 'task-service-common'
 
+import { toNotificationConfigDTOs } from '@/api/notificationConfigs/notificationConfigs.mapper'
+import type { NotificationConfig } from '@/api/notificationConfigs/notificationConfigs.types'
 import { toTaskInstanceDTOs } from '@/api/taskInstances/taskInstances.mapper'
 import type { TaskInstance } from '@/api/taskInstances/taskInstances.types'
 import { toTaskItemDTOs } from '@/api/tasks/taskItems.mapper'
 import type { TaskItem } from '@/api/tasks/taskItems.types'
-import type { Task, TaskCreate, TaskUpdate } from '@/api/tasks/tasks.types'
+import type { Task, TaskCreateInput, TaskUpdate } from '@/api/tasks/tasks.types'
 import { toAuditLogsDTO } from '@/database/mapper/audit.mapper'
 import type { AuditLog } from '@/database/schema'
 import type { Profile } from '@/lib/auth'
 import { getProfileUser } from '@/utils/common'
 
-export const toTaskCreate = (dto: TaskCreateRequest): TaskCreate => ({
+export const toTaskCreate = (dto: TaskCreateRequest): TaskCreateInput => ({
   title: dto.title,
   description: dto.description ?? null,
   recurrence: dto.recurrence,
@@ -21,6 +23,16 @@ export const toTaskCreate = (dto: TaskCreateRequest): TaskCreate => ({
   startDate: new Date(dto.startDate),
   endDate: dto.endDate ? new Date(dto.endDate) : null,
   isActive: dto.isActive,
+  items: dto.items.map((item) => ({
+    title: item.title,
+    description: item.description,
+    isActive: true,
+  })),
+  notificationConfigs: dto.notificationConfigs.map((config) => ({
+    leadTime: config.leadTime,
+    sendTime: config.sendTime,
+    isActive: true,
+  })),
 })
 
 export const toTaskUpdate = (dto: TaskUpdateRequest): TaskUpdate => ({
@@ -36,14 +48,15 @@ export const toTaskUpdate = (dto: TaskUpdateRequest): TaskUpdate => ({
   ...(dto.isActive !== undefined && { isActive: dto.isActive }),
 })
 
-export const toTaskDTOs = (entities: Task[]) => entities.map((entity) => toTaskDTO(entity, [], [], [], []))
+export const toTaskDTOs = (entities: Task[]) => entities.map((entity) => toTaskDTO(entity))
 
 export const toTaskDTO = (
   entity: Task,
-  taskInstances: TaskInstance[],
-  taskItems: TaskItem[],
-  auditLogs: AuditLog[],
-  profiles: Profile[],
+  taskInstances: TaskInstance[] = [],
+  taskItems: TaskItem[] = [],
+  auditLogs: AuditLog[] = [],
+  profiles: Profile[] = [],
+  notificationConfigs: NotificationConfig[] = [],
 ): TaskDto => ({
   id: entity.id.toString(),
   title: entity.title,
@@ -65,4 +78,7 @@ export const toTaskDTO = (
   history: auditLogs.length > 0 && profiles.length > 0 ? toAuditLogsDTO(auditLogs, profiles) : [],
   taskItems: taskItems.length > 0 ? toTaskItemDTOs(taskItems) : [],
   taskInstances: taskInstances.length > 0 ? toTaskInstanceDTOs(taskInstances) : [],
+  notificationConfigs: notificationConfigs.length > 0 ? toNotificationConfigDTOs(notificationConfigs) : [],
 })
+
+// TODO add notifictionConfigs, first require params

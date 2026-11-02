@@ -29,7 +29,7 @@ export class TaskInstanceItemsController {
     const item = await this.service.completeItem(instanceId, itemId, BigInt(completedBy), getActorId(req))
     if (!item) throw new NotFoundError(`Task instance item not found for task instance ${instanceId} and id ${itemId}`)
 
-    return okResponse([toTaskInstanceItemDTO(item, [], [], null)], { crud: { updatedRowsCount: 1 } })
+    return okResponse([toTaskInstanceItemDTO(item)], { crud: { updatedRowsCount: 1 } })
   }
 
   reopenTaskInstanceItem = async (req: AuthedRequest, _res: Response) => {
@@ -38,7 +38,7 @@ export class TaskInstanceItemsController {
     const item = await this.service.reopenItem(instanceId, itemId, getActorId(req))
     if (!item) throw new NotFoundError(`Task instance item not found for task instance ${instanceId} and id ${itemId}`)
 
-    return okResponse([toTaskInstanceItemDTO(item, [], [], null)], { crud: { updatedRowsCount: 1 } })
+    return okResponse([toTaskInstanceItemDTO(item)], { crud: { updatedRowsCount: 1 } })
   }
 
   updateTaskInstanceItemNotes = async (req: AuthedRequest, _res: Response) => {
@@ -48,6 +48,6 @@ export class TaskInstanceItemsController {
     const item = await this.service.updateNotes(instanceId, itemId, notes, getActorId(req))
     if (!item) throw new NotFoundError(`Task instance item not found for task instance ${instanceId} and id ${itemId}`)
 
-    return okResponse([toTaskInstanceItemDTO(item, [], [], null)], { crud: { updatedRowsCount: 1 } })
+    return okResponse([toTaskInstanceItemDTO(item)], { crud: { updatedRowsCount: 1 } })
   }
 }

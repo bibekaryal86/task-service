@@ -9,13 +9,13 @@ import type { Profile } from '@/lib/auth'
 import { getProfileUser } from '@/utils/common'
 
 export const toTaskInstanceItemDTOs = (entities: TaskInstanceItem[]) =>
-  entities.map((entity) => toTaskInstanceItemDTO(entity, [], [], null))
+  entities.map((entity) => toTaskInstanceItemDTO(entity))
 
 export const toTaskInstanceItemDTO = (
   entity: TaskInstanceItem,
-  auditLogs: AuditLog[],
-  profiles: Profile[],
-  taskItemEntity: TaskItem | null,
+  auditLogs: AuditLog[] = [],
+  profiles: Profile[] = [],
+  taskItemEntity: TaskItem | null = null,
 ): TaskInstanceItemDto => ({
   id: entity.id.toString(),
   taskId: entity.taskId.toString(),
@@ -34,5 +34,5 @@ export const toTaskInstanceItemDTO = (
   updatedBy: entity.updatedBy?.toString() ?? null,
   updatedByUser: entity.updatedBy && profiles.length > 0 ? getProfileUser(entity.updatedBy, profiles) : null,
   history: auditLogs.length > 0 && profiles.length > 0 ? toAuditLogsDTO(auditLogs, profiles) : [],
-  taskItem: taskItemEntity ? toTaskItemDTO(taskItemEntity, [], [], null) : null,
+  taskItem: taskItemEntity ? toTaskItemDTO(taskItemEntity) : null,
 })

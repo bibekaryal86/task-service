@@ -1,9 +1,9 @@
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 
 import type { TaskInstanceItem, TaskInstanceItemUpdate } from '@/api/taskInstances/taskInstanceItems.types'
 import { db } from '@/database/drizzle'
 import type { Repository } from '@/database/repository'
-import { taskInstanceItems } from '@/database/schema'
+import { taskInstanceItems, taskItems } from '@/database/schema'
 import { NotImplementedError } from '@/errors'
 import { runAsActor, type Tx } from '@/lib/actor'
 import type { PaginatedResult } from '@/types'
@@ -17,6 +17,26 @@ export class TaskInstanceItemsRepository implements Repository<
 
   create(_data: TaskInstanceItemUpdate, _actorId: number): Promise<TaskInstanceItem> {
     throw new NotImplementedError()
+  }
+
+  async createForInstances(taskId: bigint, instanceIds: bigint[], actorId: number, tx?: Tx): Promise<number> {
+    if (instanceIds.length === 0) return 0
+    return runAsActor(actorId, tx, async (t) => {
+      const template = await t
+        .select()
+        .from(taskItems)
+        .where(and(eq(taskItems.taskId, taskId), eq(taskItems.isActive, true)))
+        .orderBy(asc(taskItems.position), asc(taskItems.id))
+      if (template.length === 0) return 0
+
+      const rows = instanceIds.flatMap((taskInstanceId) =>
+        template.map((it) => ({ taskId, taskInstanceId, taskItemId: it.id, title: it.title, position: it.position })),
+      )
+      for (let i = 0; i < rows.length; i += 2000) {
+        await t.insert(taskInstanceItems).values(rows.slice(i, i + 2000)) // stays under the 65535 parameter limit
+      }
+      return rows.length
+    })
   }
 
   readAll(): Promise<TaskInstanceItem[]> {

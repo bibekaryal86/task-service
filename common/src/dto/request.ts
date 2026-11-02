@@ -70,6 +70,10 @@ export const TaskQuerySchema = IncludeHistorySchema.extend({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  includeConfigs: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
 })
 export type TaskQuery = z.infer<typeof TaskQuerySchema>
 

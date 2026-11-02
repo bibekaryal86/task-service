@@ -26,7 +26,7 @@ export class TaskItemsController {
     )
 
     if (!item) throw new NotFoundError(`Task not found for id ${taskId}`)
-    return okResponse([toTaskItemDTO(item, [], [], null)], { crud: { insertedRowsCount: 1 } })
+    return okResponse([toTaskItemDTO(item)], { crud: { insertedRowsCount: 1 } })
   }
 
   readTaskItems = async (req: Request, _res: Response) => {
@@ -53,7 +53,7 @@ export class TaskItemsController {
     )
 
     if (!item) throw new NotFoundError(`Task item not found for taskId ${taskId} and id ${itemId}`)
-    return okResponse([toTaskItemDTO(item, [], [], null)], { crud: { updatedRowsCount: 1 } })
+    return okResponse([toTaskItemDTO(item)], { crud: { updatedRowsCount: 1 } })
   }
 
   deleteTaskItem = async (req: AuthedRequest, _res: Response) => {

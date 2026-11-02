@@ -6,9 +6,9 @@ import type { AuditLog } from '@/database/schema'
 import type { Profile } from '@/lib/auth'
 import { getProfileUser } from '@/utils/common'
 
-export const toMemberDTOs = (entities: Member[]): MemberDto[] => entities.map((e) => toMemberDTO(e, [], []))
+export const toMemberDTOs = (entities: Member[]): MemberDto[] => entities.map((entity) => toMemberDTO(entity))
 
-export const toMemberDTO = (entity: Member, auditLogs: AuditLog[], profiles: Profile[]): MemberDto => ({
+export const toMemberDTO = (entity: Member, auditLogs: AuditLog[] = [], profiles: Profile[] = []): MemberDto => ({
   id: entity.id.toString(),
   name: entity.name,
   email: entity.email,
