@@ -2,9 +2,9 @@ import { z } from 'zod'
 
 import { AuditLogDtoSchema } from './audit'
 import { LeadTimeSchema, NotificationStatusSchema, NotificationTypeSchema } from './enums'
-import type { MemberDto } from './members'
+import type { MemberDtoClean } from './members'
 import { IdStringSchema, SendTimeSchema } from './request'
-import type { TaskDto, TaskInstanceDto } from './tasks'
+import type { TaskDtoClean, TaskInstanceDtoClean } from './tasks'
 
 export const NotificationConfigDtoSchema = z.object({
   id: IdStringSchema,
@@ -51,13 +51,14 @@ export const NotificationConfigUpdateSchema = z
   .partial()
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'At least one field is required')
 
-export type NotificationConfigDto = z.infer<typeof NotificationConfigDtoSchema> & { task: TaskDto | null }
+export type NotificationConfigDto = z.infer<typeof NotificationConfigDtoSchema> & { task: TaskDtoClean | null }
+export type NotificationConfigDtoClean = Omit<z.infer<typeof NotificationConfigDtoSchema>, 'history'>
 export type NotificationConfigCreateRequest = z.infer<typeof NotificationConfigCreateSchema>
 export type NotificationConfigUpdateRequest = z.infer<typeof NotificationConfigUpdateSchema>
 
 export type NotificationLogDto = z.infer<typeof NotificationLogDtoSchema> & {
-  notificationConfig: NotificationConfigDto | null
-  task: TaskDto | null
-  taskInstance: TaskInstanceDto | null
-  recipientMember: MemberDto | null
+  notificationConfig: NotificationConfigDtoClean | null
+  task: TaskDtoClean | null
+  taskInstance: TaskInstanceDtoClean | null
+  recipientMember: MemberDtoClean | null
 }

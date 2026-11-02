@@ -8,7 +8,7 @@ import {
   TaskInstanceStatusSchema,
   TaskPrioritySchema,
 } from './enums'
-import type { NotificationConfigDto } from './notifications'
+import type { NotificationConfigDtoClean } from './notifications'
 import { IdStringSchema, SendTimeSchema } from './request'
 
 export const TaskDtoSchema = z.object({
@@ -193,25 +193,29 @@ export const TasksNotesSchema = z.object({ notes: z.string().nullable() })
 export const TasksCompletedBySchema = z.object({ completedBy: IdStringSchema })
 
 export type TaskDto = z.infer<typeof TaskDtoSchema> & {
-  taskInstances: TaskInstanceDto[]
-  taskItems: TaskItemDto[]
-  notificationConfigs: NotificationConfigDto[]
+  taskInstances: TaskInstanceDtoClean[]
+  taskItems: TaskItemDtoClean[]
+  notificationConfigs: NotificationConfigDtoClean[]
 }
+export type TaskDtoClean = Omit<z.infer<typeof TaskDtoSchema>, 'history'>
 export type TaskCreateRequest = z.infer<typeof TaskCreateSchema>
 export type TaskUpdateRequest = z.infer<typeof TaskUpdateSchema>
 
 export type TaskInstanceDto = z.infer<typeof TaskInstanceDtoSchema> & {
-  task: TaskDto | null
-  taskInstanceItems: TaskInstanceItemDto[]
+  task: TaskDtoClean | null
+  taskInstanceItems: TaskInstanceItemDtoClean[]
 }
+export type TaskInstanceDtoClean = Omit<z.infer<typeof TaskInstanceDtoSchema>, 'history'>
 export type TaskInstanceCreateRequest = z.infer<typeof TaskInstanceCreateSchema>
 export type TaskInstanceUpdateRequest = z.infer<typeof TaskInstanceUpdateSchema>
 
-export type TaskItemDto = z.infer<typeof TaskItemDtoSchema> & { task: TaskDto | null }
+export type TaskItemDto = z.infer<typeof TaskItemDtoSchema> & { task: TaskDtoClean | null }
+export type TaskItemDtoClean = Omit<z.infer<typeof TaskItemDtoSchema>, 'history'>
 export type TaskItemCreateRequest = z.infer<typeof TaskItemCreateSchema>
 export type TaskItemUpdateRequest = z.infer<typeof TaskItemUpdateSchema>
 
-export type TaskInstanceItemDto = z.infer<typeof TaskInstanceItemDtoSchema> & { taskItem: TaskItemDto | null }
+export type TaskInstanceItemDto = z.infer<typeof TaskInstanceItemDtoSchema> & { taskItem: TaskItemDtoClean | null }
+export type TaskInstanceItemDtoClean = Omit<z.infer<typeof TaskInstanceItemDtoSchema>, 'history'>
 export type TaskInstanceItemUpdateRequest = z.infer<typeof TaskInstanceItemUpdateSchema>
 
 export type TaskNotesDto = z.infer<typeof TasksNotesSchema>

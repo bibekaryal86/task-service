@@ -45,5 +45,6 @@ export const MemberUpdateSchema = z
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'At least one field is required')
 
 export type MemberDto = z.infer<typeof MemberDtoSchema>
+export type MemberDtoClean = Omit<z.infer<typeof MemberDtoSchema>, 'history'>
 export type MemberCreateRequest = z.infer<typeof MemberCreateSchema>
 export type MemberUpdateRequest = z.infer<typeof MemberUpdateSchema>
