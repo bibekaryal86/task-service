@@ -80,5 +80,3 @@ export const toTaskDTO = (
   taskInstances: taskInstances.length > 0 ? toTaskInstanceDTOs(taskInstances) : [],
   notificationConfigs: notificationConfigs.length > 0 ? toNotificationConfigDTOs(notificationConfigs) : [],
 })
-
-// TODO add notifictionConfigs, first require params
