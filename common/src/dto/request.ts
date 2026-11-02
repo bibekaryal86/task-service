@@ -4,6 +4,12 @@ import { NotificationStatusSchema, NotificationTypeSchema, TaskInstanceStatusSch
 
 const PG_BIGINT_MAX = 9223372036854775807n
 
+export const SendTimeSchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'Invalid time')
+  .transform((s) => (s.length === 5 ? `${s}:00` : s))
+export type SendTime = z.infer<typeof SendTimeSchema>
+
 export const PaginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(1000).default(100),

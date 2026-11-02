@@ -1,8 +1,14 @@
 import { z } from 'zod'
 
 import { AuditLogDtoSchema } from './audit'
-import { RecurrenceFrequencySchema, TaskEffortSchema, TaskInstanceStatusSchema, TaskPrioritySchema } from './enums'
-import { IdStringSchema } from './request'
+import {
+  LeadTimeSchema,
+  RecurrenceFrequencySchema,
+  TaskEffortSchema,
+  TaskInstanceStatusSchema,
+  TaskPrioritySchema,
+} from './enums'
+import { IdStringSchema, SendTimeSchema } from './request'
 
 export const TaskDtoSchema = z.object({
   id: IdStringSchema,
@@ -124,9 +130,25 @@ const taskInstanceItemRequestFields = {
   notes: z.string().optional().default(''),
 }
 
-export const TaskCreateSchema = z.object({
-  ...taskRequestFields,
-})
+export const TaskCreateSchema = z
+  .object({
+    ...taskRequestFields,
+    items: z
+      .array(z.object(taskItemRequestFields).omit({ taskId: true }))
+      .max(100)
+      .default([]),
+    notificationConfigs: z
+      // same as notificationConfigRequestFields in notifications.ts
+      .array(z.object({ leadTime: LeadTimeSchema, sendTime: SendTimeSchema, isActive: z.boolean().default(true) }))
+      .max(10)
+      .default([{ leadTime: '00:00:00', sendTime: '08:00:00', isActive: true }]),
+  })
+  .refine((v) => !v.endDate || new Date(v.endDate) > new Date(v.startDate), 'endDate must be after startDate')
+  .refine(
+    (v) =>
+      new Set(v.notificationConfigs.map((c) => `${c.leadTime}|${c.sendTime}`)).size === v.notificationConfigs.length,
+    'Duplicate notification config',
+  )
 
 export const TaskUpdateSchema = z
   .object(taskRequestFields)
