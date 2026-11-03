@@ -149,10 +149,6 @@ CREATE TABLE task_instance_items
     UNIQUE (task_instance_id, task_item_id)
 );
 
-CREATE INDEX idx_task_items_task ON task_items (task_id, position);
-CREATE INDEX idx_task_instance_items_instance ON task_instance_items (task_instance_id, position);
-CREATE INDEX idx_task_instance_items_item ON task_instance_items (task_item_id);
-
 CREATE TABLE notification_configs
 (
     id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -201,6 +197,10 @@ CREATE TABLE audit_logs
 
 CREATE INDEX idx_audit_logs_record ON audit_logs (table_name, record_id, changed_at DESC, id DESC);
 CREATE UNIQUE INDEX uq_notification_logs_automatic ON notification_logs (task_instance_id, notification_config_id) WHERE notification_type = 'automatic';
+CREATE INDEX idx_task_instances_pending_due ON task_instances (due_date) WHERE status = 'pending';
+CREATE INDEX idx_task_items_task ON task_items (task_id, position);
+CREATE INDEX idx_task_instance_items_instance ON task_instance_items (task_instance_id, position);
+CREATE INDEX idx_task_instance_items_item ON task_instance_items (task_item_id);
 
 -- VALIDATION FUNCTIONS AND TRIGGERS begin
 -- Validate timezone for members

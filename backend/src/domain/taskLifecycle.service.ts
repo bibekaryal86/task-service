@@ -10,9 +10,9 @@ import type { TaskItemsRepository } from '@/api/tasks/taskItems.repository'
 import type { TasksRepository } from '@/api/tasks/tasks.repository'
 import type { CreatedTask, Task, TaskCreateInput, TaskUpdate } from '@/api/tasks/tasks.types'
 import { SYSTEM_ACTOR_ID } from '@/config/constants'
+import { generateOccurrences } from '@/domain/recurrence'
 import { BadRequestError } from '@/errors'
 import { type Tx, withActor } from '@/lib/actor'
-import { generateOccurrences } from '@/scheduling/recurrence'
 import type { Caller } from '@/types'
 
 export const HORIZON_DAYS = 90

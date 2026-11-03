@@ -3,7 +3,11 @@ import { connectDb, disconnectDb } from '@/database/drizzle'
 import { createTaskLifecycle } from '@/domain'
 import { onShutdown } from '@/lib/lifecycle'
 import { logger } from '@/lib/logger'
+import { NotificationDispatchRepository } from '@/notifications/dispatch.repository'
+import { NotificationDispatcher } from '@/notifications/dispatcher'
+import { createEmailSender } from '@/notifications/emailSender'
 import { generateInstancesJob } from '@/workers/jobs/generateInstances'
+import { sendNotificationsJob } from '@/workers/jobs/sendNotifications'
 import { startJobs } from '@/workers/scheduler'
 
 async function main(): Promise<void> {
@@ -11,13 +15,11 @@ async function main(): Promise<void> {
 
   const tasksRepo = new TasksRepository()
   const lifecycle = createTaskLifecycle()
+  const dispatcher = new NotificationDispatcher(new NotificationDispatchRepository(), createEmailSender())
 
   const jobs = startJobs([
-    {
-      name: 'generate-instances',
-      intervalMs: 60 * 60 * 1000, // hourly. Cheap because existing instances are filtered out first
-      run: () => generateInstancesJob(tasksRepo, lifecycle),
-    },
+    { name: 'generate-instances', intervalMs: 60 * 60 * 1000, run: () => generateInstancesJob(tasksRepo, lifecycle) },
+    { name: 'send-notifications', intervalMs: 60_000, run: () => sendNotificationsJob(dispatcher) },
   ])
 
   onShutdown(async () => {
@@ -25,7 +27,7 @@ async function main(): Promise<void> {
     await disconnectDb()
   })
 
-  logger.info('Worker started')
+  logger.info('Worker started...')
 }
 
 main().catch((err) => {

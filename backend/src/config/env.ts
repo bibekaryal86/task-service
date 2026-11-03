@@ -16,7 +16,12 @@ const baseSchema = z.object({
   CORS_METHODS: z.string('Must include CORS Methods'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   LOG_DIR: z.string().optional().default(''),
-  LOG_BODY: z.stringbool().default(false),
+  LOG_BODY: z.coerce.boolean().default(false),
+  NOTIFICATION_API_URL: z.url('Must be a valid URL'),
+  NOTIFICATIONSVCSVC_BASIC_USER: z.string('Must include notificationsvc user'),
+  NOTIFICATIONSVCSVC_BASIC_PWD: z.string('Must include notificationsvc password'),
+  EMAIL_FROM_NAME: z.string().default('Task Service'),
+  NOTIFICATIONS_ENABLED: z.coerce.boolean().default(true),
 })
 
 const sandboxEnvSchema = z.object({
@@ -144,4 +149,11 @@ export const env = Object.freeze({
     },
   },
   log: { level: config.LOG_LEVEL, dir: config.LOG_DIR, body: config.LOG_BODY },
+  notification: {
+    apiUrl: config.NOTIFICATION_API_URL,
+    basicUser: config.NOTIFICATIONSVCSVC_BASIC_USER,
+    basicPassword: config.NOTIFICATIONSVCSVC_BASIC_PWD,
+    emailFromName: config.EMAIL_FROM_NAME,
+    enabled: config.NOTIFICATIONS_ENABLED,
+  },
 })
