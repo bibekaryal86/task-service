@@ -86,3 +86,6 @@ Worker loop order
 
 * for workers, there will be no actorId, so send it as 0
   * later update the mappers so that if actorId is 0, user is System
+    Shared startup code: server.ts and worker.ts now both call connectDb,
+  * onShutdown and the logger setup. 
+  * If they start to diverge, extract a small bootstrap helper. It isn’t needed yet.

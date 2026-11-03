@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm'
+import { asc, eq, and, isNull, or, gte } from 'drizzle-orm'
 
 import type { Task, TaskCreate, TaskUpdate } from '@/api/tasks/tasks.types'
 import { db } from '@/database/drizzle'
@@ -50,6 +50,15 @@ export class TasksRepository implements Repository<Task, TaskCreate, TaskUpdate,
     return task ?? null
   }
 
+  async readSchedulableIds(now: Date): Promise<bigint[]> {
+    const rows = await this.database
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(and(eq(tasks.isActive, true), or(isNull(tasks.endDate), gte(tasks.endDate, now))))
+      .orderBy(asc(tasks.id))
+    return rows.map((r) => r.id)
+  }
+
   async update(id: bigint, changes: TaskUpdate, actorId: number, tx?: Tx): Promise<Task | null> {
     return runAsActor(actorId, tx, async (t) => {
       const [updated] = await t
@@ -66,5 +75,12 @@ export class TasksRepository implements Repository<Task, TaskCreate, TaskUpdate,
       const [deleted] = await t.delete(tasks).where(eq(tasks.id, id)).returning({ id: tasks.id })
       return deleted !== undefined
     })
+  }
+
+  /** Row lock for edit and materialize paths. skipLocked: return null instead of waiting. */
+  async lockOne(id: bigint, tx: Tx, skipLocked = false): Promise<Task | null> {
+    const query = tx.select().from(tasks).where(eq(tasks.id, id)).limit(1)
+    const [task] = await (skipLocked ? query.for('update', { skipLocked: true }) : query.for('update'))
+    return task ?? null
   }
 }

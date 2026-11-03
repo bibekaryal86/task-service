@@ -32,7 +32,7 @@ const tasksService = new TasksService(
   taskInstancesRepository,
   notificationConfigsRepository,
 )
-const taskItemsService = new TaskItemsService(taskItemsRepository, tasksRepository)
+const taskItemsService = new TaskItemsService(taskItemsRepository, tasksRepository, taskInstanceItemsRepository)
 const taskLifecycleService = new TaskLifecycleService(
   tasksRepository,
   taskItemsRepository,

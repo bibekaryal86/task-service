@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "NODE_ENV=sandbox tsx watch src/server.ts",
+    "worker": "NODE_ENV=sandbox tsx watch src/worker.ts",
     "clean": "rimraf dist",
     "build": "npm run clean && tsc -p tsconfig.json && tsc-alias -p tsconfig.json --resolve-full-paths",
     "gcp-build": "",

@@ -17,6 +17,7 @@
     "dev:common": "npm run dev -w common",
     "dev:backend": "npm run dev -w backend",
     "dev:frontend": "npm run dev -w frontend",
+    "dev:backend:worker": "npm run worker -w backend",
     "build": "npm run build:common && run-p build:backend build:frontend",
     "build:common": "npm run build -w common",
     "build:backend": "npm run build -w backend",

@@ -67,7 +67,7 @@ export class TasksController {
   updateTask = async (req: AuthedRequest, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
     const dto = TaskUpdateSchema.parse(req.body)
-    const task = await this.tasksService.updateTask(id, toTaskUpdate(dto), getActorId(req))
+    const task = await this.taskLifecycleService.updateTask(id, toTaskUpdate(dto), getActorId(req))
     if (!task) throw new NotFoundError(`Task not found for id ${id}`)
     return okResponse([toTaskDTO(task)], { crud: { updatedRowsCount: 1 } })
   }

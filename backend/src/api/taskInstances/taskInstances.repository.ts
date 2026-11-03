@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lte, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, gt, gte, lte, notExists, notInArray, sql, type SQL } from 'drizzle-orm'
 
 import type { TaskInstanceItem } from '@/api/taskInstances/taskInstanceItems.types'
 import type {
@@ -9,7 +9,7 @@ import type {
 } from '@/api/taskInstances/taskInstances.types'
 import { db } from '@/database/drizzle'
 import type { Repository } from '@/database/repository'
-import { taskInstanceItems, taskInstances, taskItems } from '@/database/schema'
+import { notificationLogs, taskInstanceItems, taskInstances, taskItems } from '@/database/schema'
 import { NotImplementedError } from '@/errors'
 import { runAsActor, type Tx } from '@/lib/actor'
 import type { PaginatedResult } from '@/types'
@@ -144,6 +144,20 @@ export class TaskInstancesRepository implements Repository<TaskInstance, TaskIns
       .orderBy(asc(taskInstances.dueDate), asc(taskInstances.id))
   }
 
+  async readOriginalDueDates(taskId: bigint, from: Date, to: Date, tx?: Tx): Promise<Date[]> {
+    const rows = await (tx ?? this.database)
+      .select({ d: taskInstances.originalDueDate })
+      .from(taskInstances)
+      .where(
+        and(
+          eq(taskInstances.taskId, taskId),
+          gte(taskInstances.originalDueDate, from),
+          lte(taskInstances.originalDueDate, to),
+        ),
+      )
+    return rows.map((r) => r.d)
+  }
+
   async update(id: bigint, changes: TaskInstanceUpdate, actorId: number, tx?: Tx): Promise<TaskInstance | null> {
     return runAsActor(actorId, tx, async (t) => {
       const [updated] = await t
@@ -162,6 +176,74 @@ export class TaskInstancesRepository implements Repository<TaskInstance, TaskIns
         .where(eq(taskInstances.id, id))
         .returning({ id: taskInstances.id })
       return deleted !== undefined
+    })
+  }
+
+  /**
+   * Deletes future, untouched, pending instances whose original due date is not in `keep`.
+   * Untouched = not rescheduled, no ticked checklist item, no notification log.
+   */
+  async deleteStaleFuture(
+    taskId: bigint,
+    keep: Date[],
+    from: Date,
+    to: Date,
+    actorId: number,
+    tx: Tx,
+  ): Promise<number> {
+    const conditions = [
+      eq(taskInstances.taskId, taskId),
+      eq(taskInstances.status, 'pending'),
+      gt(taskInstances.dueDate, from),
+      lte(taskInstances.dueDate, to),
+      eq(taskInstances.dueDate, taskInstances.originalDueDate),
+      notExists(
+        tx
+          .select({ one: sql`1` })
+          .from(taskInstanceItems)
+          .where(and(eq(taskInstanceItems.taskInstanceId, taskInstances.id), eq(taskInstanceItems.isCompleted, true))),
+      ),
+      notExists(
+        tx
+          .select({ one: sql`1` })
+          .from(notificationLogs)
+          .where(eq(notificationLogs.taskInstanceId, taskInstances.id)),
+      ),
+    ]
+    if (keep.length > 0) conditions.push(notInArray(taskInstances.originalDueDate, keep))
+
+    return runAsActor(actorId, tx, async (t) => {
+      const rows = await t
+        .delete(taskInstances)
+        .where(and(...conditions))
+        .returning({ id: taskInstances.id })
+      return rows.length
+    })
+  }
+
+  /** Moves future pending instances that were still on the old assignee. Individually reassigned ones are kept. */
+  async reassignFuturePending(
+    taskId: bigint,
+    from: bigint,
+    to: bigint,
+    now: Date,
+    actorId: number,
+    tx: Tx,
+  ): Promise<number> {
+    return runAsActor(actorId, tx, async (t) => {
+      const rows = await t
+        .update(taskInstances)
+        .set({ assignedTo: to })
+        .where(
+          and(
+            eq(taskInstances.taskId, taskId),
+            eq(taskInstances.status, 'pending'),
+            gt(taskInstances.dueDate, now),
+            eq(taskInstances.assignedTo, from),
+          ),
+        )
+        .returning({ id: taskInstances.id })
+      return rows.length
     })
   }
 }

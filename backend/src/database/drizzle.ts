@@ -9,7 +9,7 @@ import { childLogger } from '@/lib/logger'
 
 const log = childLogger('database')
 
-const pool = new Pool(getPoolConfig())
+export const pool = new Pool(getPoolConfig())
 
 pool.on('error', (err: Error) => {
   log.error({ err }, 'PostgreSQL idle client error')

@@ -19,7 +19,7 @@ export function runAsActor<T>(actorId: number, tx: Tx | undefined, fn: (tx: Tx) 
   return tx ? fn(tx) : withActor(actorId, fn)
 }
 
-function withActor<T>(actorId: number, fn: (tx: Tx) => Promise<T>): Promise<T> {
+export function withActor<T>(actorId: number, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     // is_local = true: scoped to this transaction, so it can't leak across pooled connections
     await tx.execute(sql`SELECT set_config('app.user_id', ${String(actorId)}, true)`)

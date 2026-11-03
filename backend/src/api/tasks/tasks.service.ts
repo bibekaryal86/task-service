@@ -5,7 +5,7 @@ import type { TaskInstance } from '@/api/taskInstances/taskInstances.types'
 import type { TaskItemsRepository } from '@/api/tasks/taskItems.repository'
 import type { TaskItem } from '@/api/tasks/taskItems.types'
 import type { TasksRepository } from '@/api/tasks/tasks.repository'
-import type { Task, TaskUpdate } from '@/api/tasks/tasks.types'
+import type { Task } from '@/api/tasks/tasks.types'
 import type { AuditLogsRepository } from '@/database/repository/audit'
 import type { AuditLog } from '@/database/schema'
 import type { PaginatedResult } from '@/types'
@@ -47,10 +47,6 @@ export class TasksService {
     ])
 
     return { task, instances, items, history, configs }
-  }
-
-  async updateTask(id: bigint, changes: TaskUpdate, actorId: number): Promise<Task | null> {
-    return this.repo.update(id, changes, actorId)
   }
 
   async deleteTask(id: bigint, actorId: number): Promise<boolean> {
