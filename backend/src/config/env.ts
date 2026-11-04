@@ -5,6 +5,7 @@ import { NODE_ENV_PRODUCTION, NODE_ENV_SANDBOX } from '@/config/constants'
 
 const baseSchema = z.object({
   PORT: z.coerce.number().int().positive().default(7401),
+  PORT2: z.coerce.number().int().positive().default(7402),
   NODE_ENV: z.enum([NODE_ENV_SANDBOX, NODE_ENV_PRODUCTION]).default(NODE_ENV_SANDBOX),
   AUTH_API_BASE_URL: z.url('Must be a valid URL'),
   VITE_TSKSVC_APPID: z.coerce.number().int().positive(),
@@ -114,6 +115,7 @@ const config = {
 
 export const env = Object.freeze({
   port: config.PORT,
+  port2: config.PORT2,
   nodeEnv: config.NODE_ENV,
   isSandbox: config.NODE_ENV === NODE_ENV_SANDBOX,
   isProd: config.NODE_ENV === NODE_ENV_PRODUCTION,

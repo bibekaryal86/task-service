@@ -1,4 +1,5 @@
 import { TasksRepository } from '@/api/tasks/tasks.repository'
+import { env } from '@/config/env'
 import { connectDb, disconnectDb } from '@/database/drizzle'
 import { createTaskLifecycle } from '@/domain'
 import { onShutdown } from '@/lib/lifecycle'
@@ -6,9 +7,10 @@ import { logger } from '@/lib/logger'
 import { NotificationDispatchRepository } from '@/notifications/dispatch.repository'
 import { NotificationDispatcher } from '@/notifications/dispatcher'
 import { createEmailSender } from '@/notifications/emailSender'
+import { startHealthServer } from '@/workers/health'
 import { generateInstancesJob } from '@/workers/jobs/generateInstances'
 import { sendNotificationsJob } from '@/workers/jobs/sendNotifications'
-import { startJobs } from '@/workers/scheduler'
+import { type Job, startJobs } from '@/workers/scheduler'
 
 async function main(): Promise<void> {
   await connectDb()
@@ -17,13 +19,17 @@ async function main(): Promise<void> {
   const lifecycle = createTaskLifecycle()
   const dispatcher = new NotificationDispatcher(new NotificationDispatchRepository(), createEmailSender())
 
-  const jobs = startJobs([
+  const jobList: Job[] = [
     { name: 'generate-instances', intervalMs: 60 * 60 * 1000, run: () => generateInstancesJob(tasksRepo, lifecycle) },
     { name: 'send-notifications', intervalMs: 60_000, run: () => sendNotificationsJob(dispatcher) },
-  ])
+  ]
+
+  const jobs = startJobs(jobList)
+  const health = startHealthServer(env.port2, jobList)
 
   onShutdown(async () => {
     await jobs.stop()
+    await new Promise<void>((resolve) => health.close(() => resolve()))
     await disconnectDb()
   })
 

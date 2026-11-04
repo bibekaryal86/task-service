@@ -15,6 +15,7 @@ async function runLocked(job: Job): Promise<void> {
   try {
     const { rows } = await client.query('SELECT pg_try_advisory_lock(hashtext($1)) AS locked', [key])
     if (!rows[0]?.locked) {
+      lastSuccess.set(job.name, new Date())
       logger.debug({ job: job.name }, 'Job already running elsewhere, skipping')
       return
     }
