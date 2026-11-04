@@ -48,8 +48,12 @@ export class TaskInstanceItemsRepository implements Repository<
     throw new NotImplementedError()
   }
 
-  async readOne(id: bigint): Promise<TaskInstanceItem | null> {
-    const [item] = await this.database.select().from(taskInstanceItems).where(eq(taskInstanceItems.id, id)).limit(1)
+  async readOne(id: bigint, tx?: Tx): Promise<TaskInstanceItem | null> {
+    const [item] = await (tx ?? this.database)
+      .select()
+      .from(taskInstanceItems)
+      .where(eq(taskInstanceItems.id, id))
+      .limit(1)
     return item ?? null
   }
 
@@ -158,6 +162,24 @@ export class TaskInstanceItemsRepository implements Repository<
             inArray(taskInstanceItems.taskInstanceId, this.futurePendingInstanceIds(t, null, now)),
           ),
         )
+        .returning({ id: taskInstanceItems.id })
+      return rows.length
+    })
+  }
+
+  async countIncomplete(instanceId: bigint, tx: Tx): Promise<number> {
+    return tx.$count(
+      taskInstanceItems,
+      and(eq(taskInstanceItems.taskInstanceId, instanceId), eq(taskInstanceItems.isCompleted, false)),
+    )
+  }
+
+  async completeAll(instanceId: bigint, completedBy: bigint, now: Date, actorId: number, tx: Tx): Promise<number> {
+    return runAsActor(actorId, tx, async (t) => {
+      const rows = await t
+        .update(taskInstanceItems)
+        .set({ isCompleted: true, completedBy, completedAt: now })
+        .where(and(eq(taskInstanceItems.taskInstanceId, instanceId), eq(taskInstanceItems.isCompleted, false)))
         .returning({ id: taskInstanceItems.id })
       return rows.length
     })

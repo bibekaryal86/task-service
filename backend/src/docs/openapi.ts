@@ -19,8 +19,6 @@ import {
   TaskInstanceItemParamsSchema,
   TaskInstanceQuerySchema,
   TaskInstanceUpdateSchema,
-  TasksCompletedBySchema,
-  TasksNotesSchema,
   TaskQuerySchema,
   TaskInstancesQuerySchema,
   IncludeHistorySchema,
@@ -31,6 +29,8 @@ import {
   NotificationConfigParamsSchema,
   NotificationConfigUpdateSchema,
   TaskItemDtoSchema,
+  TaskInstanceCompleteSchema,
+  TaskInstanceNotesSchema,
 } from 'task-service-common'
 import { z } from 'zod'
 
@@ -367,7 +367,7 @@ registry.registerPath({
   method: 'patch',
   path: '/api/v1/task-instances/{id}/complete',
   tags: ['Task Instances'],
-  request: { params: IdParamSchema, body: body(TasksCompletedBySchema) },
+  request: { params: IdParamSchema, body: body(TaskInstanceCompleteSchema) },
   responses: {
     200: { description: 'Completed', content: json(apiCrudResponse(TaskInstance, 'updatedRowsCount')) },
     400: BadRequest,
@@ -417,7 +417,7 @@ registry.registerPath({
   method: 'patch',
   path: '/api/v1/task-instances/{instanceId}/items/{itemId}',
   tags: ['Task Instance Items'],
-  request: { params: TaskInstanceItemParamsSchema, body: body(TasksNotesSchema) },
+  request: { params: TaskInstanceItemParamsSchema, body: body(TaskInstanceNotesSchema) },
   responses: {
     200: { description: 'Updated', content: json(apiCrudResponse(TaskInstanceItem, 'updatedRowsCount')) },
     400: BadRequest,
@@ -430,7 +430,7 @@ registry.registerPath({
   method: 'patch',
   path: '/api/v1/task-instances/{instanceId}/items/{itemId}/complete',
   tags: ['Task Instance Items'],
-  request: { params: TaskInstanceItemParamsSchema, body: body(TasksCompletedBySchema) },
+  request: { params: TaskInstanceItemParamsSchema, body: body(TaskInstanceCompleteSchema) },
   responses: {
     200: { description: 'Completed', content: json(apiCrudResponse(TaskInstanceItem, 'updatedRowsCount')) },
     400: BadRequest,

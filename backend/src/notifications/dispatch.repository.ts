@@ -189,4 +189,44 @@ export class NotificationDispatchRepository {
 
     return { cancelled: cancelled.length, abandoned: abandoned.length }
   }
+
+  async createManual(
+    taskId: bigint,
+    instanceId: bigint,
+    recipientId: bigint,
+    subject: string,
+    now: Date,
+  ): Promise<bigint> {
+    const [row] = await this.database
+      .insert(notificationLogs)
+      .values({
+        notificationConfigId: null,
+        taskId,
+        taskInstanceId: instanceId,
+        notificationType: 'manual',
+        recipientMemberId: recipientId,
+        status: 'pending',
+        messageDetails: subject,
+        attemptCount: 1,
+        sentAt: now,
+      })
+      .returning({ id: notificationLogs.id })
+    if (!row) throw new Error('Failed to create notification log')
+    return row.id
+  }
+
+  /** Failed attempts don't count, so a failed send can be retried straight away. */
+  async hasRecentManual(instanceId: bigint, recipientId: bigint, since: Date): Promise<boolean> {
+    const n = await this.database.$count(
+      notificationLogs,
+      and(
+        eq(notificationLogs.notificationType, 'manual'),
+        eq(notificationLogs.taskInstanceId, instanceId),
+        eq(notificationLogs.recipientMemberId, recipientId),
+        gte(notificationLogs.sentAt, since),
+        ne(notificationLogs.status, 'failed'),
+      ),
+    )
+    return n > 0
+  }
 }

@@ -11,6 +11,7 @@ import type { TasksRepository } from '@/api/tasks/tasks.repository'
 import type { Task } from '@/api/tasks/tasks.types'
 import type { AuditLogsRepository } from '@/database/repository/audit'
 import type { AuditLog } from '@/database/schema'
+import { withActor } from '@/lib/actor'
 import type { PaginatedResult } from '@/types'
 
 export class TaskInstancesService {
@@ -74,8 +75,23 @@ export class TaskInstancesService {
   }
 
   /** Fails with 23514 if any item is still pending (DB trigger). */
-  async completeInstance(id: bigint, completedBy: bigint, actorId: number): Promise<TaskInstance | null> {
-    return this.repo.update(id, { status: 'completed', completedBy, completedAt: new Date() }, actorId)
+  async completeInstance(
+    id: bigint,
+    completedBy: bigint,
+    opts: { completeAllItems: boolean },
+    actorId: number,
+    now = new Date(),
+  ): Promise<TaskInstance | null> {
+    return withActor(actorId, async (tx) => {
+      const instance = await this.repo.lockOne(id, tx)
+      if (!instance) return null
+      if (instance.status === 'completed') return instance // idempotent
+
+      // Without the flag, pending items make the DB guard raise 23514 (400), as before.
+      if (opts.completeAllItems) await this.itemsRepo.completeAll(id, completedBy, now, actorId, tx)
+
+      return this.repo.update(id, { status: 'completed', completedBy, completedAt: now }, actorId, tx)
+    })
   }
 
   async skipInstance(id: bigint, actorId: number): Promise<TaskInstance | null> {

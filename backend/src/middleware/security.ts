@@ -2,7 +2,7 @@ import type { RequestHandler } from 'express'
 
 import { env } from '@/config/env'
 import { ForbiddenError, UnauthorizedError } from '@/errors'
-import { type AuthToken, hashToken, validateToken } from '@/lib/auth'
+import { type AuthToken, hashToken, validateToken } from '@/lib/authsvc'
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace

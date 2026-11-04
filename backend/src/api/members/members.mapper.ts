@@ -3,7 +3,7 @@ import type { MemberDto } from 'task-service-common'
 import type { Member } from '@/api/members/members.types'
 import { toAuditLogsDTO } from '@/database/mapper/audit.mapper'
 import type { AuditLog } from '@/database/schema'
-import type { Profile } from '@/lib/auth'
+import type { Profile } from '@/lib/authsvc'
 import { getProfileUser } from '@/utils/common'
 
 export const toMemberDTOs = (entities: Member[]): MemberDto[] => entities.map((entity) => toMemberDTO(entity))

@@ -12,7 +12,7 @@ import type { TasksService } from '@/api/tasks/tasks.service'
 import type { TaskLifecycleService } from '@/domain/taskLifecycle.service'
 import { NotFoundError } from '@/errors'
 import { type AuthedRequest, getActorId } from '@/lib/actor'
-import { listProfiles } from '@/lib/auth'
+import { listProfiles } from '@/lib/authsvc'
 import { okResponse } from '@/lib/requestResponse'
 
 export class TasksController {

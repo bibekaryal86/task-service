@@ -85,9 +85,11 @@ export const TaskInstanceQuerySchema = IncludeHistorySchema.extend({
 })
 export type TaskInstanceQuery = z.infer<typeof TaskInstanceQuerySchema>
 
+const AssigneeFilterSchema = z.union([IdStringSchema, z.literal('me')])
+
 export const TaskInstancesQuerySchema = PaginationQuerySchema.extend({
   taskId: IdStringSchema.optional(),
-  assignedTo: IdStringSchema.optional(),
+  assignedTo: AssigneeFilterSchema.optional(),
   status: TaskInstanceStatusSchema.optional(),
   dueFrom: z.iso.datetime().optional(),
   dueTo: z.iso.datetime().optional(),

@@ -7,7 +7,9 @@ const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;'
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c)
 const oneLine = (s: string) => s.replace(/[\r\n]+/g, ' ').trim()
 
-export function buildReminder(c: Candidate): EmailMessage {
+export type ReminderInput = Pick<Candidate, 'taskTitle' | 'dueDate' | 'recipientEmail' | 'recipientTimezone'>
+
+export function buildReminder(c: ReminderInput): EmailMessage {
   const due = DateTime.fromJSDate(c.dueDate, { zone: c.recipientTimezone }).toLocaleString(DateTime.DATETIME_FULL)
   const title = oneLine(c.taskTitle)
 

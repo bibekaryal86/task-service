@@ -5,7 +5,7 @@ import { toTaskDTO } from '@/api/tasks/tasks.mapper'
 import type { Task } from '@/api/tasks/tasks.types'
 import { toAuditLogsDTO } from '@/database/mapper/audit.mapper'
 import type { AuditLog } from '@/database/schema'
-import type { Profile } from '@/lib/auth'
+import type { Profile } from '@/lib/authsvc'
 import { getProfileUser } from '@/utils/common'
 
 export const toTaskItemDTOs = (entities: TaskItem[]) => entities.map((entity) => toTaskItemDTO(entity))

@@ -1,22 +1,29 @@
 import type { Request, Response } from 'express'
 import {
   IdParamSchema,
+  TaskInstanceCompleteSchema,
   TaskInstanceCreateSchema,
+  TaskInstanceNotifySchema,
   TaskInstanceQuerySchema,
   TaskInstancesQuerySchema,
   TaskInstanceUpdateSchema,
-  TasksCompletedBySchema,
 } from 'task-service-common'
 
+import type { MembersService } from '@/api/members/members.service'
 import { toTaskInstanceDTO, toTaskInstanceDTOs, toTaskInstanceFilter } from '@/api/taskInstances/taskInstances.mapper'
 import type { TaskInstancesService } from '@/api/taskInstances/taskInstances.service'
 import { NotFoundError } from '@/errors'
-import { type AuthedRequest, getActorId } from '@/lib/actor'
-import { listProfiles } from '@/lib/auth'
+import { type AuthedRequest, getActorId, getMember } from '@/lib/actor'
+import { listProfiles } from '@/lib/authsvc'
 import { okResponse } from '@/lib/requestResponse'
+import type { ManualNotificationService } from '@/notifications/manual'
 
 export class TaskInstancesController {
-  constructor(private readonly service: TaskInstancesService) {}
+  constructor(
+    private readonly service: TaskInstancesService,
+    private readonly membersService: MembersService,
+    private readonly manualNotifyService: ManualNotificationService,
+  ) {}
 
   createTaskInstance = async (req: AuthedRequest, _res: Response) => {
     const dto = TaskInstanceCreateSchema.parse(req.body)
@@ -38,8 +45,17 @@ export class TaskInstancesController {
   }
 
   readTaskInstances = async (req: Request, _res: Response) => {
-    const { page, limit, ...filter } = TaskInstancesQuerySchema.parse(req.query)
-    const { content, pagination } = await this.service.readTaskInstances(page, limit, toTaskInstanceFilter(filter))
+    const { page, limit, assignedTo, ...rest } = TaskInstancesQuerySchema.parse(req.query)
+    const assignee =
+      assignedTo === 'me'
+        ? getMember(req, await this.membersService.readAllMembers()).id
+        : assignedTo !== undefined
+          ? BigInt(assignedTo)
+          : undefined
+    const { content, pagination } = await this.service.readTaskInstances(page, limit, {
+      ...toTaskInstanceFilter(rest),
+      ...(assignee !== undefined && { assignedTo: assignee }),
+    })
     return okResponse(toTaskInstanceDTOs(content), { page: pagination })
   }
 
@@ -75,9 +91,9 @@ export class TaskInstancesController {
 
   completeTaskInstance = async (req: AuthedRequest, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
-    const { completedBy } = TasksCompletedBySchema.parse(req.body)
-
-    const instance = await this.service.completeInstance(id, BigInt(completedBy), getActorId(req))
+    const { completeAllItems } = TaskInstanceCompleteSchema.parse(req.body ?? {})
+    const member = getMember(req, await this.membersService.readAllMembers())
+    const instance = await this.service.completeInstance(id, member.id, { completeAllItems }, getActorId(req))
     if (!instance) throw new NotFoundError(`Task instance not found for id ${id}`)
 
     return okResponse([toTaskInstanceDTO(instance)], { crud: { updatedRowsCount: 1 } })
@@ -105,5 +121,17 @@ export class TaskInstancesController {
     if (!deleted) throw new NotFoundError(`Task instance not found for id ${id}`)
 
     return okResponse([], { crud: { deletedRowsCount: 1 } })
+  }
+
+  notifyInstance = async (req: AuthedRequest, _res: Response) => {
+    const { id } = IdParamSchema.parse(req.params)
+    const { recipientMemberId } = TaskInstanceNotifySchema.parse(req.body ?? {})
+
+    const logId = await this.manualNotifyService.notify(
+      id,
+      recipientMemberId !== undefined ? BigInt(recipientMemberId) : undefined,
+    )
+    if (logId === null) throw new NotFoundError(`Task instance not found for id ${id}`)
+    return okResponse([])
   }
 }

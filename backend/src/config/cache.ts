@@ -1,5 +1,5 @@
 import type { Member } from '@/api/members/members.types'
-import type { Profile } from '@/lib/auth'
+import type { Profile } from '@/lib/authsvc'
 import { logger } from '@/lib/logger'
 
 /**

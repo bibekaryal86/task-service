@@ -246,4 +246,9 @@ export class TaskInstancesRepository implements Repository<TaskInstance, TaskIns
       return rows.length
     })
   }
+
+  async lockOne(id: bigint, tx: Tx): Promise<TaskInstance | null> {
+    const [i] = await tx.select().from(taskInstances).where(eq(taskInstances.id, id)).limit(1).for('update')
+    return i ?? null
+  }
 }

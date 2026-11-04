@@ -13,7 +13,7 @@ import { toMemberDTO, toMemberDTOs } from '@/api/members/members.mapper'
 import type { MembersService } from '@/api/members/members.service'
 import { NotFoundError } from '@/errors/httpErrors'
 import { type AuthedRequest, getActorId } from '@/lib/actor'
-import { listProfiles } from '@/lib/auth'
+import { listProfiles } from '@/lib/authsvc'
 import { okResponse } from '@/lib/requestResponse'
 
 export class MembersController {

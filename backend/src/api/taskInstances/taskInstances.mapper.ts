@@ -7,7 +7,7 @@ import { toTaskDTO } from '@/api/tasks/tasks.mapper'
 import type { Task } from '@/api/tasks/tasks.types'
 import { toAuditLogsDTO } from '@/database/mapper/audit.mapper'
 import type { AuditLog } from '@/database/schema'
-import type { Profile } from '@/lib/auth'
+import type { Profile } from '@/lib/authsvc'
 import { getProfileUser } from '@/utils/common'
 
 export const toTaskInstanceDTOs = (entities: TaskInstance[]) => entities.map((entity) => toTaskInstanceDTO(entity))
@@ -18,6 +18,7 @@ export const toTaskInstanceDTO = (
   profiles: Profile[] = [],
   taskInstanceItems: TaskInstanceItem[] = [],
   taskEntity: Task | null = null,
+  now: Date = new Date(),
 ): TaskInstanceDto => ({
   id: entity.id.toString(),
   taskId: entity.taskId.toString(),
@@ -25,6 +26,7 @@ export const toTaskInstanceDTO = (
   assignedTo: entity.assignedTo.toString(),
   status: entity.status,
   notes: entity.notes ?? '',
+  isOverdue: entity.status === 'pending' && entity.dueDate < now,
   originalDueDate: entity.originalDueDate.toISOString(),
   originalAssignedTo: entity.originalAssignedTo.toString(),
   completedBy: entity.completedBy?.toString() || '',

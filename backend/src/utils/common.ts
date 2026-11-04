@@ -1,5 +1,5 @@
 import { SYSTEM_ACTOR_ID, SYSTEM_ACTOR_NAME } from '@/config/constants'
-import type { Profile } from '@/lib/auth'
+import type { Profile } from '@/lib/authsvc'
 
 export const isEmptyString = (value: string) => value === null || value === undefined || value === ''
 
@@ -9,9 +9,9 @@ export function toInteger(s: string) {
   if (!isInteger(s)) {
     // throw new Error(`NumberFormatException: For input string: "${s}"`)
     // don't throw but swallow error
-    return 0
+    return BigInt(0)
   }
-  return Number(s)
+  return BigInt(s)
 }
 
 export function getProfileUser(id: number, profiles: Profile[]) {

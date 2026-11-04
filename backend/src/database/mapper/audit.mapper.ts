@@ -1,7 +1,7 @@
 import type { AuditLogDto } from 'task-service-common'
 
 import type { AuditLog } from '@/database/schema'
-import type { Profile } from '@/lib/auth'
+import type { Profile } from '@/lib/authsvc'
 import { getProfileUser } from '@/utils/common'
 
 export const toAuditLogsDTO = (entities: AuditLog[], profiles: Profile[]): AuditLogDto[] =>
