@@ -31,6 +31,7 @@ import {
   TaskItemDtoSchema,
   TaskInstanceCompleteSchema,
   TaskInstanceNotesSchema,
+  TaskInstanceNotifySchema,
 } from 'task-service-common'
 import { z } from 'zod'
 
@@ -111,6 +112,24 @@ registry.registerPath = (path) =>
     ...path,
     responses: { ...httpErrorResponses, ...path.responses },
   })
+
+const PingResponse = z
+  .object({
+    ping: z.string().default('successful'),
+    isDbReady: z.boolean(),
+    uptime: z.number(),
+  })
+  .openapi('PingResponse')
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/tests/ping',
+  tags: ['Health'],
+  responses: {
+    200: { description: 'Health check', content: json(PingResponse) },
+    500: InternalError,
+  },
+})
 
 registry.registerPath({
   method: 'post',
@@ -352,18 +371,6 @@ registry.registerPath({
 })
 
 registry.registerPath({
-  method: 'delete',
-  path: '/api/v1/task-instances/{id}',
-  tags: ['Task Instances'],
-  request: { params: IdParamSchema },
-  responses: {
-    200: { description: 'Deleted', content: json(apiCrudResponse(z.unknown(), 'deletedRowsCount')) },
-    404: NotFound,
-    500: InternalError,
-  },
-})
-
-registry.registerPath({
   method: 'patch',
   path: '/api/v1/task-instances/{id}/complete',
   tags: ['Task Instances'],
@@ -383,6 +390,7 @@ registry.registerPath({
   request: { params: IdParamSchema },
   responses: {
     200: { description: 'Skipped', content: json(apiCrudResponse(TaskInstance, 'updatedRowsCount')) },
+    400: BadRequest,
     404: NotFound,
     500: InternalError,
   },
@@ -395,6 +403,32 @@ registry.registerPath({
   request: { params: IdParamSchema },
   responses: {
     200: { description: 'Reopened', content: json(apiCrudResponse(TaskInstance, 'updatedRowsCount')) },
+    400: BadRequest,
+    404: NotFound,
+    500: InternalError,
+  },
+})
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/v1/task-instances/{id}',
+  tags: ['Task Instances'],
+  request: { params: IdParamSchema },
+  responses: {
+    200: { description: 'Deleted', content: json(apiCrudResponse(z.unknown(), 'deletedRowsCount')) },
+    404: NotFound,
+    500: InternalError,
+  },
+})
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/v1/task-instances/{id}/notify',
+  tags: ['Task Instances'],
+  request: { params: IdParamSchema, body: body(TaskInstanceNotifySchema) },
+  responses: {
+    200: { description: 'Notify', content: json(apiResponse(TaskInstance)) },
+    400: BadRequest,
     404: NotFound,
     500: InternalError,
   },
@@ -453,7 +487,7 @@ registry.registerPath({
 })
 
 registry.registerPath({
-  method: 'patch',
+  method: 'post',
   path: '/api/v1/tasks/{taskId}/notification-configs',
   tags: ['Notification Configs'],
   request: { params: TaskIdParamSchema, body: body(NotificationConfigCreateSchema) },

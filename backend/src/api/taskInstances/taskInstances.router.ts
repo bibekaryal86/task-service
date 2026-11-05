@@ -65,11 +65,6 @@ taskInstancesRouterV1.patch(
   requirePermission('TASKSVC_TASK_INSTANCE_UPDATE'),
   handleRoute(instancesController.updateTaskInstance),
 )
-taskInstancesRouterV1.delete(
-  '/:id',
-  requirePermission('TASKSVC_TASK_INSTANCE_DELETE'),
-  handleRoute(instancesController.deleteTaskInstance),
-)
 taskInstancesRouterV1.patch(
   '/:id/complete',
   requirePermission('TASKSVC_TASK_INSTANCE_UPDATE'),
@@ -84,6 +79,11 @@ taskInstancesRouterV1.patch(
   '/:id/reopen',
   requirePermission('TASKSVC_TASK_INSTANCE_UPDATE'),
   handleRoute(instancesController.reopenTaskInstance),
+)
+taskInstancesRouterV1.delete(
+  '/:id',
+  requirePermission('TASKSVC_TASK_INSTANCE_DELETE'),
+  handleRoute(instancesController.deleteTaskInstance),
 )
 taskInstancesRouterV1.post(
   '/:id/notify',
