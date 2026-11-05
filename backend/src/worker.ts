@@ -1,42 +1,29 @@
-import { TasksRepository } from '@/api/tasks/tasks.repository'
+import { createApp } from '@/app'
 import { env } from '@/config/env'
 import { connectDb, disconnectDb } from '@/database/drizzle'
-import { createTaskLifecycle } from '@/domain'
 import { onShutdown } from '@/lib/lifecycle'
+import { listen } from '@/lib/listen'
 import { logger } from '@/lib/logger'
-import { NotificationDispatchRepository } from '@/notifications/dispatch.repository'
-import { NotificationDispatcher } from '@/notifications/dispatcher'
-import { createEmailSender } from '@/notifications/emailSender'
-import { startHealthServer } from '@/workers/health'
-import { generateInstancesJob } from '@/workers/jobs/generateInstances'
-import { sendNotificationsJob } from '@/workers/jobs/sendNotifications'
-import { type Job, startJobs } from '@/workers/scheduler'
 
+/** using a separate port for the worker API allows us to run it in a separate process, which is useful for scaling and isolation */
+/** ideally this would be a scheduled job, but for costs saving reasons we run it in the same container as the main API */
 async function main(): Promise<void> {
   await connectDb()
 
-  const tasksRepo = new TasksRepository()
-  const lifecycle = createTaskLifecycle()
-  const dispatcher = new NotificationDispatcher(new NotificationDispatchRepository(), createEmailSender())
-
-  const jobList: Job[] = [
-    { name: 'generate-instances', intervalMs: 60 * 60 * 1000, run: () => generateInstancesJob(tasksRepo, lifecycle) },
-    { name: 'send-notifications', intervalMs: 60_000, run: () => sendNotificationsJob(dispatcher) },
-  ]
-
-  const jobs = startJobs(jobList)
-  const health = startHealthServer(env.port2, jobList)
+  const app = await createApp(false)
+  const server = await listen(app, env.port2)
+  logger.info({ port: env.port2, nodeEnv: env.nodeEnv }, 'Worker API listening')
 
   onShutdown(async () => {
-    await jobs.stop()
-    await new Promise<void>((resolve) => health.close(() => resolve()))
+    await new Promise<void>((resolve, reject) => {
+      server.close((e) => (e ? reject(e) : resolve()))
+      server.closeIdleConnections()
+    })
     await disconnectDb()
   })
-
-  logger.info('Worker started...')
 }
 
 main().catch((err) => {
-  logger.fatal({ err }, 'Failed to start worker')
+  logger.fatal({ err }, 'Failed to start Worker API')
   process.exit(1)
 })
