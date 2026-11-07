@@ -13,7 +13,7 @@
   },
   "scripts": {
     "prepare": "npm run build:common",
-    "dev": "run-p dev:backend dev:frontend",
+    "dev": "run-p dev:backend dev:frontend dev:backend:worker",
     "dev:common": "npm run dev -w common",
     "dev:backend": "npm run dev -w backend",
     "dev:frontend": "npm run dev -w frontend",
