@@ -39,7 +39,8 @@
     "gcp:prepare:frontend": "rimraf gcp/frontend/dist && cpy 'frontend/dist/**' gcp/frontend/dist",
     "migrate:up": "npm run migrate:up -w backend",
     "migrate:down": "npm run migrate:down -w backend",
-    "migrate:create": "npm run migrate:create -w backend"
+    "migrate:create": "npm run migrate:create -w backend",
+    "test": "npm run test:integration -w backend"
   },
   "dependencies": {
     "zod": "^4.6.7"

@@ -20,6 +20,7 @@ export default defineConfig([
     'frontend/vite.config.ts',
     'eslint.config.js',
     'backend/scripts/migrate.js',
+    'backend/vitest.config.ts',
   ]),
   // Shared TS/JS rules for entire repo
   {
@@ -81,6 +82,15 @@ export default defineConfig([
     },
     rules: {
       'react/react-in-jsx-scope': 'off',
+    },
+  },
+
+  {
+    files: ['backend/test/**/*.ts'],
+    languageOptions: {
+      parserOptions: {
+        project: ['./backend/tsconfig.test.json'],
+      },
     },
   },
 
