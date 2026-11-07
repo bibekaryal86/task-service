@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  index,
   interval,
   integer,
   jsonb,
@@ -43,6 +44,7 @@ export const notificationType = pgEnum('notification_type', ['manual', 'automati
 export const notificationStatus = pgEnum('notification_status', ['pending', 'sent', 'failed', 'cancelled'])
 export const taskPriority = pgEnum('task_priority', ['low', 'medium', 'high', 'urgent'])
 export const taskEffort = pgEnum('task_effort', ['small', 'medium', 'large', 'extra_large'])
+export const jobStatus = pgEnum('job_status', ['running', 'successful', 'failed'])
 
 // pgTable also works instead of appSchema.table
 export const auditLogs = pgTable('audit_logs', {
@@ -252,4 +254,22 @@ export const notificationLogs = appSchema.table(
       sql`${table.notificationType} = 'manual' OR ${table.notificationConfigId} IS NOT NULL`,
     ),
   ],
+)
+
+export const jobRun = appSchema.table(
+  'job_runs',
+  {
+    name: text('name').primaryKey(),
+    status: jobStatus('status').notNull(),
+    nextRunAt: timestamp('next_run_at', { withTimezone: true, mode: 'date' }).notNull(),
+    lastStartedAt: timestamp('last_started_at', { withTimezone: true, mode: 'date' }),
+    lastFinishedAt: timestamp('last_finished_at', { withTimezone: true, mode: 'date' }),
+    lastSuccessAt: timestamp('last_success_at', { withTimezone: true, mode: 'date' }),
+    lastDurationMs: integer('last_duration_ms'),
+    lastResult: jsonb('last_result'),
+    lastError: text('last_error'),
+    runCount: bigint('run_count', { mode: 'number' }).notNull().default(0),
+    failureCount: bigint('failure_count', { mode: 'number' }).notNull().default(0),
+  },
+  (table) => [index('idx_job_runs_lookup').on(table.name)],
 )

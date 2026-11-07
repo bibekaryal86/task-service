@@ -66,6 +66,15 @@ export const auditActions = {
 export type AuditAction = keyof typeof auditActions
 export const AuditActionSchema = z.enum(keysOf(auditActions))
 
+export const jobStatus = {
+  running: 'Running',
+  successful: 'Successful',
+  failed: 'Failed',
+} as const
+export type JobStatus = keyof typeof jobStatus
+export const JobStatusSchema = z.enum(keysOf(jobStatus))
+
+// The following are not in Database
 export const leadTimes = {
   '00:00:00': 'At due time',
   // Minutes

@@ -1,34 +1,13 @@
 import { sql } from 'drizzle-orm'
 
+import type { JobRunStatus, JobRunOutcome, JobSpec } from '@/api/jobs/jobs.types'
 import { db } from '@/database/drizzle'
 import { logger } from '@/lib/logger'
-
-export interface JobSpec {
-  name: string
-  minGapMs: number
-  maxRuntimeMs: number
-}
-
-export type RunOutcome<T> =
-  { ran: true; result: T } | { ran: false; reason: 'too_early' | 'already_running'; nextRunAt: Date | null }
-
-export type JobRow = {
-  name: string
-  status: string
-  next_run_at: string
-  last_started_at: string | null
-  last_finished_at: string | null
-  last_success_at: string | null
-  last_duration_ms: number | null
-  last_error: string | null
-  run_count: string
-  failure_count: string
-}
 
 export class JobRunner {
   constructor(private readonly database: typeof db = db) {}
 
-  async run<T extends Record<string, unknown>>(spec: JobSpec, fn: () => Promise<T>): Promise<RunOutcome<T>> {
+  async run<T extends Record<string, unknown>>(spec: JobSpec, fn: () => Promise<T>): Promise<JobRunOutcome> {
     const runNo = await this.claim(spec)
     if (runNo === null) return this.skipped(spec.name)
 
@@ -36,7 +15,12 @@ export class JobRunner {
     try {
       const result = await fn()
       await this.finish(spec.name, runNo, Date.now() - started, result)
-      return { ran: true, result }
+      return {
+        job: spec.name,
+        ran: false,
+        result,
+        nextRunAt: null,
+      }
     } catch (err) {
       await this.fail(spec.name, runNo, Date.now() - started, err).catch((e) =>
         logger.error({ err: e, job: spec.name }, 'Could not record job failure'),
@@ -45,8 +29,8 @@ export class JobRunner {
     }
   }
 
-  async status(): Promise<JobRow[]> {
-    const res = await this.database.execute<JobRow>(sql`SELECT * FROM job_runs ORDER BY name`)
+  async status(): Promise<JobRunStatus[]> {
+    const res = await this.database.execute<JobRunStatus>(sql`SELECT * FROM job_runs ORDER BY name`)
     return res.rows
   }
 
@@ -80,7 +64,7 @@ export class JobRunner {
   private async finish(name: string, runNo: number, ms: number, result: Record<string, unknown>) {
     await this.database.execute(sql`
       UPDATE job_runs
-      SET status = 'succeeded', last_finished_at = now(), last_success_at = now(),
+      SET status = 'successful', last_finished_at = now(), last_success_at = now(),
           last_duration_ms = ${ms}, last_result = ${JSON.stringify(result)}::jsonb, last_error = NULL
       WHERE name = ${name} AND run_count = ${runNo}
     `)
@@ -97,14 +81,15 @@ export class JobRunner {
     `)
   }
 
-  private async skipped(name: string): Promise<RunOutcome<never>> {
+  private async skipped(name: string): Promise<JobRunOutcome> {
     const res = await this.database.execute<{ status: string; next_run_at: string }>(
       sql`SELECT status, next_run_at FROM job_runs WHERE name = ${name}`,
     )
     const row = res.rows[0]
     return {
+      job: name,
       ran: false,
-      reason: row?.status === 'running' ? 'already_running' : 'too_early',
+      result: { reason: row?.status === 'running' ? 'already_running' : 'too_early' },
       nextRunAt: row ? new Date(row.next_run_at) : null,
     }
   }

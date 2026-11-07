@@ -1,10 +1,12 @@
 import type { Request, Response } from 'express'
 
+import { toJobRunOutcomeDTO, toJobRunStatusDTOs } from '@/api/jobs/jobs.mapper'
+import type { JobSpec } from '@/api/jobs/jobs.types'
 import type { TasksRepository } from '@/api/tasks/tasks.repository'
 import type { TaskLifecycleService } from '@/domain/taskLifecycle.service'
 import { okResponse } from '@/lib/requestResponse'
 import type { NotificationDispatcher } from '@/notifications/dispatcher'
-import { JobRunner, type JobSpec, type RunOutcome } from '@/workers/job.runner'
+import { JobRunner } from '@/workers/job.runner'
 import { generateInstancesJob } from '@/workers/jobs/generateInstances'
 import { sendNotificationsJob } from '@/workers/jobs/sendNotifications'
 
@@ -22,11 +24,6 @@ const MIN = 60_000
 const SEND_NOTIFICATIONS: JobSpec = { name: 'send-notifications', minGapMs: 50_000, maxRuntimeMs: 10 * MIN }
 const GENERATE_INSTANCES: JobSpec = { name: 'generate-instances', minGapMs: 59 * MIN, maxRuntimeMs: 10 * MIN }
 
-const toBody = (job: string, outcome: RunOutcome<Record<string, unknown>>) =>
-  outcome.ran
-    ? { job, ran: true, result: outcome.result }
-    : { job, ran: false, reason: outcome.reason, nextRunAt: outcome.nextRunAt?.toISOString() ?? null }
-
 export class JobsController {
   constructor(
     private readonly tasksRepo: TasksRepository,
@@ -39,15 +36,16 @@ export class JobsController {
     const outcome = await this.runner.run(GENERATE_INSTANCES, () =>
       generateInstancesJob(this.tasksRepo, this.lifecycle),
     )
-    return okResponse([toBody(GENERATE_INSTANCES.name, outcome)])
+    return okResponse([toJobRunOutcomeDTO(outcome)])
   }
 
   sendNotifications = async (_req: Request, _res: Response) => {
     const outcome = await this.runner.run(SEND_NOTIFICATIONS, () => sendNotificationsJob(this.dispatcher))
-    return okResponse([toBody(SEND_NOTIFICATIONS.name, outcome)])
+    return okResponse([toJobRunOutcomeDTO(outcome)])
   }
 
   status = async (_req: Request, _res: Response) => {
-    return okResponse([{ jobs: await this.runner.status() }])
+    const jobRuns = await this.runner.status()
+    return okResponse(toJobRunStatusDTOs(jobRuns))
   }
 }

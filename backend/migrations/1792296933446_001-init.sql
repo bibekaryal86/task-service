@@ -50,6 +50,12 @@ CREATE TYPE audit_action AS ENUM (
     'DELETE'
 );
 
+CREATE TYPE job_status AS ENUM (
+    'running',
+    'successful',
+    'failed'
+)
+
 CREATE TABLE members
 (
     id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -198,8 +204,8 @@ CREATE TABLE audit_logs
 CREATE TABLE job_runs
 (
     name             TEXT PRIMARY KEY,
-    status           TEXT        NOT NULL DEFAULT 'succeeded' CHECK (status IN ('running', 'succeeded', 'failed')),
-    next_run_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    status           job_status NOT NULL,
+    next_run_at      TIMESTAMPTZ NOT NULL,
     last_started_at  TIMESTAMPTZ,
     last_finished_at TIMESTAMPTZ,
     last_success_at  TIMESTAMPTZ,
@@ -216,6 +222,7 @@ CREATE INDEX idx_task_instances_pending_due ON task_instances (due_date) WHERE s
 CREATE INDEX idx_task_items_task ON task_items (task_id, position);
 CREATE INDEX idx_task_instance_items_instance ON task_instance_items (task_instance_id, position);
 CREATE INDEX idx_task_instance_items_item ON task_instance_items (task_item_id);
+CREATE INDEX idx_job_runs_lookup ON job_runs (name)
 
 -- VALIDATION FUNCTIONS AND TRIGGERS begin
 -- Validate timezone for members

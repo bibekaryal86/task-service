@@ -1,5 +1,6 @@
 import { Router } from 'express'
 
+import { JobsController } from '@/api/jobs/jobs.controller'
 import { TasksRepository } from '@/api/tasks/tasks.repository'
 import { createTaskLifecycle } from '@/domain'
 import { handleRoute } from '@/lib/requestResponse'
@@ -7,7 +8,6 @@ import { NotificationDispatchRepository } from '@/notifications/dispatch.reposit
 import { NotificationDispatcher } from '@/notifications/dispatcher'
 import { createEmailSender } from '@/notifications/emailSender'
 import { JobRunner } from '@/workers/job.runner'
-import { JobsController } from '@/workers/jobs.controller'
 
 const jobsController = new JobsController(
   new TasksRepository(),
