@@ -11,6 +11,7 @@
     "build": "npm run clean && tsc -p tsconfig.json && tsc-alias -p tsconfig.json --resolve-full-paths",
     "gcp-build": "",
     "start": "NODE_ENV=production node dist/server.js",
+    "start-worker": "NODE_ENV=production node dist/worker.js",
     "type-check": "tsc --noEmit -p tsconfig.json",
     "migrate:up": "node scripts/migrate.js up",
     "migrate:down": "node scripts/migrate.js down",
