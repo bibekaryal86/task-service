@@ -195,6 +195,21 @@ CREATE TABLE audit_logs
     changed_by BIGINT
 );
 
+CREATE TABLE job_runs
+(
+    name             TEXT PRIMARY KEY,
+    status           TEXT        NOT NULL DEFAULT 'succeeded' CHECK (status IN ('running', 'succeeded', 'failed')),
+    next_run_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_started_at  TIMESTAMPTZ,
+    last_finished_at TIMESTAMPTZ,
+    last_success_at  TIMESTAMPTZ,
+    last_duration_ms INTEGER,
+    last_result      JSONB,
+    last_error       TEXT,
+    run_count        BIGINT      NOT NULL DEFAULT 0,
+    failure_count    BIGINT      NOT NULL DEFAULT 0
+);
+
 CREATE INDEX idx_audit_logs_record ON audit_logs (table_name, record_id, changed_at DESC, id DESC);
 CREATE UNIQUE INDEX uq_notification_logs_automatic ON notification_logs (task_instance_id, notification_config_id) WHERE notification_type = 'automatic';
 CREATE INDEX idx_task_instances_pending_due ON task_instances (due_date) WHERE status = 'pending';
@@ -427,6 +442,7 @@ CREATE TRIGGER task_instance_items_audit
 -- AUDIT FUNCTIONS AND TRIGGERS end
 
 -- Down Migration
+DROP TABLE job_runs;
 DROP TABLE audit_logs;
 DROP TABLE notification_logs;
 DROP TABLE notification_configs;
