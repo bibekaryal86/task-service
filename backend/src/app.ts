@@ -46,6 +46,7 @@ export async function createApp(isServer: boolean): Promise<Express> {
       ping: 'successful',
       isDbReady: await isDbReady(),
       uptime: process.uptime(),
+      isServer: isServer,
     })
   })
 
