@@ -23,6 +23,10 @@ const baseSchema = z.object({
   NOTIFICATIONSVCSVC_BASIC_PWD: z.string('Must include notificationsvc password'),
   EMAIL_FROM_NAME: z.string().default('Task Service'),
   NOTIFICATIONS_ENABLED: z.coerce.boolean().default(true),
+  JOBS_BASIC_USER: z.string('Must include jobs user'),
+  JOBS_BASIC_PASSWORD: z.string('Must include jobs password'),
+  JOBS_HEADER_NAME: z.string('Must include jobs header name'),
+  JOBS_HEADER_VALUE: z.string('Must include jobs header value'),
 })
 
 const sandboxEnvSchema = z.object({
@@ -157,5 +161,11 @@ export const env = Object.freeze({
     basicPassword: config.NOTIFICATIONSVCSVC_BASIC_PWD,
     emailFromName: config.EMAIL_FROM_NAME,
     enabled: config.NOTIFICATIONS_ENABLED,
+  },
+  jobs: {
+    basicUser: config.JOBS_BASIC_USER,
+    basicPassword: config.JOBS_BASIC_PASSWORD,
+    headerName: config.JOBS_HEADER_NAME,
+    headerValue: config.JOBS_HEADER_VALUE,
   },
 })

@@ -3,8 +3,14 @@ import pinoHttp from 'pino-http'
 import { env } from '@/config/env'
 import { logger } from '@/lib/logger'
 
+const REDACTED_HEADERS = new Set([env.jobs.headerName.toLowerCase()])
 function xHeadersOnly(headers: Record<string, never>) {
-  return Object.fromEntries(Object.entries(headers || {}).filter(([k]) => k.toLowerCase().startsWith('x-')))
+  return Object.fromEntries(
+    Object.entries(headers || {}).filter(([k]) => {
+      const key = k.toLowerCase()
+      return key.startsWith('x-') && !REDACTED_HEADERS.has(key)
+    }),
+  )
 }
 
 const MAX_BODY = 2000

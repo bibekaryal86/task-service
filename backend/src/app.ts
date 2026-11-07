@@ -10,7 +10,7 @@ import { authProxy } from '@/middleware/proxy'
 import { requestId } from '@/middleware/requestId'
 import { requestLogger } from '@/middleware/requestLogger'
 import { responseBody } from '@/middleware/responseBody'
-import { requireAuth } from '@/middleware/security'
+import { requireAuth, requireBasicAuth } from '@/middleware/security'
 import { v1Router, workerRouter } from '@/routes'
 
 /** Builds the Express app without starting it, so tests can import it. */
@@ -55,7 +55,8 @@ export async function createApp(isServer: boolean): Promise<Express> {
 
     await mountDocs(app)
   } else {
-    app.use('/jobs', workerRouter)
+    app.use('/jobs', requireBasicAuth)
+    app.use('/jobs/v1', workerRouter)
   }
 
   app.use(notFound)
