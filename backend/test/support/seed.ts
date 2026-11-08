@@ -8,10 +8,11 @@ async function insertReturningId(sql: string, params: unknown[] = []): Promise<s
   return String(row.id) // bigint columns may come back as number or bigint
 }
 
-export const seedMember = (n = 1) =>
+// The email can be set explicitly, so a test can create the member that matches the stubbed caller
+export const seedMember = (n = 1, email = `member${n}@example.test`) =>
   insertReturningId(`INSERT INTO members (name, email, timezone) VALUES ($1, $2, 'UTC') RETURNING id`, [
     `Member ${n}`,
-    `member${n}@example.test`,
+    email,
   ])
 
 export const seedTask = (assignedTo: string, title = 'Task') =>
@@ -33,6 +34,30 @@ export const seedConfig = (taskId: string, leadTime = '0 seconds') =>
   insertReturningId(
     `INSERT INTO notification_configs (task_id, lead_time, send_time) VALUES ($1, $2::interval, '08:00:00') RETURNING id`,
     [taskId, leadTime],
+  )
+
+// (task_id, position) is unique per task
+export const seedTaskItem = (taskId: string, title: string, position: number) =>
+  insertReturningId(`INSERT INTO task_items (task_id, title, position) VALUES ($1, $2, $3) RETURNING id`, [
+    taskId,
+    title,
+    position,
+  ])
+
+export interface InstanceItemSeed {
+  taskId: string
+  instanceId: string
+  taskItemId: string
+  title: string
+  position: number
+}
+
+// Inserted unticked. A guard trigger refuses unticked items under a completed instance, so seed items first.
+export const seedInstanceItem = (i: InstanceItemSeed) =>
+  insertReturningId(
+    `INSERT INTO task_instance_items (task_id, task_instance_id, task_item_id, title, position)
+     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [i.taskId, i.instanceId, i.taskItemId, i.title, i.position],
   )
 
 export interface LogSeed {
