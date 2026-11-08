@@ -70,6 +70,8 @@ function normalizePgError(pg: PgErrorLike): AppError | undefined {
     case '22008': // datetime_field_overflow
     case '22023': // invalid_timezone, from trg_members_validate_timezone
       return new BadRequestError('Invalid postgres value...')
+    case 'P0001':
+      return new BadRequestError('Invalid postgres action...')
     case '40001': // serialization_failure
     case '40P01': // deadlock_detected
       return new AppError(503, 'SERVICE_UNAVAILABLE', 'Temporary conflict, please retry')

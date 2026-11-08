@@ -166,9 +166,10 @@ export const TaskInstanceCreateSchema = z.object({
 })
 
 export const TaskInstanceUpdateSchema = z
-  .object(taskInstanceRequestFields)
+  .object({ ...taskInstanceRequestFields, status: TaskInstanceStatusSchema.optional(), notes: z.string().optional() })
   .omit({ taskId: true })
   .partial()
+  .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'At least one field is required')
 
 export const TaskItemCreateSchema = z.object({
