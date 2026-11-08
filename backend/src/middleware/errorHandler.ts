@@ -89,7 +89,7 @@ function normalize(err: unknown): AppError {
   if (err instanceof AppError) return err
 
   if (err instanceof ZodError) {
-    const errMsg = err.issues.map((i) => i.path.join('.')).join(', ')
+    const errMsg = err.issues.map((i) => i.message).join(', ')
     return new BadRequestError(`Invalid values for "${errMsg}"`)
   }
 

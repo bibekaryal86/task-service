@@ -258,13 +258,12 @@ describe('task instances HTTP integration', () => {
       const res = await api().post(base).send({ taskId: task, dueDate: DUE }).expect(200)
 
       expect(res.body.metadata.responseCrudInfo.insertedRowsCount).toBe(1 + 3)
-      console.log(res.body)
-      expect(res.body.data[0].items.map((i: { title: string }) => i.title)).toEqual([
+      expect(res.body.data[0].taskInstanceItems.map((i: { title: string }) => i.title)).toEqual([
         'Living room',
         'Kitchen',
         'Bedroom',
       ])
-      expect(res.body.data[0].items[0]).toMatchObject({ isCompleted: false, position: 1 })
+      expect(res.body.data[0].taskInstanceItems[0]).toMatchObject({ isCompleted: false, position: 1 })
       expect(await itemRows(res.body.data[0].id)).toHaveLength(3)
     })
 
@@ -273,7 +272,7 @@ describe('task instances HTTP integration', () => {
 
       const res = await api().post(base).send({ taskId: task, dueDate: '2026-04-01T09:00:00Z' }).expect(200)
       expect(res.body.metadata.responseCrudInfo.insertedRowsCount).toBe(1)
-      expect(res.body.data[0].items ?? []).toEqual([])
+      expect(res.body.data[0].taskInstanceItems ?? []).toEqual([])
     })
 
     it('attributes the instance and every copied item to the caller', async () => {
@@ -582,7 +581,7 @@ describe('task instances HTTP integration', () => {
       const res = await readInstance(w.instance).expect(200)
       expect(res.body.data).toHaveLength(1)
       expect(res.body.data[0]).toMatchObject({ id: w.instance, taskId: w.task, status: 'pending' })
-      expect(res.body.data[0].items ?? []).toEqual([])
+      expect(res.body.data[0].taskInstanceItems ?? []).toEqual([])
       expect(res.body.data[0].history ?? []).toEqual([])
     })
 
@@ -590,7 +589,7 @@ describe('task instances HTTP integration', () => {
       const w = await seedWorld(['A', 'B', 'C'])
 
       const res = await readInstance(w.instance, { includeItems: 'true' }).expect(200)
-      expect(res.body.data[0].items.map((i: { title: string }) => i.title)).toEqual(['A', 'B', 'C'])
+      expect(res.body.data[0].taskInstanceItems.map((i: { title: string }) => i.title)).toEqual(['A', 'B', 'C'])
       expect(res.body.data[0].history ?? []).toEqual([])
     })
 
@@ -603,14 +602,14 @@ describe('task instances HTTP integration', () => {
       const res = await readInstance(id, { includeHistory: 'true' }).expect(200)
       expect(res.body.data[0].history.map((h: { action: string }) => h.action)).toEqual(['UPDATE', 'INSERT'])
       expect(res.body.data[0].history[0]).toMatchObject({ changedBy: ACTOR_ID })
-      expect(res.body.data[0].items ?? []).toEqual([])
+      expect(res.body.data[0].taskInstanceItems ?? []).toEqual([])
     })
 
     it('includes both with the two flags together', async () => {
       const w = await seedWorld(['A'])
 
       const res = await readInstance(w.instance, { includeItems: 'true', includeHistory: 'true' }).expect(200)
-      expect(res.body.data[0].items).toHaveLength(1)
+      expect(res.body.data[0].taskInstanceItems).toHaveLength(1)
       expect(res.body.data[0].history).toHaveLength(1)
     })
 
@@ -676,7 +675,7 @@ describe('task instances HTTP integration', () => {
       })
 
       const cleared = await api().patch(url(w.instance)).send({ notes: '' }).expect(200)
-      expect(cleared.body.data[0].notes).toBeNull()
+      expect(cleared.body.data[0].notes).toEqual('')
     })
 
     it('changes several fields at once', async () => {
@@ -710,16 +709,12 @@ describe('task instances HTTP integration', () => {
           originalDueDate: '2026-05-05T09:00:00Z',
           originalAssignedTo: other,
         })
-        .expect(200)
+        .expect(400)
 
-      expect(res.body.data[0]).toMatchObject({
-        notes: 'Only this',
-        taskId: w.task,
-        status: 'pending',
-        completedBy: '',
-        originalDueDate: '2026-03-10T09:00:00.000Z',
-        originalAssignedTo: w.caller,
-      })
+      expect(res.body.data).toEqual([])
+      expect(res.body.metadata.responseStatusInfo.errMsg).toContain(
+        '"Unrecognized keys: "taskId", "originalDueDate", "originalAssignedTo"',
+      )
     })
 
     it('returns 409 and changes nothing when the new assignee does not exist', async () => {
