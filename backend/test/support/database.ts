@@ -53,6 +53,12 @@ export async function readAuditRows(
   return rows.map((r) => ({ action: r.action, changedBy: r.changed_by === null ? null : String(r.changed_by) }))
 }
 
+export async function queryTestDatabase<T>(sql: string, params: unknown[] = []): Promise<T[]> {
+  if (!pg) throw new Error('Test database has not been initialized')
+  const { rows } = await pg.query<T>(sql, params)
+  return rows
+}
+
 export async function closeTestDatabase(): Promise<void> {
   if (pg) await pg.close()
 }

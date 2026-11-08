@@ -54,7 +54,7 @@ CREATE TYPE job_status AS ENUM (
     'running',
     'successful',
     'failed'
-)
+);
 
 CREATE TABLE members
 (
@@ -222,7 +222,7 @@ CREATE INDEX idx_task_instances_pending_due ON task_instances (due_date) WHERE s
 CREATE INDEX idx_task_items_task ON task_items (task_id, position);
 CREATE INDEX idx_task_instance_items_instance ON task_instance_items (task_instance_id, position);
 CREATE INDEX idx_task_instance_items_item ON task_instance_items (task_item_id);
-CREATE INDEX idx_job_runs_lookup ON job_runs (name)
+CREATE INDEX idx_job_runs_lookup ON job_runs (name);
 
 -- VALIDATION FUNCTIONS AND TRIGGERS begin
 -- Validate timezone for members

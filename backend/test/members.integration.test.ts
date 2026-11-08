@@ -164,7 +164,7 @@ describe('members HTTP integration', () => {
       ['negative page', { page: -1 }],
       ['fractional page', { page: '1.5' }],
       ['limit 0', { limit: 0 }],
-      // ['limit above the maximum', { limit: 1001 }],
+      ['limit above the maximum', { limit: 1001 }],
       ['non-numeric limit', { limit: 'xy' }],
     ])('rejects %s with 400', async (_label, query) => {
       await authenticated(app).get(memberUrl).query(query).expect(400)
