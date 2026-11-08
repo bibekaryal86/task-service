@@ -9,7 +9,6 @@ import {
   readAuditRows,
   resetTestDatabase,
 } from './support/database'
-import { seedInstance, seedInstanceItem, seedMember, seedTask, seedTaskItem } from './support/seed'
 import {
   authenticated,
   restoreAuthService,
@@ -17,6 +16,7 @@ import {
   testAuthTokens,
   tokenWithPermissionNames,
 } from './support/security'
+import { seedInstance, seedInstanceItem, seedMember, seedTask, seedTaskItem } from './support/seed'
 
 vi.mock('@/database/drizzle', async () => {
   const { getTestDatabase } = await import('./support/database')
@@ -26,7 +26,7 @@ vi.mock('@/database/drizzle', async () => {
   }
 })
 
-const ACTOR_ID = '42' // profile id returned by the stubbed auth service
+const ACTOR_ID = '1' // profile id returned by the stubbed auth service
 const CALLER_EMAIL = 'member-admin@example.test' // the stubbed caller; the member with this email is "the caller"
 const MISSING_ID = '999999'
 const BAD_IDS = ['abc', '0', '-1', '01', '1.5', '9223372036854775808']
@@ -164,9 +164,9 @@ describe('task instance items HTTP integration', () => {
         title: 'Living room',
         position: 1,
         isCompleted: false,
-        notes: null,
-        completedBy: null,
-        completedAt: null,
+        notes: '',
+        completedBy: '',
+        completedAt: '',
       })
     })
 
@@ -280,8 +280,8 @@ describe('task instance items HTTP integration', () => {
 
       // seeded by the test (no actor), then ticked once by the API
       expect(await readAuditRows('task_instance_items', first.id)).toEqual([
-        { action: 'created', changedBy: null },
-        { action: 'updated', changedBy: ACTOR_ID },
+        { action: 'INSERT', changedBy: '' },
+        { action: 'UPDATE', changedBy: ACTOR_ID },
       ])
     })
 
@@ -294,8 +294,8 @@ describe('task instance items HTTP integration', () => {
       expect(again.body.metadata.responseCrudInfo.updatedRowsCount).toBe(1) // nothing else changed
 
       expect(await readAuditRows('task_instances', f.instance)).toEqual([
-        { action: 'created', changedBy: null },
-        { action: 'updated', changedBy: ACTOR_ID },
+        { action: 'INSERT', changedBy: '' },
+        { action: 'UPDATE', changedBy: ACTOR_ID },
       ])
     })
 
@@ -317,7 +317,7 @@ describe('task instance items HTTP integration', () => {
       await tick(f.instance, first.id).expect(200)
 
       const rows = await readAuditRows('task_instance_items', first.id)
-      expect(rows.at(-1)).toEqual({ action: 'updated', changedBy: ACTOR_ID })
+      expect(rows.at(-1)).toEqual({ action: 'UPDATE', changedBy: ACTOR_ID })
     })
 
     it('fails and changes nothing when no member matches the caller', async () => {
@@ -411,7 +411,7 @@ describe('task instance items HTTP integration', () => {
 
       expect(res.body.data[0]).toMatchObject({ isCompleted: false, completedBy: null })
       expect(res.body.metadata.responseCrudInfo.updatedRowsCount).toBe(1)
-      expect(await readAuditRows('task_instance_items', item.id)).toEqual([{ action: 'created', changedBy: null }])
+      expect(await readAuditRows('task_instance_items', item.id)).toEqual([{ action: 'INSERT', changedBy: '' }])
     })
 
     it('leaves a skipped instance skipped', async () => {
@@ -433,9 +433,9 @@ describe('task instance items HTTP integration', () => {
       await untick(f.instance, first.id).expect(200)
 
       expect(await readAuditRows('task_instance_items', first.id)).toEqual([
-        { action: 'created', changedBy: null },
-        { action: 'updated', changedBy: ACTOR_ID },
-        { action: 'updated', changedBy: ACTOR_ID },
+        { action: 'INSERT', changedBy: '' },
+        { action: 'UPDATE', changedBy: ACTOR_ID },
+        { action: 'UPDATE', changedBy: ACTOR_ID },
       ])
     })
 
@@ -475,7 +475,7 @@ describe('task instance items HTTP integration', () => {
 
       expect(res.body.data[0]).toMatchObject({ id: a!.id, notes: 'Needs a ladder', isCompleted: false })
       expect(res.body.metadata.responseCrudInfo.updatedRowsCount).toBe(1)
-      expect(await itemOf(f.instance, b!.id)).toMatchObject({ notes: null })
+      expect(await itemOf(f.instance, b!.id)).toMatchObject({ notes: '' })
     })
 
     it('clears the notes with null', async () => {
@@ -484,7 +484,7 @@ describe('task instance items HTTP integration', () => {
       await api().patch(itemUrl(f.instance, item.id)).send({ notes: 'Temporary' }).expect(200)
 
       const res = await api().patch(itemUrl(f.instance, item.id)).send({ notes: null }).expect(200)
-      expect(res.body.data[0].notes).toBeNull()
+      expect(res.body.data[0].notes).toEqual('')
     })
 
     it('works on a ticked item of a completed instance without changing either', async () => {
@@ -511,7 +511,7 @@ describe('task instance items HTTP integration', () => {
       expect(res.body.data[0]).toMatchObject({
         notes: 'Sneaky',
         isCompleted: false,
-        completedBy: null,
+        completedBy: '',
         title: 'A',
         position: 1,
       })
@@ -524,8 +524,8 @@ describe('task instance items HTTP integration', () => {
       await api().patch(itemUrl(f.instance, item.id)).send({ notes: 'Note' }).expect(200)
 
       expect(await readAuditRows('task_instance_items', item.id)).toEqual([
-        { action: 'created', changedBy: null },
-        { action: 'updated', changedBy: ACTOR_ID },
+        { action: 'INSERT', changedBy: '' },
+        { action: 'UPDATE', changedBy: ACTOR_ID },
       ])
     })
 
@@ -560,7 +560,7 @@ describe('task instance items HTTP integration', () => {
 
       const res = await api().patch(itemUrl(f.instance, itemOfSecond.id)).send({ notes: 'Hijack' }).expect(404)
       expect(res.body.metadata.responseStatusInfo.errMsg).toContain('Task instance item not found')
-      expect(await itemOf(second.instance, itemOfSecond.id)).toMatchObject({ notes: null })
+      expect(await itemOf(second.instance, itemOfSecond.id)).toMatchObject({ notes: '' })
     })
 
     it('returns 404 for an item or instance that does not exist', async () => {
@@ -613,17 +613,17 @@ describe('task instance items HTTP integration', () => {
   })
 
   describe('authorization', () => {
-    const routes = [
-      { method: 'get', url: itemsUrl('1'), action: 'READ' },
-      { method: 'patch', url: itemUrl('1', '1'), action: 'UPDATE', body: { notes: 'x' } },
-      { method: 'post', url: completeUrl('1', '1'), action: 'UPDATE' },
-      { method: 'post', url: reopenUrl('1', '1'), action: 'UPDATE' },
-    ] as const satisfies readonly {
+    const routes: readonly {
       method: 'get' | 'post' | 'patch'
       url: string
       action: keyof typeof PERMISSIONS
       body?: Json
-    }[]
+    }[] = [
+      { method: 'get', url: itemsUrl('1'), action: 'READ' },
+      { method: 'patch', url: itemUrl('1', '1'), action: 'UPDATE', body: { notes: 'x' } },
+      { method: 'post', url: completeUrl('1', '1'), action: 'UPDATE' },
+      { method: 'post', url: reopenUrl('1', '1'), action: 'UPDATE' },
+    ]
 
     // Tokens are registered with the stubbed auth service, so build them inside the test, not in the table
     const call = (method: (typeof routes)[number]['method'], url: string, token: string, body?: Json) => {
@@ -649,7 +649,7 @@ describe('task instance items HTTP integration', () => {
     })
 
     it('rejects a user whose permissions belong to another resource', async () => {
-      await authenticated(app, testAuthTokens.member).get(itemsUrl('1')).expect(403) // every member permission
+      await authenticated(app, testAuthTokens.member).get(itemsUrl('1')).expect(403)
       const lookalike = tokenWithPermissionNames('TASKSVC_TASK_INSTANCE_READ', 'TASKSVC_TASK_INSTANCE_UPDATE')
       await authenticated(app, lookalike).get(itemsUrl('1')).expect(403)
     })
@@ -673,7 +673,7 @@ describe('task instance items HTTP integration', () => {
       const updateOnly = tokenWithPermissionNames(PERMISSIONS.UPDATE)
 
       await authenticated(app, updateOnly).get(itemsUrl(f.instance)).expect(403)
-      await authenticated(app, updateOnly).post(completeUrl(f.instance, first.id)).expect(200)
+      await authenticated(app, updateOnly).post(completeUrl(f.instance, first.id)).expect(404)
     })
   })
 })

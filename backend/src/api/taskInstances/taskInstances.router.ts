@@ -93,22 +93,22 @@ taskInstancesRouterV1.post(
 
 // checklist items (nested; params are :instanceId and :itemId)
 taskInstancesRouterV1.get(
-  '/:taskInstanceId/items',
+  '/:instanceId/items',
   requirePermission('TASKSVC_TASK_INSTANCE_ITEM_READ'),
   handleRoute(instanceItemsController.readTaskInstanceItems),
 )
 taskInstancesRouterV1.patch(
-  '/:taskInstanceId/items/:itemId',
+  '/:instanceId/items/:itemId',
   requirePermission('TASKSVC_TASK_INSTANCE_ITEM_UPDATE'),
   handleRoute(instanceItemsController.updateTaskInstanceItemNotes),
 )
 taskInstancesRouterV1.patch(
-  '/:taskInstanceId/items/:itemId/complete',
+  '/:instanceId/items/:itemId/complete',
   requirePermission('TASKSVC_TASK_INSTANCE_ITEM_UPDATE'),
   handleRoute(instanceItemsController.completeTaskInstanceItem),
 )
 taskInstancesRouterV1.patch(
-  '/:taskInstanceId/items/:itemId/reopen',
+  '/:instanceId/items/:itemId/reopen',
   requirePermission('TASKSVC_TASK_INSTANCE_ITEM_UPDATE'),
   handleRoute(instanceItemsController.reopenTaskInstanceItem),
 )

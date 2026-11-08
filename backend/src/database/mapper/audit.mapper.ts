@@ -13,6 +13,6 @@ const toAuditLogDTO = (a: AuditLog, profiles: Profile[]): AuditLogDto => ({
   oldData: a.oldData as Record<string, unknown> | null,
   newData: a.newData as Record<string, unknown> | null,
   changedAt: a.changedAt.toISOString(),
-  changedBy: a.changedBy?.toString() ?? null,
-  changedByUser: a.changedBy ? getProfileUser(a.changedBy, profiles) : null,
+  changedBy: a.changedBy?.toString() ?? '',
+  changedByUser: a.changedBy ? getProfileUser(a.changedBy, profiles) : '',
 })
