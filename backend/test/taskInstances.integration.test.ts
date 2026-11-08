@@ -307,15 +307,12 @@ describe('task instances HTTP integration', () => {
           originalAssignedTo: other,
           createdBy: 999,
         })
-        .expect(200)
+        .expect(400)
 
-      expect(res.body.data[0]).toMatchObject({
-        status: 'pending',
-        completedBy: '',
-        originalDueDate: '2026-04-01T09:00:00.000Z',
-        createdBy: ACTOR_ID,
-      })
-      expect(res.body.data[0].id).not.toBe('77')
+      expect(res.body.data).toEqual([])
+      expect(res.body.metadata.responseStatusInfo.errMsg).toContain(
+        '"Unrecognized keys: "id", "originalDueDate", "originalAssignedTo", "createdBy"',
+      )
     })
 
     describe('the task date window', () => {
@@ -798,10 +795,7 @@ describe('task instances HTTP integration', () => {
       const w = await seedWorld()
       const other = await seedMember(2)
 
-      const res = await api()
-        .patch(actionUrl(w.instance, 'complete'))
-        .send({ completedBy: other, status: 'skipped' })
-        .expect(200)
+      const res = await api().patch(actionUrl(w.instance, 'complete')).send({ completedBy: other }).expect(200)
       expect(res.body.data[0]).toMatchObject({ status: 'completed', completedBy: w.caller })
     })
 

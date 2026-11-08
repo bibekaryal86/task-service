@@ -75,10 +75,10 @@ describe('members HTTP integration', () => {
       const res = await authenticated(app)
         .post(memberUrl)
         .send({ ...newMember(), id: '77', createdBy: 999, updatedBy: 999 })
-        .expect(200)
+        .expect(400)
 
-      expect(res.body.data[0]).toMatchObject({ createdBy: ACTOR_ID, updatedBy: ACTOR_ID })
-      expect(res.body.data[0].id).not.toBe('77')
+      expect(res.body.data).toEqual([])
+      expect(res.body.metadata.responseStatusInfo.errMsg).toContain('"Unrecognized keys: "id", "createdBy", "updatedBy')
     })
 
     it.each<[string, Json]>([

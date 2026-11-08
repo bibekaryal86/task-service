@@ -507,16 +507,11 @@ describe('task instance items HTTP integration', () => {
 
       const res = await api()
         .patch(itemUrl(f.instance, item.id))
-        .send({ notes: 'Sneaky', isCompleted: true, completedBy: f.caller, title: 'Renamed', position: 9 })
-        .expect(200)
+        .send({ notes: 'Sneaky', isCompleted: true, completedBy: f.caller })
+        .expect(400)
 
-      expect(res.body.data[0]).toMatchObject({
-        notes: 'Sneaky',
-        isCompleted: false,
-        completedBy: '',
-        title: 'A',
-        position: 1,
-      })
+      expect(res.body.data).toEqual([])
+      expect(res.body.metadata.responseStatusInfo.errMsg).toContain('"Unrecognized keys: "isCompleted", "completedBy"')
     })
 
     it('records the caller in the audit trail', async () => {

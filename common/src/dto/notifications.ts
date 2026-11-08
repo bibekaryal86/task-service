@@ -42,13 +42,16 @@ export const NotificationLogDtoSchema = z.object({
   attemptCount: z.number().default(0),
 })
 
-export const NotificationConfigCreateSchema = z.object({
-  ...notificationConfigRequestFields,
-})
+export const NotificationConfigCreateSchema = z
+  .object({
+    ...notificationConfigRequestFields,
+  })
+  .strict()
 
 export const NotificationConfigUpdateSchema = z
   .object(notificationConfigRequestFields)
   .partial()
+  .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'At least one field is required')
 
 export type NotificationConfigDto = z.infer<typeof NotificationConfigDtoSchema> & { task: TaskDtoClean | null }

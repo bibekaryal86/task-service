@@ -155,15 +155,19 @@ export const TaskCreateSchema = z
       new Set(v.notificationConfigs.map((c) => `${c.leadTime}|${c.sendTime}`)).size === v.notificationConfigs.length,
     'Duplicate notification config',
   )
+  .strict()
 
 export const TaskUpdateSchema = z
   .object(taskRequestFields)
   .partial()
+  .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'At least one field is required')
 
-export const TaskInstanceCreateSchema = z.object({
-  ...taskInstanceRequestFields,
-})
+export const TaskInstanceCreateSchema = z
+  .object({
+    ...taskInstanceRequestFields,
+  })
+  .strict()
 
 export const TaskInstanceUpdateSchema = z
   .object({ ...taskInstanceRequestFields, status: TaskInstanceStatusSchema.optional(), notes: z.string().optional() })
@@ -172,14 +176,17 @@ export const TaskInstanceUpdateSchema = z
   .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'At least one field is required')
 
-export const TaskItemCreateSchema = z.object({
-  ...taskItemRequestFields,
-})
+export const TaskItemCreateSchema = z
+  .object({
+    ...taskItemRequestFields,
+  })
+  .strict()
 
 export const TaskItemUpdateSchema = z
   .object(taskItemRequestFields)
   .omit({ taskId: true })
   .partial()
+  .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'At least one field is required')
 
 // no option to create TaskInstanceItems, only update them
@@ -189,14 +196,17 @@ export const TaskInstanceItemUpdateSchema = z
   .object(taskInstanceItemRequestFields)
   .omit({ taskId: true, taskInstanceId: true, taskItemId: true, title: true, position: true })
   .partial()
+  .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'At least one field is required')
 
-export const TaskInstanceNotesSchema = z.object({ notes: z.string().nullable() })
-export const TaskInstanceCompleteSchema = z.object({
-  completedBy: IdStringSchema.optional().nullable(), // defaults to the actor if not provided
-  completeAllItems: z.boolean().default(false),
-})
-export const TaskInstanceNotifySchema = z.object({ recipientMemberId: IdStringSchema.optional() })
+export const TaskInstanceNotesSchema = z.object({ notes: z.string().nullable() }).strict()
+export const TaskInstanceCompleteSchema = z
+  .object({
+    completedBy: IdStringSchema.optional().nullable(), // defaults to the actor if not provided
+    completeAllItems: z.boolean().default(false),
+  })
+  .strict()
+export const TaskInstanceNotifySchema = z.object({ recipientMemberId: IdStringSchema.optional() }).strict()
 
 export type TaskDto = z.infer<typeof TaskDtoSchema> & {
   taskInstances: TaskInstanceDtoClean[]

@@ -137,10 +137,13 @@ describe('notification configs HTTP integration', () => {
           sendTime: '00:00:00',
           isActive: true,
         })
-        .expect(200)
+        .expect(400)
 
-      expect(res.body.data[0]).toMatchObject({ taskId: first.task, createdBy: ACTOR_ID, updatedBy: ACTOR_ID })
-      expect(res.body.data[0].id).not.toBe('77')
+      expect(res.body.data).toEqual([])
+      expect(res.body.metadata.responseStatusInfo.errMsg).toContain(
+        '"Unrecognized keys: "id", "taskId", "createdBy", "updatedBy"',
+      )
+
       expect(await listConfigs(second.task)).toEqual([])
     })
 
@@ -337,10 +340,10 @@ describe('notification configs HTTP integration', () => {
       const res = await api()
         .patch(configUrl(first.task, config.id))
         .send({ taskId: second.task, isActive: false })
-        .expect(200)
+        .expect(400)
 
-      expect(res.body.data[0]).toMatchObject({ taskId: first.task, isActive: false })
-      expect(await listConfigs(second.task)).toEqual([])
+      expect(res.body.data).toEqual([])
+      expect(res.body.metadata.responseStatusInfo.errMsg).toContain('"Unrecognized key: "taskId"')
     })
 
     it('returns 409 when the new values collide with another config of the task', async () => {

@@ -35,13 +35,16 @@ const memberRequestFields = {
   timezone: TimezoneSchema,
 }
 
-export const MemberCreateSchema = z.object({
-  ...memberRequestFields,
-})
+export const MemberCreateSchema = z
+  .object({
+    ...memberRequestFields,
+  })
+  .strict()
 
 export const MemberUpdateSchema = z
   .object(memberRequestFields)
   .partial()
+  .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'At least one field is required')
 
 export type MemberDto = z.infer<typeof MemberDtoSchema>
