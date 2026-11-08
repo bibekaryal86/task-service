@@ -9,9 +9,7 @@ let database: ReturnType<typeof drizzle> | undefined
 
 export async function initializeTestDatabase(): Promise<void> {
   pg = await PGlite.create({ extensions: { citext } })
-  await pg.exec(
-    `CREATE SCHEMA ${process.env.PGSCHEMA_SANDBOX}; SET search_path TO ${process.env.PGSCHEMA_SANDBOX}, public`,
-  )
+  await pg.exec(`CREATE SCHEMA ${process.env.PGSCHEMA_PROD}; SET search_path TO ${process.env.PGSCHEMA_PROD}, public`)
 
   const schema = await import('../../src/database/schema')
   database = drizzle(pg, { schema })
@@ -35,7 +33,7 @@ export function getTestDatabase(): ReturnType<typeof drizzle> {
 export async function resetTestDatabase(): Promise<void> {
   if (!pg) throw new Error('Test database has not been initialized')
   const { rows } = await pg.query<{ tablename: string }>('SELECT tablename FROM pg_tables WHERE schemaname = $1', [
-    process.env.PGSCHEMA_SANDBOX,
+    process.env.PGSCHEMA_PROD,
   ])
   if (rows.length === 0) return
   await pg.exec(`TRUNCATE TABLE ${rows.map((r) => `"${r.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`)

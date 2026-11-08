@@ -67,17 +67,17 @@ taskInstancesRouterV1.patch(
 )
 taskInstancesRouterV1.patch(
   '/:id/complete',
-  requirePermission('TASKSVC_TASK_INSTANCE_UPDATE'),
+  requirePermission('TASKSVC_TASK_INSTANCE_COMPLETE'),
   handleRoute(instancesController.completeTaskInstance),
 )
 taskInstancesRouterV1.patch(
   '/:id/skip',
-  requirePermission('TASKSVC_TASK_INSTANCE_UPDATE'),
+  requirePermission('TASKSVC_TASK_INSTANCE_SKIP'),
   handleRoute(instancesController.skipTaskInstance),
 )
 taskInstancesRouterV1.patch(
   '/:id/reopen',
-  requirePermission('TASKSVC_TASK_INSTANCE_UPDATE'),
+  requirePermission('TASKSVC_TASK_INSTANCE_REOPEN'),
   handleRoute(instancesController.reopenTaskInstance),
 )
 taskInstancesRouterV1.delete(
@@ -104,11 +104,11 @@ taskInstancesRouterV1.patch(
 )
 taskInstancesRouterV1.patch(
   '/:instanceId/items/:itemId/complete',
-  requirePermission('TASKSVC_TASK_INSTANCE_ITEM_UPDATE'),
+  requirePermission('TASKSVC_TASK_INSTANCE_ITEM_COMPLETE'),
   handleRoute(instanceItemsController.completeTaskInstanceItem),
 )
 taskInstancesRouterV1.patch(
   '/:instanceId/items/:itemId/reopen',
-  requirePermission('TASKSVC_TASK_INSTANCE_ITEM_UPDATE'),
+  requirePermission('TASKSVC_TASK_INSTANCE_ITEM_REOPEN'),
   handleRoute(instanceItemsController.reopenTaskInstanceItem),
 )

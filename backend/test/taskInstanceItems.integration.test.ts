@@ -34,6 +34,8 @@ const BAD_IDS = ['abc', '0', '-1', '01', '1.5', '9223372036854775808']
 const PERMISSIONS = {
   READ: 'TASKSVC_TASK_INSTANCE_ITEM_READ',
   UPDATE: 'TASKSVC_TASK_INSTANCE_ITEM_UPDATE',
+  COMPLETE: 'TASKSVC_TASK_INSTANCE_ITEM_COMPLETE',
+  REOPEN: 'TASKSVC_TASK_INSTANCE_ITEM_REOPEN',
 } as const
 
 type Json = Record<string, unknown>
@@ -51,7 +53,7 @@ describe('task instance items HTTP integration', () => {
 
   beforeAll(async () => {
     stubAuthService()
-    allToken = tokenWithPermissionNames(PERMISSIONS.READ, PERMISSIONS.UPDATE)
+    allToken = tokenWithPermissionNames(PERMISSIONS.READ, PERMISSIONS.UPDATE, PERMISSIONS.COMPLETE, PERMISSIONS.REOPEN)
     await initializeTestDatabase()
     ;({ membersCache } = await import('@/config/cache'))
     const { createApp } = await import('../src/app')
@@ -595,8 +597,8 @@ describe('task instance items HTTP integration', () => {
         .expect(401)
         .expect('WWW-Authenticate', /Bearer/)
       await request(app).patch(itemUrl('1', '1')).send({ notes: 'x' }).expect(401)
-      await request(app).post(completeUrl('1', '1')).expect(401)
-      await request(app).post(reopenUrl('1', '1')).expect(401)
+      await request(app).patch(completeUrl('1', '1')).expect(401)
+      await request(app).patch(reopenUrl('1', '1')).expect(401)
     })
 
     it('rejects a token the auth service refuses with 401', async () => {
@@ -614,13 +616,15 @@ describe('task instance items HTTP integration', () => {
 
   describe('authorization', () => {
     const routes: readonly {
-      method: 'get' | 'post' | 'patch'
+      method: 'get' | 'patch'
       url: string
       action: keyof typeof PERMISSIONS
       body?: Json
     }[] = [
       { method: 'get', url: itemsUrl('1'), action: 'READ' },
       { method: 'patch', url: itemUrl('1', '1'), action: 'UPDATE', body: { notes: 'x' } },
+      { method: 'patch', url: completeUrl('1', '1'), action: 'COMPLETE' },
+      { method: 'patch', url: reopenUrl('1', '1'), action: 'REOPEN' },
     ]
 
     // Tokens are registered with the stubbed auth service, so build them inside the test, not in the table
@@ -658,20 +662,44 @@ describe('task instance items HTTP integration', () => {
       const readOnly = tokenWithPermissionNames(PERMISSIONS.READ)
 
       await authenticated(app, readOnly).get(itemsUrl(f.instance)).expect(200)
+      await authenticated(app, readOnly).patch(itemUrl(f.instance, first.id)).send({ notes: 'x' }).expect(403)
       await authenticated(app, readOnly).patch(completeUrl(f.instance, first.id)).expect(403)
       await authenticated(app, readOnly).patch(reopenUrl(f.instance, first.id)).expect(403)
-      await authenticated(app, readOnly).patch(itemUrl(f.instance, first.id)).send({ notes: 'x' }).expect(403)
 
       expect(await itemOf(f.instance, first.id)).toMatchObject({ isCompleted: false, notes: '' })
     })
 
-    it('lets an update-only user change items but not read the list', async () => {
+    it('lets an update-only user change items but not read, tick or untick', async () => {
       const f = await seedChecklist(['A'])
       const first = only(f.items, 0)
       const updateOnly = tokenWithPermissionNames(PERMISSIONS.UPDATE)
 
       await authenticated(app, updateOnly).get(itemsUrl(f.instance)).expect(403)
-      await authenticated(app, updateOnly).post(completeUrl(f.instance, first.id)).expect(404)
+      await authenticated(app, updateOnly).patch(itemUrl(f.instance, first.id)).send({ notes: 'x' }).expect(200)
+      await authenticated(app, updateOnly).patch(completeUrl(f.instance, first.id)).expect(403)
+      await authenticated(app, updateOnly).patch(reopenUrl(f.instance, first.id)).expect(403)
+    })
+
+    it('lets an complete-only user complete items but not read, update or untick the list', async () => {
+      const f = await seedChecklist(['A'])
+      const first = only(f.items, 0)
+      const completeOnly = tokenWithPermissionNames(PERMISSIONS.COMPLETE)
+
+      await authenticated(app, completeOnly).get(itemsUrl(f.instance)).expect(403)
+      await authenticated(app, completeOnly).patch(itemUrl(f.instance, first.id)).send({ notes: 'x' }).expect(403)
+      await authenticated(app, completeOnly).patch(completeUrl(f.instance, first.id)).expect(200)
+      await authenticated(app, completeOnly).patch(reopenUrl(f.instance, first.id)).expect(403)
+    })
+
+    it('lets an reopen-only user reopen items but not read, update or tick', async () => {
+      const f = await seedChecklist(['A'])
+      const first = only(f.items, 0)
+      const reopenOnly = tokenWithPermissionNames(PERMISSIONS.REOPEN)
+
+      await authenticated(app, reopenOnly).get(itemsUrl(f.instance)).expect(403)
+      await authenticated(app, reopenOnly).patch(itemUrl(f.instance, first.id)).send({ notes: 'x' }).expect(403)
+      await authenticated(app, reopenOnly).patch(completeUrl(f.instance, first.id)).expect(403)
+      await authenticated(app, reopenOnly).patch(reopenUrl(f.instance, first.id)).expect(200)
     })
   })
 })
