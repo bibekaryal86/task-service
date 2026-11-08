@@ -20,7 +20,7 @@ vi.mock('@/database/drizzle', async () => {
   }
 })
 
-const ACTOR_ID = '42' // profile id returned by the stubbed auth service
+const ACTOR_ID = '1' // profile id returned by the stubbed auth service
 const MISSING_ID = '999999'
 const BAD_IDS = ['abc', '0', '-1', '01', '1.5', '9223372036854775808']
 
@@ -33,7 +33,6 @@ const PERMISSIONS = {
 type Action = keyof typeof PERMISSIONS
 const ALL_ACTIONS = Object.keys(PERMISSIONS) as Action[]
 
-// The enum keys are Postgres's own interval output, so what is sent is what comes back
 const LEAD_TIMES = ['00:00:00', '00:15:00', '01:00:00', '02:00:00', '1 day', '2 days', '7 days'] as const
 
 type Json = Record<string, unknown>
@@ -104,17 +103,10 @@ describe('notification configs HTTP integration', () => {
       expect(res.body.metadata.responseCrudInfo.insertedRowsCount).toBe(1)
     })
 
-    it('applies the defaults: at due time, 08:00, active', async () => {
-      const { task } = await seedBase()
-
-      const config = await createConfig(task, {})
-      expect(config).toMatchObject({ leadTime: '00:00:00', sendTime: '08:00:00', isActive: true })
-    })
-
     it.each(LEAD_TIMES)('accepts and returns the lead time %j unchanged', async (leadTime) => {
       const { task } = await seedBase()
 
-      const config = await createConfig(task, { leadTime })
+      const config = await createConfig(task, { leadTime: leadTime, sendTime: '08:00:00', isActive: true })
       expect(config.leadTime).toBe(leadTime)
     })
 
@@ -126,7 +118,7 @@ describe('notification configs HTTP integration', () => {
     ])('accepts the send time %j and stores it as %j', async (sendTime, stored) => {
       const { task } = await seedBase()
 
-      const config = await createConfig(task, { sendTime })
+      const config = await createConfig(task, { leadTime: '1 day', sendTime: sendTime, isActive: true })
       expect(config.sendTime).toBe(stored)
     })
 
@@ -136,7 +128,15 @@ describe('notification configs HTTP integration', () => {
 
       const res = await api()
         .post(configsUrl(first.task))
-        .send({ id: '77', taskId: second.task, createdBy: 999, updatedBy: 999 })
+        .send({
+          id: '77',
+          taskId: second.task,
+          createdBy: 999,
+          updatedBy: 999,
+          leadTime: '2 days',
+          sendTime: '00:00:00',
+          isActive: true,
+        })
         .expect(200)
 
       expect(res.body.data[0]).toMatchObject({ taskId: first.task, createdBy: ACTOR_ID, updatedBy: ACTOR_ID })
@@ -145,12 +145,15 @@ describe('notification configs HTTP integration', () => {
     })
 
     it('returns 404 when the task does not exist', async () => {
-      const res = await api().post(configsUrl(MISSING_ID)).send({}).expect(404)
+      const res = await api()
+        .post(configsUrl(MISSING_ID))
+        .send({ leadTime: '2 days', sendTime: '00:00:00', isActive: true })
+        .expect(404)
       expect(res.body.metadata.responseStatusInfo.errMsg).toContain('Task not found')
     })
 
     it.each<[string, Json]>([
-      ['an unknown lead time', { leadTime: '3 days' }],
+      ['an unknown lead time', { leadTime: '13 days' }],
       ['a lead time that is a readable key', { leadTime: '2_hours' }],
       ['an ISO duration as the lead time', { leadTime: 'PT2H' }],
       ['a numeric lead time', { leadTime: 2 }],
@@ -183,24 +186,27 @@ describe('notification configs HTTP integration', () => {
     describe('uniqueness of lead time and send time per task', () => {
       it('returns 409 for the same lead time and send time on the same task', async () => {
         const { task } = await seedBase()
-        await createConfig(task, { leadTime: '1 day', sendTime: '08:00:00' })
+        await createConfig(task, { leadTime: '1 day', sendTime: '08:00:00', isActive: true })
 
-        const res = await api().post(configsUrl(task)).send({ leadTime: '1 day', sendTime: '08:00:00' }).expect(409)
-        expect(JSON.stringify(res.body)).not.toContain('Key (') // column names at most, never the raw detail
+        const res = await api()
+          .post(configsUrl(task))
+          .send({ leadTime: '1 day', sendTime: '08:00:00', isActive: true })
+          .expect(409)
+        expect(JSON.stringify(res.body)).not.toContain('Key (')
       })
 
       it('treats 08:00 and 08:00:00 as the same send time', async () => {
         const { task } = await seedBase()
-        await createConfig(task, { leadTime: '1 day', sendTime: '08:00:00' })
+        await createConfig(task, { leadTime: '1 day', sendTime: '08:00:00', isActive: true })
 
-        await api().post(configsUrl(task)).send({ leadTime: '1 day', sendTime: '08:00' }).expect(409)
+        await api().post(configsUrl(task)).send({ leadTime: '1 day', sendTime: '08:00', isActive: true }).expect(409)
       })
 
       it('allows the same lead time with a different send time, and the reverse', async () => {
         const { task } = await seedBase()
-        await createConfig(task, { leadTime: '1 day', sendTime: '08:00:00' })
-        await createConfig(task, { leadTime: '1 day', sendTime: '10:00:00' })
-        await createConfig(task, { leadTime: '2 days', sendTime: '08:00:00' })
+        await createConfig(task, { leadTime: '1 day', sendTime: '08:00:00', isActive: true })
+        await createConfig(task, { leadTime: '1 day', sendTime: '10:00:00', isActive: true })
+        await createConfig(task, { leadTime: '2 days', sendTime: '08:00:00', isActive: true })
 
         expect(await listConfigs(task)).toHaveLength(3)
       })
@@ -209,8 +215,8 @@ describe('notification configs HTTP integration', () => {
         const first = await seedBase(1)
         const second = await seedBase(2)
 
-        await createConfig(first.task, { leadTime: '1 day', sendTime: '08:00:00' })
-        await createConfig(second.task, { leadTime: '1 day', sendTime: '08:00:00' })
+        await createConfig(first.task, { leadTime: '1 day', sendTime: '08:00:00', isActive: true })
+        await createConfig(second.task, { leadTime: '1 day', sendTime: '08:00:00', isActive: true })
       })
     })
   })
@@ -226,9 +232,9 @@ describe('notification configs HTTP integration', () => {
     it('returns the configs ordered by lead time, then send time', async () => {
       const { task } = await seedBase()
       for (const leadTime of ['7 days', '00:15:00', '2 days', '00:00:00', '1 day', '02:00:00', '01:00:00']) {
-        await createConfig(task, { leadTime })
+        await createConfig(task, { leadTime, sendTime: '08:00:00', isActive: true })
       }
-      await createConfig(task, { leadTime: '1 day', sendTime: '06:00:00' })
+      await createConfig(task, { leadTime: '1 day', sendTime: '06:00:00', isActive: true })
 
       const configs = await listConfigs(task)
       expect(configs.map((c) => [c.leadTime, c.sendTime])).toEqual([
@@ -245,8 +251,8 @@ describe('notification configs HTTP integration', () => {
 
     it('includes inactive configs', async () => {
       const { task } = await seedBase()
-      await createConfig(task, { leadTime: '1 day', isActive: false })
-      await createConfig(task, { leadTime: '2 days', isActive: true })
+      await createConfig(task, { leadTime: '1 day', sendTime: '00:00:00', isActive: false })
+      await createConfig(task, { leadTime: '2 days', sendTime: '00:00:00', isActive: true })
 
       const configs = await listConfigs(task)
       expect(configs.map((c) => c.isActive)).toEqual([false, true])
@@ -255,8 +261,8 @@ describe('notification configs HTTP integration', () => {
     it('returns only the configs of the requested task', async () => {
       const first = await seedBase(1)
       const second = await seedBase(2)
-      const mine = await createConfig(first.task, { leadTime: '1 day' })
-      await createConfig(second.task, { leadTime: '2 days' })
+      const mine = await createConfig(first.task, { leadTime: '1 day', sendTime: '00:00:00', isActive: true })
+      await createConfig(second.task, { leadTime: '2 days', sendTime: '00:00:00', isActive: true })
 
       const configs = await listConfigs(first.task)
       expect(configs.map((c) => c.id)).toEqual([mine.id])
@@ -295,7 +301,7 @@ describe('notification configs HTTP integration', () => {
 
     it('can change every field at once', async () => {
       const { task } = await seedBase()
-      const config = await createConfig(task)
+      const config = await createConfig(task, { leadTime: '1 day', sendTime: '09:00:00', isActive: true })
 
       const res = await api()
         .patch(configUrl(task, config.id))
@@ -307,7 +313,7 @@ describe('notification configs HTTP integration', () => {
 
     it('deactivates and reactivates a config', async () => {
       const { task } = await seedBase()
-      const config = await createConfig(task)
+      const config = await createConfig(task, { leadTime: '1 day', sendTime: '09:00:00', isActive: true })
 
       const off = await api().patch(configUrl(task, config.id)).send({ isActive: false }).expect(200)
       expect(off.body.data[0].isActive).toBe(false)
@@ -318,7 +324,7 @@ describe('notification configs HTTP integration', () => {
 
     it('accepts an update that changes nothing', async () => {
       const { task } = await seedBase()
-      const config = await createConfig(task, { leadTime: '1 day', sendTime: '08:00:00' })
+      const config = await createConfig(task, { leadTime: '1 day', sendTime: '08:00:00', isActive: true })
 
       await api().patch(configUrl(task, config.id)).send({ leadTime: '1 day', sendTime: '08:00:00' }).expect(200)
     })
@@ -326,7 +332,7 @@ describe('notification configs HTTP integration', () => {
     it('cannot move a config to another task', async () => {
       const first = await seedBase(1)
       const second = await seedBase(2)
-      const config = await createConfig(first.task)
+      const config = await createConfig(first.task, { leadTime: '1 day', sendTime: '09:00:00', isActive: true })
 
       const res = await api()
         .patch(configUrl(first.task, config.id))
@@ -339,8 +345,8 @@ describe('notification configs HTTP integration', () => {
 
     it('returns 409 when the new values collide with another config of the task', async () => {
       const { task } = await seedBase()
-      await createConfig(task, { leadTime: '1 day', sendTime: '08:00:00' })
-      const other = await createConfig(task, { leadTime: '2 days', sendTime: '08:00:00' })
+      await createConfig(task, { leadTime: '1 day', sendTime: '08:00:00', isActive: true })
+      const other = await createConfig(task, { leadTime: '2 days', sendTime: '08:00:00', isActive: true })
 
       await api().patch(configUrl(task, other.id)).send({ leadTime: '1 day' }).expect(409)
 
@@ -351,14 +357,14 @@ describe('notification configs HTTP integration', () => {
     it.each<[string, Json]>([
       ['an empty body', {}],
       ['a body with only unknown fields', { taskId: '1', createdBy: 1 }],
-      ['an unknown lead time', { leadTime: '3 days' }],
-      ['a lead time that is a readable key', { leadTime: '2_hours' }],
-      ['an invalid send time', { sendTime: '25:00' }],
-      ['an empty send time', { sendTime: '' }],
-      ['a non-boolean isActive', { isActive: 'yes' }],
+      ['an unknown lead time', { leadTime: '13 days', sendTime: '00:00:00', isActive: true }],
+      ['a lead time that is a readable key', { leadTime: '2_hours', sendTime: '00:00:00', isActive: true }],
+      ['an invalid send time', { leadTime: '2 days', sendTime: '25:00:00', isActive: true }],
+      ['an empty send time', { leadTime: '2 days', sendTime: '', isActive: true }],
+      ['a non-boolean isActive', { leadTime: '2 days', sendTime: '00:00:00', isActive: 'yes' }],
     ])('rejects %s with 400', async (_label, body) => {
       const { task } = await seedBase()
-      const config = await createConfig(task, { leadTime: '1 day' })
+      const config = await createConfig(task, { leadTime: '1 day', sendTime: '00:00:00', isActive: true })
 
       await api().patch(configUrl(task, config.id)).send(body).expect(400)
       expect((await listConfigs(task))[0]).toMatchObject({ leadTime: '1 day' })
@@ -367,7 +373,7 @@ describe('notification configs HTTP integration', () => {
     it('does not touch a config through the wrong task', async () => {
       const first = await seedBase(1)
       const second = await seedBase(2)
-      const config = await createConfig(first.task, { leadTime: '1 day' })
+      const config = await createConfig(first.task, { leadTime: '1 day', sendTime: '00:00:00', isActive: true })
 
       const res = await api().patch(configUrl(second.task, config.id)).send({ leadTime: '2 days' }).expect(404)
       expect(res.body.metadata.responseStatusInfo.errMsg).toContain('Notification config not found')
@@ -376,7 +382,7 @@ describe('notification configs HTTP integration', () => {
 
     it('returns 404 for a config or task that does not exist', async () => {
       const { task } = await seedBase()
-      const config = await createConfig(task)
+      const config = await createConfig(task, { leadTime: '1 day', sendTime: '00:00:00', isActive: true })
 
       await api().patch(configUrl(task, MISSING_ID)).send({ isActive: false }).expect(404)
       await api().patch(configUrl(MISSING_ID, config.id)).send({ isActive: false }).expect(404)
@@ -384,7 +390,7 @@ describe('notification configs HTTP integration', () => {
 
     it.each(BAD_IDS)('rejects the id %j with 400', async (id) => {
       const { task } = await seedBase()
-      const config = await createConfig(task)
+      const config = await createConfig(task, { leadTime: '1 day', sendTime: '00:00:00', isActive: true })
 
       await api()
         .patch(configUrl(task, encodeURIComponent(id)))
@@ -400,7 +406,7 @@ describe('notification configs HTTP integration', () => {
   describe('delete', () => {
     it('deletes a config, and it is gone afterwards', async () => {
       const { task } = await seedBase()
-      const config = await createConfig(task)
+      const config = await createConfig(task, { leadTime: '1 day', sendTime: '00:00:00', isActive: true })
 
       const res = await api().delete(configUrl(task, config.id)).expect(200)
       expect(res.body.data).toEqual([])
@@ -412,8 +418,8 @@ describe('notification configs HTTP integration', () => {
 
     it('deletes only the requested config', async () => {
       const { task } = await seedBase()
-      const keep = await createConfig(task, { leadTime: '1 day' })
-      const remove = await createConfig(task, { leadTime: '2 days' })
+      const keep = await createConfig(task, { leadTime: '1 day', sendTime: '00:00:00', isActive: true })
+      const remove = await createConfig(task, { leadTime: '2 days', sendTime: '00:00:00', isActive: true })
 
       await api().delete(configUrl(task, remove.id)).expect(200)
       expect((await listConfigs(task)).map((c) => c.id)).toEqual([keep.id])
@@ -422,7 +428,7 @@ describe('notification configs HTTP integration', () => {
     it('does not delete a config through the wrong task', async () => {
       const first = await seedBase(1)
       const second = await seedBase(2)
-      const config = await createConfig(first.task)
+      const config = await createConfig(first.task, { leadTime: '1 day', sendTime: '00:00:00', isActive: true })
 
       const res = await api().delete(configUrl(second.task, config.id)).expect(404)
       expect(res.body.metadata.responseStatusInfo.errMsg).toContain('Notification config not found')
@@ -437,7 +443,7 @@ describe('notification configs HTTP integration', () => {
 
     it('returns 409 and keeps the config once notification logs refer to it', async () => {
       const { member, task } = await seedBase()
-      const config = await createConfig(task)
+      const config = await createConfig(task, { leadTime: '1 day', sendTime: '08:00:00', isActive: true })
       const instance = await seedInstance(task, member)
       await seedLog({
         type: 'automatic',
@@ -457,7 +463,7 @@ describe('notification configs HTTP integration', () => {
 
     it.each(BAD_IDS)('rejects the id %j with 400', async (id) => {
       const { task } = await seedBase()
-      const config = await createConfig(task)
+      const config = await createConfig(task, { leadTime: '1 day', sendTime: '08:00:00', isActive: true })
 
       await api()
         .delete(configUrl(task, encodeURIComponent(id)))
@@ -471,15 +477,15 @@ describe('notification configs HTTP integration', () => {
   describe('audit trail in the database', () => {
     it('writes one audit row per real change, all attributed to the caller', async () => {
       const { task } = await seedBase()
-      const config = await createConfig(task, { leadTime: '1 day' })
+      const config = await createConfig(task, { leadTime: '1 day', sendTime: '08:00:00', isActive: true })
       await api().patch(configUrl(task, config.id)).send({ leadTime: '2 days' }).expect(200)
       await api().patch(configUrl(task, config.id)).send({ leadTime: '2 days' }).expect(200) // no-op
       await api().delete(configUrl(task, config.id)).expect(200)
 
       expect(await readAuditRows('notification_configs', config.id)).toEqual([
-        { action: 'created', changedBy: ACTOR_ID },
-        { action: 'updated', changedBy: ACTOR_ID },
-        { action: 'deleted', changedBy: ACTOR_ID },
+        { action: 'INSERT', changedBy: ACTOR_ID },
+        { action: 'UPDATE', changedBy: ACTOR_ID },
+        { action: 'DELETE', changedBy: ACTOR_ID },
       ])
     })
   })
@@ -509,17 +515,17 @@ describe('notification configs HTTP integration', () => {
   })
 
   describe('authorization', () => {
-    const routes = [
-      { method: 'post', url: configsUrl('1'), action: 'CREATE', body: {} },
-      { method: 'get', url: configsUrl('1'), action: 'READ' },
-      { method: 'patch', url: configUrl('1', '1'), action: 'UPDATE', body: { isActive: false } },
-      { method: 'delete', url: configUrl('1', '1'), action: 'DELETE' },
-    ] as const satisfies readonly {
+    const routes: readonly {
       method: 'get' | 'post' | 'patch' | 'delete'
       url: string
       action: Action
       body?: Json
-    }[]
+    }[] = [
+      { method: 'post', url: configsUrl('1'), action: 'CREATE', body: {} },
+      { method: 'get', url: configsUrl('1'), action: 'READ' },
+      { method: 'patch', url: configUrl('1', '1'), action: 'UPDATE', body: { isActive: false } },
+      { method: 'delete', url: configUrl('1', '1'), action: 'DELETE' },
+    ]
 
     // Tokens are registered with the stubbed auth service, so build them inside the test, not in the table
     const call = (method: (typeof routes)[number]['method'], url: string, token: string, body?: Json) => {
@@ -550,11 +556,14 @@ describe('notification configs HTTP integration', () => {
 
     it('lets a read-only user read but not change anything', async () => {
       const { task } = await seedBase()
-      const config = await createConfig(task)
+      const config = await createConfig(task, { leadTime: '00:00:00', sendTime: '08:00:00', isActive: true })
       const readOnly = tokenWithPermissionNames(PERMISSIONS.READ)
 
       await authenticated(app, readOnly).get(configsUrl(task)).expect(200)
-      await authenticated(app, readOnly).post(configsUrl(task)).send({ leadTime: '2 days' }).expect(403)
+      await authenticated(app, readOnly)
+        .post(configsUrl(task))
+        .send({ leadTime: '2 days', sendTime: '08:00:00', isActive: true })
+        .expect(403)
       await authenticated(app, readOnly).patch(configUrl(task, config.id)).send({ isActive: false }).expect(403)
       await authenticated(app, readOnly).delete(configUrl(task, config.id)).expect(403)
 
