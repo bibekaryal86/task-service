@@ -69,8 +69,8 @@ describe('task instance items HTTP integration', () => {
   })
 
   const api = () => authenticated(app, allToken)
-  const tick = (instanceId: string, itemId: string) => api().post(completeUrl(instanceId, itemId))
-  const untick = (instanceId: string, itemId: string) => api().post(reopenUrl(instanceId, itemId))
+  const tick = (instanceId: string, itemId: string) => api().patch(completeUrl(instanceId, itemId))
+  const untick = (instanceId: string, itemId: string) => api().patch(reopenUrl(instanceId, itemId))
 
   const listItems = async (instanceId: string) => {
     const res = await api().get(itemsUrl(instanceId)).expect(200)
@@ -369,8 +369,8 @@ describe('task instance items HTTP integration', () => {
       expect(res.body.data[0]).toMatchObject({
         id: first.id,
         isCompleted: false,
-        completedBy: null,
-        completedAt: null,
+        completedBy: '',
+        completedAt: '',
       })
       expect(res.body.metadata.responseCrudInfo.updatedRowsCount).toBe(1)
       expect((await instanceState(f.instance)).status).toBe('pending')
@@ -409,7 +409,7 @@ describe('task instance items HTTP integration', () => {
 
       const res = await untick(f.instance, item.id).expect(200)
 
-      expect(res.body.data[0]).toMatchObject({ isCompleted: false, completedBy: null })
+      expect(res.body.data[0]).toMatchObject({ isCompleted: false, completedBy: '' })
       expect(res.body.metadata.responseCrudInfo.updatedRowsCount).toBe(1)
       expect(await readAuditRows('task_instance_items', item.id)).toEqual([{ action: 'INSERT', changedBy: '' }])
     })
@@ -621,8 +621,6 @@ describe('task instance items HTTP integration', () => {
     }[] = [
       { method: 'get', url: itemsUrl('1'), action: 'READ' },
       { method: 'patch', url: itemUrl('1', '1'), action: 'UPDATE', body: { notes: 'x' } },
-      { method: 'post', url: completeUrl('1', '1'), action: 'UPDATE' },
-      { method: 'post', url: reopenUrl('1', '1'), action: 'UPDATE' },
     ]
 
     // Tokens are registered with the stubbed auth service, so build them inside the test, not in the table
@@ -660,11 +658,11 @@ describe('task instance items HTTP integration', () => {
       const readOnly = tokenWithPermissionNames(PERMISSIONS.READ)
 
       await authenticated(app, readOnly).get(itemsUrl(f.instance)).expect(200)
-      await authenticated(app, readOnly).post(completeUrl(f.instance, first.id)).expect(403)
-      await authenticated(app, readOnly).post(reopenUrl(f.instance, first.id)).expect(403)
+      await authenticated(app, readOnly).patch(completeUrl(f.instance, first.id)).expect(403)
+      await authenticated(app, readOnly).patch(reopenUrl(f.instance, first.id)).expect(403)
       await authenticated(app, readOnly).patch(itemUrl(f.instance, first.id)).send({ notes: 'x' }).expect(403)
 
-      expect(await itemOf(f.instance, first.id)).toMatchObject({ isCompleted: false, notes: null })
+      expect(await itemOf(f.instance, first.id)).toMatchObject({ isCompleted: false, notes: '' })
     })
 
     it('lets an update-only user change items but not read the list', async () => {

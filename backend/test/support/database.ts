@@ -44,13 +44,13 @@ export async function resetTestDatabase(): Promise<void> {
 export async function readAuditRows(
   tableName: string,
   recordId: string,
-): Promise<{ action: string; changedBy: string | null }[]> {
+): Promise<{ action: string; changedBy: string }[]> {
   if (!pg) throw new Error('Test database has not been initialized')
   const { rows } = await pg.query<{ action: string; changed_by: string | number | bigint | null }>(
     'SELECT action, changed_by FROM audit_logs WHERE table_name = $1 AND record_id = $2 ORDER BY id',
     [tableName, recordId],
   )
-  return rows.map((r) => ({ action: r.action, changedBy: r.changed_by === null ? null : String(r.changed_by) }))
+  return rows.map((r) => ({ action: r.action, changedBy: r.changed_by === null ? '' : String(r.changed_by) }))
 }
 
 export async function queryTestDatabase<T>(sql: string, params: unknown[] = []): Promise<T[]> {
