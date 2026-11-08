@@ -34,15 +34,22 @@ type EmailRequest = { subject: string; htmlBody: string; textBody: string; recip
 const outbox = { sent: [] as EmailRequest[], status: 200, body: 'accepted' }
 
 function stubNotificationService() {
-  const target = new URL(process.env.NOTIFICATION_API_URL ?? '') // use the variable your env config reads
-  nock(target.origin)
-    .persist()
-    .post(target.pathname)
-    .reply((_uri: never, body: EmailRequest) => {
-      if (outbox.status < 400) outbox.sent.push(body as EmailRequest)
-      return [outbox.status, outbox.body] as [number, string]
-    })
+  const endpoint = new URL(process.env.NOTIFICATION_API_URL ?? '')
+
+  const scope = nock(endpoint.origin).persist()
+  scope.on('request', (_req: unknown, _interceptor: unknown, body: string) => {
+    if (outbox.status < 400) outbox.sent.push(JSON.parse(body) as EmailRequest)
+  })
+  scope.post(endpoint.pathname).reply(() => {
+    return [outbox.status, outbox.body] as [number, string]
+  })
 }
+
+nock.emitter.on('no match', (_req: unknown) => {
+  // const r = req as { method?: string; hostname?: string; host?: string; path?: string }
+  // const host = r.hostname ?? r.host ?? ''
+  // if (!/(127\.0\.0\.1|localhost)/.test(host)) console.error('[notify-debug] no match', r.method, host, r.path)
+})
 
 const ACTOR_ID = '1' // profile id returned by the stubbed auth service
 const CALLER_EMAIL = 'member-admin@example.test' // the member with this email is "the caller"
@@ -1079,7 +1086,7 @@ describe('task instances HTTP integration', () => {
     })
   })
 
-  describe.skip('manual reminders (notify)', () => {
+  describe('manual reminders (notify)', () => {
     it('sends a reminder to the assignee and records it as a manual log', async () => {
       const w = await seedWorld()
 
