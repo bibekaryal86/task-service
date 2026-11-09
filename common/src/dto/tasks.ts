@@ -14,11 +14,11 @@ import { IdStringSchema, SendTimeSchema } from './request'
 export const TaskDtoSchema = z.object({
   id: IdStringSchema,
   title: z.string().min(1),
-  description: z.string().optional().default(''),
+  description: z.string().optional(),
   recurrence: RecurrenceFrequencySchema,
   priority: TaskPrioritySchema,
   effort: TaskEffortSchema,
-  taskArea: z.array(z.string()).optional().default([]),
+  taskArea: z.array(z.string()).optional(),
   assignedTo: IdStringSchema,
   startDate: z.iso.datetime(),
   endDate: z.iso.datetime().nullable().optional(),
@@ -34,11 +34,11 @@ export const TaskDtoSchema = z.object({
 
 const taskRequestFields = {
   title: z.string().min(1),
-  description: z.string().optional().default(''),
+  description: z.string().optional(),
   recurrence: RecurrenceFrequencySchema,
   priority: TaskPrioritySchema,
   effort: TaskEffortSchema,
-  taskArea: z.array(z.string()).optional().default([]),
+  taskArea: z.array(z.string()).optional(),
   assignedTo: IdStringSchema,
   startDate: z.iso.datetime(),
   endDate: z.iso.datetime().nullable().optional(),
@@ -51,10 +51,10 @@ export const TaskInstanceDtoSchema = z.object({
   dueDate: z.iso.datetime(),
   assignedTo: IdStringSchema,
   status: TaskInstanceStatusSchema,
-  notes: z.string().optional().default(''),
+  notes: z.string().optional(),
   originalDueDate: z.iso.datetime(),
   originalAssignedTo: IdStringSchema,
-  isOverdue: z.boolean().default(false),
+  isOverdue: z.boolean().optional(),
   completedBy: IdStringSchema.nullable().optional(),
   completedAt: z.iso.datetime().optional(),
   createdAt: z.iso.datetime(),
@@ -70,8 +70,8 @@ const taskInstanceRequestFields = {
   taskId: IdStringSchema,
   dueDate: z.iso.datetime(),
   assignedTo: IdStringSchema.optional(), // defaults to the task's assignee
-  status: TaskInstanceStatusSchema.default('pending'),
-  notes: z.string().optional().default(''),
+  status: TaskInstanceStatusSchema,
+  notes: z.string().optional(),
   completedBy: IdStringSchema.nullable().optional(),
   completedAt: z.iso.datetime().nullable().optional(),
 }
@@ -80,7 +80,7 @@ export const TaskItemDtoSchema = z.object({
   id: IdStringSchema,
   taskId: IdStringSchema,
   title: z.string().min(1),
-  description: z.string().optional().default(''),
+  description: z.string().optional(),
   position: z.number().min(1),
   isActive: z.boolean(),
   createdAt: z.iso.datetime(),
@@ -94,7 +94,7 @@ export const TaskItemDtoSchema = z.object({
 
 const taskItemRequestFields = {
   title: z.string().min(1),
-  description: z.string().optional().default(''),
+  description: z.string().optional(),
   position: z.number().min(1),
   isActive: z.boolean(),
 }
@@ -107,7 +107,7 @@ export const TaskInstanceItemDtoSchema = z.object({
   title: z.string().min(1),
   position: z.number().min(1),
   isCompleted: z.boolean(),
-  notes: z.string().optional().default(''),
+  notes: z.string().optional(),
   completedBy: IdStringSchema.nullable().optional(),
   completedAt: z.iso.datetime().optional(),
   createdAt: z.iso.datetime(),
@@ -128,7 +128,7 @@ const taskInstanceItemRequestFields = {
   isCompleted: z.boolean(),
   completedBy: IdStringSchema.nullable().optional(),
   completedAt: z.iso.datetime().optional(),
-  notes: z.string().optional().default(''),
+  notes: z.string().optional(),
 }
 
 export const TaskCreateSchema = z
@@ -138,7 +138,7 @@ export const TaskCreateSchema = z
       .array(
         z.object({
           title: z.string().min(1),
-          description: z.string().optional().default(''),
+          description: z.string().optional(),
         }),
       )
       .max(100)
@@ -201,7 +201,7 @@ export const TaskInstanceNotesSchema = z.object({ notes: z.string().nullable() }
 export const TaskInstanceCompleteSchema = z
   .object({
     completedBy: IdStringSchema.optional().nullable(), // defaults to the actor if not provided
-    completeAllItems: z.boolean().default(false),
+    completeAllItems: z.boolean().optional().nullable(),
   })
   .strict()
 export const TaskInstanceNotifySchema = z.object({ recipientMemberId: IdStringSchema.optional() }).strict()

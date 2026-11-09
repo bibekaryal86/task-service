@@ -225,10 +225,13 @@ describe('task instances HTTP integration', () => {
   // =========================================================================================
 
   describe('create', () => {
-    it('creates an occurrence as pending, with the original due date and the task assignee', async () => {
+    it('creates an occurrence with the original due date and the task assignee', async () => {
       const { caller, task } = await seedWorld()
 
-      const res = await api().post(base).send({ taskId: task, dueDate: '2026-04-01T09:00:00Z' }).expect(200)
+      const res = await api()
+        .post(base)
+        .send({ taskId: task, dueDate: '2026-04-01T09:00:00Z', status: 'pending' })
+        .expect(200)
 
       expect(res.body.data).toHaveLength(1)
       expect(res.body.data[0]).toMatchObject({
@@ -253,7 +256,13 @@ describe('task instances HTTP integration', () => {
 
       const res = await api()
         .post(base)
-        .send({ taskId: task, dueDate: '2026-04-01T09:00:00Z', assignedTo: other, notes: 'Bring a ladder' })
+        .send({
+          taskId: task,
+          dueDate: '2026-04-01T09:00:00Z',
+          assignedTo: other,
+          notes: 'Bring a ladder',
+          status: 'pending',
+        })
         .expect(200)
 
       expect(res.body.data[0]).toMatchObject({ assignedTo: other, notes: 'Bring a ladder' })
@@ -262,7 +271,7 @@ describe('task instances HTTP integration', () => {
     it('copies the active template items, in order, and counts them in the inserted rows', async () => {
       const { task } = await seedTemplate()
 
-      const res = await api().post(base).send({ taskId: task, dueDate: DUE }).expect(200)
+      const res = await api().post(base).send({ taskId: task, dueDate: DUE, status: 'pending' }).expect(200)
 
       expect(res.body.metadata.responseCrudInfo.insertedRowsCount).toBe(1 + 3)
       expect(res.body.data[0].taskInstanceItems.map((i: { title: string }) => i.title)).toEqual([
@@ -277,7 +286,10 @@ describe('task instances HTTP integration', () => {
     it('creates an instance without items for a task without a checklist', async () => {
       const { task } = await seedWorld()
 
-      const res = await api().post(base).send({ taskId: task, dueDate: '2026-04-01T09:00:00Z' }).expect(200)
+      const res = await api()
+        .post(base)
+        .send({ taskId: task, dueDate: '2026-04-01T09:00:00Z', status: 'pending' })
+        .expect(200)
       expect(res.body.metadata.responseCrudInfo.insertedRowsCount).toBe(1)
       expect(res.body.data[0].taskInstanceItems ?? []).toEqual([])
     })
@@ -285,7 +297,7 @@ describe('task instances HTTP integration', () => {
     it('attributes the instance and every copied item to the caller', async () => {
       const { task } = await seedTemplate()
 
-      const res = await api().post(base).send({ taskId: task, dueDate: DUE }).expect(200)
+      const res = await api().post(base).send({ taskId: task, dueDate: DUE, status: 'pending' }).expect(200)
       const id = res.body.data[0].id
 
       expect(await readAuditRows('task_instances', id)).toEqual([{ action: 'INSERT', changedBy: ACTOR_ID }])
@@ -327,8 +339,8 @@ describe('task instances HTTP integration', () => {
         const { task } = await seedWorld()
         await queryTestDatabase(`UPDATE tasks SET end_date = '2026-06-30T00:00:00Z' WHERE id = $1`, [task])
 
-        await api().post(base).send({ taskId: task, dueDate: '2026-01-01T00:00:00Z' }).expect(200)
-        await api().post(base).send({ taskId: task, dueDate: '2026-06-30T00:00:00Z' }).expect(200)
+        await api().post(base).send({ taskId: task, dueDate: '2026-01-01T00:00:00Z', status: 'pending' }).expect(200)
+        await api().post(base).send({ taskId: task, dueDate: '2026-06-30T00:00:00Z', status: 'pending' }).expect(200)
       })
 
       it('rejects a due date before the task starts', async () => {
@@ -349,9 +361,9 @@ describe('task instances HTTP integration', () => {
     describe('uniqueness of the due date per task', () => {
       it('returns 409 for a second instance on the same due date, and creates nothing', async () => {
         const { task } = await seedTemplate()
-        await api().post(base).send({ taskId: task, dueDate: DUE }).expect(200)
+        await api().post(base).send({ taskId: task, dueDate: DUE, status: 'pending' }).expect(200)
 
-        await api().post(base).send({ taskId: task, dueDate: DUE }).expect(409)
+        await api().post(base).send({ taskId: task, dueDate: DUE, status: 'pending' }).expect(409)
         expect(await instancesOfTask(task)).toBe(1)
       })
 
@@ -360,21 +372,30 @@ describe('task instances HTTP integration', () => {
         const otherMember = await seedMember(2)
         const otherTask = await seedTask(otherMember, 'Other task')
 
-        await api().post(base).send({ taskId: first.task, dueDate: '2026-04-01T09:00:00Z' }).expect(200)
-        await api().post(base).send({ taskId: first.task, dueDate: '2026-04-08T09:00:00Z' }).expect(200)
-        await api().post(base).send({ taskId: otherTask, dueDate: DUE }).expect(200) // same date as first.instance
+        await api()
+          .post(base)
+          .send({ taskId: first.task, dueDate: '2026-04-01T09:00:00Z', status: 'pending' })
+          .expect(200)
+        await api()
+          .post(base)
+          .send({ taskId: first.task, dueDate: '2026-04-08T09:00:00Z', status: 'pending' })
+          .expect(200)
+        await api().post(base).send({ taskId: otherTask, dueDate: DUE, status: 'pending' }).expect(200) // same date as first.instance
       })
     })
 
     it('returns 404 when the task does not exist', async () => {
-      const res = await api().post(base).send({ taskId: MISSING_ID, dueDate: DUE }).expect(404)
+      const res = await api().post(base).send({ taskId: MISSING_ID, dueDate: DUE, status: 'pending' }).expect(404)
       expect(res.body.metadata.responseStatusInfo.errMsg).toContain('Task not found')
     })
 
     it('returns 409 and creates nothing when the assignee does not exist', async () => {
       const { task } = await seedWorld()
 
-      await api().post(base).send({ taskId: task, dueDate: '2026-04-01T09:00:00Z', assignedTo: MISSING_ID }).expect(409)
+      await api()
+        .post(base)
+        .send({ taskId: task, dueDate: '2026-04-01T09:00:00Z', assignedTo: MISSING_ID, status: 'pending' })
+        .expect(409)
       expect(await instancesOfTask(task)).toBe(1)
     })
 
@@ -599,7 +620,10 @@ describe('task instances HTTP integration', () => {
 
     it('includes the history, newest first, with includeHistory=true', async () => {
       const { task } = await seedWorld()
-      const INSERT = await api().post(base).send({ taskId: task, dueDate: '2026-04-01T09:00:00Z' }).expect(200)
+      const INSERT = await api()
+        .post(base)
+        .send({ taskId: task, dueDate: '2026-04-01T09:00:00Z', status: 'pending' })
+        .expect(200)
       const id = INSERT.body.data[0].id
       await api().patch(url(id)).send({ notes: 'Rescheduled' }).expect(200)
 
@@ -732,7 +756,10 @@ describe('task instances HTTP integration', () => {
 
     it('does not write an audit row for an update that changes nothing', async () => {
       const { task } = await seedWorld()
-      const INSERT = await api().post(base).send({ taskId: task, dueDate: '2026-04-01T09:00:00Z' }).expect(200)
+      const INSERT = await api()
+        .post(base)
+        .send({ taskId: task, dueDate: '2026-04-01T09:00:00Z', status: 'pending' })
+        .expect(200)
       const id = INSERT.body.data[0].id
 
       await api().patch(url(id)).send({ dueDate: '2026-04-01T09:00:00Z' }).expect(200) // same value
@@ -742,7 +769,10 @@ describe('task instances HTTP integration', () => {
 
     it('records the caller in the audit trail', async () => {
       const { task } = await seedWorld()
-      const INSERT = await api().post(base).send({ taskId: task, dueDate: '2026-04-01T09:00:00Z' }).expect(200)
+      const INSERT = await api()
+        .post(base)
+        .send({ taskId: task, dueDate: '2026-04-01T09:00:00Z', status: 'pending' })
+        .expect(200)
       const id = INSERT.body.data[0].id
 
       await api().patch(url(id)).send({ notes: 'Changed' }).expect(200)
@@ -938,7 +968,10 @@ describe('task instances HTTP integration', () => {
 
     it('is idempotent: skipping twice changes nothing the second time', async () => {
       const { task } = await seedWorld()
-      const INSERT = await api().post(base).send({ taskId: task, dueDate: '2026-04-01T09:00:00Z' }).expect(200)
+      const INSERT = await api()
+        .post(base)
+        .send({ taskId: task, dueDate: '2026-04-01T09:00:00Z', status: 'pending' })
+        .expect(200)
       const id = INSERT.body.data[0].id
 
       await api().patch(actionUrl(id, 'skip')).expect(200)
@@ -993,7 +1026,10 @@ describe('task instances HTTP integration', () => {
 
     it('is idempotent: reopening a pending instance changes nothing', async () => {
       const { task } = await seedWorld()
-      const INSERT = await api().post(base).send({ taskId: task, dueDate: '2026-04-01T09:00:00Z' }).expect(200)
+      const INSERT = await api()
+        .post(base)
+        .send({ taskId: task, dueDate: '2026-04-01T09:00:00Z', status: 'pending' })
+        .expect(200)
       const id = INSERT.body.data[0].id
 
       const res = await api().patch(actionUrl(id, 'reopen')).expect(200)

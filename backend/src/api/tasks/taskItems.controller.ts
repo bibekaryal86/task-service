@@ -21,7 +21,12 @@ export class TaskItemsController {
 
     const item = await this.taskItemsService.createItem(
       taskId,
-      { title: dto.title.trim(), description: dto.description.trim(), position: dto.position, isActive: dto.isActive },
+      {
+        title: dto.title.trim(),
+        description: dto.description ? dto.description.trim() : '',
+        position: dto.position,
+        isActive: dto.isActive,
+      },
       getActorId(req),
     )
 
