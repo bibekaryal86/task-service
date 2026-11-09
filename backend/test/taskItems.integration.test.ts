@@ -2,6 +2,7 @@ import type { Express } from 'express'
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ACTOR_ID, BAD_IDS, MISSING_ID } from './support/constants'
 import {
   closeTestDatabase,
   initializeTestDatabase,
@@ -25,10 +26,6 @@ vi.mock('@/database/drizzle', async () => {
     isDbReady: async () => true,
   }
 })
-
-const ACTOR_ID = '1' // profile id returned by the stubbed auth service
-const MISSING_ID = '999999'
-const BAD_IDS = ['abc', '0', '-1', '01', '1.5', '9223372036854775808']
 
 // "Future" and "past" are relative to the real clock, because the service decides with new Date().
 // The task window starts on 2026-01-01 and has no end.

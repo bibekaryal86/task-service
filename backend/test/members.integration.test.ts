@@ -2,6 +2,7 @@ import type { Express } from 'express'
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ACTOR_ID } from './support/constants'
 import { closeTestDatabase, initializeTestDatabase, readAuditRows, resetTestDatabase } from './support/database'
 import {
   authenticated,
@@ -21,7 +22,6 @@ vi.mock('@/database/drizzle', async () => {
 
 const memberUrl = '/api/v1/members'
 const MISSING_ID = '999999'
-const ACTOR_ID = '1'
 
 const PERMISSIONS = {
   READ: 'TASKSVC_MEMBER_READ',

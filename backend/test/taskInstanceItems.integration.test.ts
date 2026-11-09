@@ -2,6 +2,7 @@ import type { Express } from 'express'
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ACTOR_ID, BAD_IDS, CALLER_EMAIL, MISSING_ID } from './support/constants'
 import {
   closeTestDatabase,
   initializeTestDatabase,
@@ -25,11 +26,6 @@ vi.mock('@/database/drizzle', async () => {
     isDbReady: async () => true,
   }
 })
-
-const ACTOR_ID = '1' // profile id returned by the stubbed auth service
-const CALLER_EMAIL = 'member-admin@example.test' // the stubbed caller; the member with this email is "the caller"
-const MISSING_ID = '999999'
-const BAD_IDS = ['abc', '0', '-1', '01', '1.5', '9223372036854775808']
 
 const PERMISSIONS = {
   READ: 'TASKSVC_TASK_INSTANCE_ITEM_READ',

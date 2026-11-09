@@ -2,6 +2,8 @@ import type { Express } from 'express'
 import nock from 'nock'
 import request from 'supertest'
 
+import { ACTOR_ID } from './constants'
+
 import type { AuthToken } from '@/lib/authsvc'
 
 // Header and payload are fixed (exp far in the future). The third segment identifies the test user.
@@ -16,9 +18,9 @@ export const testAuthTokens = {
 }
 
 const authBody = (permissionNames: readonly string[]): AuthToken => ({
-  platform: { id: 1, platformName: 'test' },
-  profile: { id: 1, email: 'member-admin@example.test' },
-  roles: [{ id: 1, roleName: 'member-admin' }],
+  platform: { id: Number(ACTOR_ID), platformName: 'test' },
+  profile: { id: Number(ACTOR_ID), email: 'member-admin@example.test' },
+  roles: [{ id: Number(ACTOR_ID), roleName: 'member-admin' }],
   permissions: permissionNames.map((permissionName, i) => ({ id: i + 1, permissionName })),
   isSuperUser: false,
 })

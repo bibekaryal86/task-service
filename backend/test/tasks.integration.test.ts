@@ -2,6 +2,7 @@ import type { Express } from 'express'
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ACTOR_ID, BAD_IDS, MISSING_ID } from './support/constants'
 import {
   closeTestDatabase,
   initializeTestDatabase,
@@ -28,10 +29,6 @@ vi.mock('@/database/drizzle', async () => {
 
 // Creating a task generates up to 91 instances with triggers, so give the heavier tests room.
 vi.setConfig({ testTimeout: 30_000 })
-
-const ACTOR_ID = '1'
-const MISSING_ID = '999999'
-const BAD_IDS = ['abc', '0', '-1', '01', '1.5', '9223372036854775808']
 
 // Names the task DTO uses for its nested collections. Change them here if the mapper differs.
 const FIELD = {
