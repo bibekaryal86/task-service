@@ -17,7 +17,7 @@ export class JobRunner {
       await this.finish(spec.name, runNo, Date.now() - started, result)
       return {
         job: spec.name,
-        ran: false,
+        ran: true,
         result,
         nextRunAt: null,
       }

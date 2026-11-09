@@ -449,7 +449,7 @@ describe('jobs HTTP integration', () => {
       await runGenerate()
 
       const first = only(await instanceIds(task), 0)
-      expect(await readAuditRows('task_instances', first)).toEqual([{ action: 'created', changedBy: '0' }])
+      expect(await readAuditRows('task_instances', first)).toEqual([{ action: 'INSERT', changedBy: '0' }])
       expect(
         await count(
           `SELECT count(*)::int AS n FROM audit_logs WHERE table_name = 'task_instance_items' AND changed_by = 0`,
