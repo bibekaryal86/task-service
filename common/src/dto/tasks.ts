@@ -93,7 +93,6 @@ export const TaskItemDtoSchema = z.object({
 })
 
 const taskItemRequestFields = {
-  taskId: IdStringSchema,
   title: z.string().min(1),
   description: z.string().optional().default(''),
   position: z.number().min(1),
@@ -170,7 +169,7 @@ export const TaskInstanceCreateSchema = z
   .strict()
 
 export const TaskInstanceUpdateSchema = z
-  .object({ ...taskInstanceRequestFields, status: TaskInstanceStatusSchema.optional(), notes: z.string().optional() })
+  .object({ ...taskInstanceRequestFields, status: TaskInstanceStatusSchema, notes: z.string() })
   .omit({ taskId: true })
   .partial()
   .strict()
@@ -183,8 +182,7 @@ export const TaskItemCreateSchema = z
   .strict()
 
 export const TaskItemUpdateSchema = z
-  .object(taskItemRequestFields)
-  .omit({ taskId: true })
+  .object({ ...taskItemRequestFields, description: z.string() })
   .partial()
   .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'At least one field is required')

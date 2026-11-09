@@ -21,7 +21,7 @@ export class TaskItemsController {
 
     const item = await this.taskItemsService.createItem(
       taskId,
-      { title: dto.title, description: dto.description, position: dto.position, isActive: dto.isActive },
+      { title: dto.title.trim(), description: dto.description.trim(), position: dto.position, isActive: dto.isActive },
       getActorId(req),
     )
 
@@ -44,8 +44,8 @@ export class TaskItemsController {
       taskId,
       itemId,
       {
-        ...(dto.title !== undefined && { title: dto.title }),
-        ...(dto.description !== undefined && { description: dto.description }),
+        ...(dto.title !== undefined && { title: dto.title.trim() }),
+        ...(dto.description !== undefined && { description: dto.description.trim() }),
         ...(dto.position !== undefined && { position: dto.position }),
         ...(dto.isActive !== undefined && { isActive: dto.isActive }),
       },

@@ -24,8 +24,8 @@ export const toTaskCreate = (dto: TaskCreateRequest): TaskCreateInput => ({
   endDate: dto.endDate ? new Date(dto.endDate) : null,
   isActive: dto.isActive,
   items: dto.items.map((item) => ({
-    title: item.title,
-    description: item.description,
+    title: item.title.trim(),
+    description: item.description.trim(),
     isActive: true,
   })),
   notificationConfigs: dto.notificationConfigs.map((config) => ({
