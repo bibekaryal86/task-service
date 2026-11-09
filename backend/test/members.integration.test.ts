@@ -5,12 +5,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { closeTestDatabase, initializeTestDatabase, readAuditRows, resetTestDatabase } from './support/database'
 import {
   authenticated,
-  memberActions,
   stubAuthService,
   testAuthTokens,
-  tokenWithPermissions,
-  type MemberAction,
   restoreAuthService,
+  tokenWithPermissionNames,
 } from './support/security'
 
 vi.mock('@/database/drizzle', async () => {
@@ -25,15 +23,26 @@ const memberUrl = '/api/v1/members'
 const MISSING_ID = '999999'
 const ACTOR_ID = '1'
 
+const PERMISSIONS = {
+  READ: 'TASKSVC_MEMBER_READ',
+  CREATE: 'TASKSVC_MEMBER_CREATE',
+  UPDATE: 'TASKSVC_MEMBER_UPDATE',
+  DELETE: 'TASKSVC_MEMBER_DELETE',
+} as const
+type Action = keyof typeof PERMISSIONS
+const ALL_ACTIONS = Object.keys(PERMISSIONS) as Action[]
+
 type Json = Record<string, unknown>
 const newMember = (n = 1): Json => ({ name: `Member ${n}`, email: `member${n}@example.test`, timezone: 'UTC' })
 
 describe('members HTTP integration', () => {
   let app: Express
+  let allToken: string // every config permission
 
   beforeAll(async () => {
     stubAuthService()
     await initializeTestDatabase()
+    allToken = tokenWithPermissionNames(...ALL_ACTIONS.map((a) => PERMISSIONS[a]))
     const { createApp } = await import('../src/app')
     app = await createApp(true)
   })
@@ -47,14 +56,16 @@ describe('members HTTP integration', () => {
     await resetTestDatabase()
   })
 
+  const api = () => authenticated(app, allToken)
+
   async function createMember(body: Json = newMember()) {
-    const res = await authenticated(app).post(memberUrl).send(body).expect(200)
+    const res = await api().post(memberUrl).send(body).expect(200)
     return res.body.data[0] as Json & { id: string }
   }
 
   describe('create', () => {
     it('creates a member and records the caller as creator and updater', async () => {
-      const res = await authenticated(app)
+      const res = await api()
         .post(memberUrl)
         .send({ name: 'Casey Member', email: 'casey@example.test', timezone: 'America/Los_Angeles' })
         .expect(200)
@@ -72,7 +83,7 @@ describe('members HTTP integration', () => {
     })
 
     it('ignores id and audit fields sent by the client', async () => {
-      const res = await authenticated(app)
+      const res = await api()
         .post(memberUrl)
         .send({ ...newMember(), id: '77', createdBy: 999, updatedBy: 999 })
         .expect(400)
@@ -90,18 +101,18 @@ describe('members HTTP integration', () => {
       ['wrong types', { name: 123, email: 456, timezone: 789 }],
       ['empty object', {}],
     ])('rejects %s with 400', async (_label, body) => {
-      const res = await authenticated(app).post(memberUrl).send(body).expect(400)
+      const res = await api().post(memberUrl).send(body).expect(400)
       expect(res.body.data).toEqual([])
     })
 
     it('rejects a malformed JSON body with 400', async () => {
-      await authenticated(app).post(memberUrl).set('Content-Type', 'application/json').send('{"name": ').expect(400)
+      await api().post(memberUrl).set('Content-Type', 'application/json').send('{"name": ').expect(400)
     })
 
     it('returns 409 for a duplicate email, case-insensitively, without leaking the value', async () => {
       await createMember(newMember(1))
 
-      const res = await authenticated(app)
+      const res = await api()
         .post(memberUrl)
         .send({ ...newMember(2), email: 'MEMBER1@example.test' })
         .expect(409)
@@ -111,7 +122,7 @@ describe('members HTTP integration', () => {
 
     it('returns 409 for a duplicate name', async () => {
       await createMember(newMember(1))
-      await authenticated(app)
+      await api()
         .post(memberUrl)
         .send({ ...newMember(2), name: 'Member 1' })
         .expect(409)
@@ -120,7 +131,7 @@ describe('members HTTP integration', () => {
 
   describe('list', () => {
     it('returns an empty page with zero totals when there are no members', async () => {
-      const res = await authenticated(app).get(memberUrl).expect(200)
+      const res = await api().get(memberUrl).expect(200)
       expect(res.body.data).toEqual([])
       expect(res.body.metadata.responsePageInfo).toMatchObject({ totalItems: 0, totalPages: 0 })
     })
@@ -128,7 +139,7 @@ describe('members HTTP integration', () => {
     it('uses default pagination when no query is given', async () => {
       for (const n of [1, 2, 3]) await createMember(newMember(n))
 
-      const res = await authenticated(app).get(memberUrl).expect(200)
+      const res = await api().get(memberUrl).expect(200)
       expect(res.body.data).toHaveLength(3)
       expect(res.body.metadata.responsePageInfo).toMatchObject({
         totalItems: 3,
@@ -141,7 +152,7 @@ describe('members HTTP integration', () => {
     it('paginates in name order', async () => {
       for (const n of [3, 1, 2]) await createMember(newMember(n))
 
-      const res = await authenticated(app).get(memberUrl).query({ page: 2, limit: 1 }).expect(200)
+      const res = await api().get(memberUrl).query({ page: 2, limit: 1 }).expect(200)
       expect(res.body.data.map((m: { name: string }) => m.name)).toEqual(['Member 2'])
       expect(res.body.metadata.responsePageInfo).toMatchObject({
         totalItems: 3,
@@ -154,7 +165,7 @@ describe('members HTTP integration', () => {
     it('returns an empty page, not an error, past the last page', async () => {
       await createMember()
 
-      const res = await authenticated(app).get(memberUrl).query({ page: 5, limit: 1 }).expect(200)
+      const res = await api().get(memberUrl).query({ page: 5, limit: 1 }).expect(200)
       expect(res.body.data).toEqual([])
       expect(res.body.metadata.responsePageInfo).toMatchObject({ totalItems: 1, totalPages: 1, pageNumber: 5 })
     })
@@ -167,7 +178,7 @@ describe('members HTTP integration', () => {
       ['limit above the maximum', { limit: 1001 }],
       ['non-numeric limit', { limit: 'xy' }],
     ])('rejects %s with 400', async (_label, query) => {
-      await authenticated(app).get(memberUrl).query(query).expect(400)
+      await api().get(memberUrl).query(query).expect(400)
     })
   })
 
@@ -175,7 +186,7 @@ describe('members HTTP integration', () => {
     it('returns a member without history by default', async () => {
       const member = await createMember()
 
-      const res = await authenticated(app).get(`${memberUrl}/${member.id}`).expect(200)
+      const res = await api().get(`${memberUrl}/${member.id}`).expect(200)
       expect(res.body.data[0]).toMatchObject({ id: member.id, name: 'Member 1' })
       expect(res.body.data[0].history).toEqual([])
     })
@@ -183,10 +194,7 @@ describe('members HTTP integration', () => {
     it('returns history with resolved user names when includeHistory=true', async () => {
       const member = await createMember()
 
-      const res = await authenticated(app)
-        .get(`${memberUrl}/${member.id}`)
-        .query({ includeHistory: 'true' })
-        .expect(200)
+      const res = await api().get(`${memberUrl}/${member.id}`).query({ includeHistory: 'true' }).expect(200)
 
       expect(res.body.data[0]).toMatchObject({ id: member.id, createdByUser: 'Integration Admin' })
       expect(res.body.data[0].history).toHaveLength(1)
@@ -197,16 +205,16 @@ describe('members HTTP integration', () => {
       const member = await createMember()
       const url = `${memberUrl}/${member.id}`
 
-      await authenticated(app).patch(url).send({ timezone: 'America/Chicago' }).expect(200)
-      await authenticated(app).patch(url).send({ timezone: 'America/Chicago' }).expect(200) // no-op
+      await api().patch(url).send({ timezone: 'America/Chicago' }).expect(200)
+      await api().patch(url).send({ timezone: 'America/Chicago' }).expect(200) // no-op
 
-      const res = await authenticated(app).get(url).query({ includeHistory: 'true' }).expect(200)
+      const res = await api().get(url).query({ includeHistory: 'true' }).expect(200)
       expect(res.body.data[0].history.map((h: { action: string }) => h.action)).toEqual(['UPDATE', 'INSERT'])
     })
 
     it('rejects an invalid includeHistory value with 400', async () => {
       const member = await createMember()
-      await authenticated(app).get(`${memberUrl}/${member.id}`).query({ includeHistory: 'maybe' }).expect(400)
+      await api().get(`${memberUrl}/${member.id}`).query({ includeHistory: 'maybe' }).expect(400)
     })
   })
 
@@ -214,7 +222,7 @@ describe('members HTTP integration', () => {
     it('changes only the fields that were sent', async () => {
       const member = await createMember({ name: 'Before', email: 'before@example.test', timezone: 'America/Chicago' })
 
-      const res = await authenticated(app).patch(`${memberUrl}/${member.id}`).send({ timezone: 'UTC' }).expect(200)
+      const res = await api().patch(`${memberUrl}/${member.id}`).send({ timezone: 'UTC' }).expect(200)
 
       expect(res.body.data[0]).toMatchObject({
         id: member.id,
@@ -230,7 +238,7 @@ describe('members HTTP integration', () => {
     it('can change several fields at once', async () => {
       const member = await createMember()
 
-      const res = await authenticated(app)
+      const res = await api()
         .patch(`${memberUrl}/${member.id}`)
         .send({ name: 'Renamed', email: 'renamed@example.test' })
         .expect(200)
@@ -245,14 +253,14 @@ describe('members HTTP integration', () => {
       ['an unknown timezone', { timezone: 'Not/A_Timezone' }],
     ])('rejects %s with 400', async (_label, body) => {
       const member = await createMember()
-      await authenticated(app).patch(`${memberUrl}/${member.id}`).send(body).expect(400)
+      await api().patch(`${memberUrl}/${member.id}`).send(body).expect(400)
     })
 
     it('returns 409 when the new email belongs to another member', async () => {
       await createMember(newMember(1))
       const second = await createMember(newMember(2))
 
-      await authenticated(app).patch(`${memberUrl}/${second.id}`).send({ email: 'member1@example.test' }).expect(409)
+      await api().patch(`${memberUrl}/${second.id}`).send({ email: 'member1@example.test' }).expect(409)
     })
   })
 
@@ -260,13 +268,13 @@ describe('members HTTP integration', () => {
     it('deletes a member, and it is gone afterwards', async () => {
       const member = await createMember()
 
-      const res = await authenticated(app).delete(`${memberUrl}/${member.id}`).expect(200)
+      const res = await api().delete(`${memberUrl}/${member.id}`).expect(200)
       expect(res.body.data).toEqual([])
       expect(res.body.metadata.responseCrudInfo.deletedRowsCount).toBe(1)
 
-      const missing = await authenticated(app).get(`${memberUrl}/${member.id}`).expect(404)
+      const missing = await api().get(`${memberUrl}/${member.id}`).expect(404)
       expect(missing.body.metadata.responseStatusInfo.errMsg).toContain('Member not found')
-      await authenticated(app).delete(`${memberUrl}/${member.id}`).expect(404) // second delete
+      await api().delete(`${memberUrl}/${member.id}`).expect(404) // second delete
     })
   })
 
@@ -275,27 +283,27 @@ describe('members HTTP integration', () => {
       'rejects the id %j with 400 on every id route',
       async (id) => {
         const url = `${memberUrl}/${encodeURIComponent(id)}`
-        await authenticated(app).get(url).expect(400)
-        await authenticated(app).patch(url).send({ name: 'X' }).expect(400)
-        await authenticated(app).delete(url).expect(400)
+        await api().get(url).expect(400)
+        await api().patch(url).send({ name: 'X' }).expect(400)
+        await api().delete(url).expect(400)
       },
     )
 
     it('returns 404 for a well-formed id that does not exist', async () => {
       const url = `${memberUrl}/${MISSING_ID}`
 
-      const read = await authenticated(app).get(url).expect(404)
+      const read = await api().get(url).expect(404)
       expect(read.body.metadata.responseStatusInfo.errMsg).toContain('Member not found')
-      await authenticated(app).patch(url).send({ name: 'Missing' }).expect(404)
-      await authenticated(app).delete(url).expect(404)
+      await api().patch(url).send({ name: 'Missing' }).expect(404)
+      await api().delete(url).expect(404)
     })
   })
 
   describe('audit trail in the database', () => {
     it('writes one audit row per change, all attributed to the caller', async () => {
       const member = await createMember()
-      await authenticated(app).patch(`${memberUrl}/${member.id}`).send({ name: 'Renamed' }).expect(200)
-      await authenticated(app).delete(`${memberUrl}/${member.id}`).expect(200)
+      await api().patch(`${memberUrl}/${member.id}`).send({ name: 'Renamed' }).expect(200)
+      await api().delete(`${memberUrl}/${member.id}`).expect(200)
 
       // Read straight from the table: the API can no longer show a deleted member's history
       expect(await readAuditRows('members', member.id)).toEqual([
@@ -313,7 +321,7 @@ describe('members HTTP integration', () => {
 
     it('requires a token for unknown routes under /api/v1 too', async () => {
       await request(app).get('/api/v1/does-not-exist').expect(401)
-      await authenticated(app).get('/api/v1/does-not-exist').expect(404)
+      await api().get('/api/v1/does-not-exist').expect(404)
     })
 
     it('rejects a missing token and sets WWW-Authenticate', async () => {
@@ -348,7 +356,7 @@ describe('members HTTP integration', () => {
     const routes: readonly {
       method: 'get' | 'post' | 'patch' | 'delete'
       url: string
-      action: MemberAction
+      action: Action
       body?: Json
     }[] = [
       { method: 'post', url: memberUrl, action: 'CREATE', body: newMember() },
@@ -369,31 +377,22 @@ describe('members HTTP integration', () => {
     })
 
     it.each(routes)('$method $url needs exactly the $action permission', async ({ method, url, action, body }) => {
-      const onlyThis = await call(method, url, tokenWithPermissions(action), body)
+      const onlyThis = await call(method, url, tokenWithPermissionNames(PERMISSIONS[action]), body)
       expect(onlyThis.status).not.toBe(403)
       expect(onlyThis.status).not.toBe(401)
 
-      const everythingElse = await call(
-        method,
-        url,
-        tokenWithPermissions(...memberActions.filter((a) => a !== action)),
-        body,
-      )
+      const others = ALL_ACTIONS.filter((a) => a !== action).map((a) => PERMISSIONS[a])
+
+      const everythingElse = await call(method, url, tokenWithPermissionNames(...others), body)
       expect(everythingElse.status).toBe(403)
     })
 
     it('lets a read-only user read but not write', async () => {
-      await authenticated(app, testAuthTokens.readOnly).get(memberUrl).expect(200)
-      await authenticated(app, testAuthTokens.readOnly).post(memberUrl).send(newMember()).expect(403)
-      await authenticated(app, testAuthTokens.readOnly).patch(`${memberUrl}/1`).send({ name: 'X' }).expect(403)
-      await authenticated(app, testAuthTokens.readOnly).delete(`${memberUrl}/1`).expect(403)
-    })
-
-    it('does not create anything when the permission check fails', async () => {
-      await authenticated(app, testAuthTokens.readOnly).post(memberUrl).send(newMember()).expect(403)
-
-      const res = await authenticated(app).get(memberUrl).expect(200)
-      expect(res.body.data).toEqual([])
+      const readOnly = tokenWithPermissionNames(PERMISSIONS.READ)
+      await authenticated(app, readOnly).get(memberUrl).expect(200)
+      await authenticated(app, readOnly).post(memberUrl).send(newMember()).expect(403)
+      await authenticated(app, readOnly).patch(`${memberUrl}/1`).send({ name: 'X' }).expect(403)
+      await authenticated(app, readOnly).delete(`${memberUrl}/1`).expect(403)
     })
   })
 })

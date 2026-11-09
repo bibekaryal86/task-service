@@ -552,7 +552,7 @@ describe('notification configs HTTP integration', () => {
     })
 
     it('rejects a user whose permissions belong to another resource', async () => {
-      await authenticated(app, testAuthTokens.member).get(configsUrl('1')).expect(403)
+      await authenticated(app, testAuthTokens.wrongPlatform).get(configsUrl('1')).expect(403)
       const lookalike = tokenWithPermissionNames('TASKSVC_NOTIFICATION_LOG_READ', 'TASKSVC_TASK_READ')
       await authenticated(app, lookalike).get(configsUrl('1')).expect(403)
     })

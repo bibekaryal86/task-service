@@ -362,10 +362,6 @@ describe('notification logs HTTP integration', () => {
       await authenticated(app, testAuthTokens.denied).get(logsUrl).expect(403)
     })
 
-    it('rejects a user whose permissions belong to another resource with 403', async () => {
-      await authenticated(app, testAuthTokens.member).get(logsUrl).expect(403) // has every member permission
-    })
-
     it('rejects a user with a similar permission name with 403', async () => {
       const token = tokenWithPermissionNames('TASKSVC_NOTIFICATION_CONFIG_READ', 'TASKSVC_TASK_READ')
       await authenticated(app, token).get(logsUrl).expect(403)

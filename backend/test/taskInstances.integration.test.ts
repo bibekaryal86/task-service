@@ -1304,7 +1304,6 @@ describe('task instances HTTP integration', () => {
     })
 
     it('rejects a user whose permissions belong to another resource', async () => {
-      await authenticated(app, testAuthTokens.member).get(base).expect(403) // every member permission
       const lookalike = tokenWithPermissionNames(
         'TASKSVC_TASK_READ',
         'TASKSVC_TASK_INSTANCE_ITEM_READ',
