@@ -1120,13 +1120,27 @@ describe('jobs HTTP integration', () => {
     })
 
     it('gives the same answer whichever check failed', async () => {
-      const bodies = new Set<string>()
+      const requestId = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12} /i
+      const answers = new Set<string>()
+
       for (const [, headers] of wrong) {
         const res = await job(JOBS.send.name, headers())
         expect(res.status).toBe(401)
-        bodies.add(JSON.stringify(res.body))
+
+        const message = String(res.body.metadata?.responseStatusInfo?.errMsg)
+        expect(message).toMatch(requestId)
+
+        answers.add(
+          JSON.stringify({
+            status: res.status,
+            challenge: res.headers['www-authenticate'],
+            message: message.replace(requestId, ''),
+            data: res.body.data,
+          }),
+        )
       }
-      expect(bodies.size).toBe(1)
+
+      expect(answers.size).toBe(1)
     })
 
     it('does not accept an API bearer token', async () => {
