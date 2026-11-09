@@ -32,7 +32,7 @@ export class TaskInstancesController {
       BigInt(dto.taskId),
       {
         dueDate: new Date(dto.dueDate),
-        notes: dto.notes ?? null,
+        notes: dto.notes ? dto.notes.trim() : '',
         ...(dto.assignedTo !== undefined && { assignedTo: BigInt(dto.assignedTo) }),
       },
       getActorId(req),
@@ -80,7 +80,7 @@ export class TaskInstancesController {
       {
         ...(dto.dueDate !== undefined && { dueDate: new Date(dto.dueDate) }),
         ...(dto.assignedTo !== undefined && { assignedTo: BigInt(dto.assignedTo) }),
-        ...(dto.notes !== undefined && { notes: dto.notes }),
+        ...(dto.notes !== undefined && { notes: dto.notes.trim() }),
       },
       getActorId(req),
     )

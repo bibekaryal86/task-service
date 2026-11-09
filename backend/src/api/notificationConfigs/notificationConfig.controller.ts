@@ -21,7 +21,7 @@ export class NotificationConfigsController {
 
     const config = await this.service.createConfig(
       taskId,
-      { leadTime: dto.leadTime, sendTime: dto.sendTime, isActive: dto.isActive },
+      { leadTime: dto.leadTime.trim(), sendTime: dto.sendTime.trim(), isActive: dto.isActive },
       getActorId(req),
     )
     if (!config) throw new NotFoundError(`Task not found with id ${taskId}`)
@@ -44,8 +44,8 @@ export class NotificationConfigsController {
       taskId,
       configId,
       {
-        ...(dto.leadTime !== undefined && { leadTime: dto.leadTime }),
-        ...(dto.sendTime !== undefined && { sendTime: dto.sendTime }),
+        ...(dto.leadTime !== undefined && { leadTime: dto.leadTime.trim() }),
+        ...(dto.sendTime !== undefined && { sendTime: dto.sendTime.trim() }),
         ...(dto.isActive !== undefined && { isActive: dto.isActive }),
       },
       getActorId(req),

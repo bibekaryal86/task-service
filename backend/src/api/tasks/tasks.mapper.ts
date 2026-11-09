@@ -13,12 +13,12 @@ import type { Profile } from '@/lib/authsvc'
 import { getProfileUser } from '@/utils/common'
 
 export const toTaskCreate = (dto: TaskCreateRequest): TaskCreateInput => ({
-  title: dto.title,
-  description: dto.description ?? null,
+  title: dto.title.trim(),
+  description: dto.description ? dto.description.trim() : '',
   recurrence: dto.recurrence,
   priority: dto.priority,
   effort: dto.effort,
-  taskArea: dto.taskArea,
+  taskArea: dto.taskArea && dto.taskArea.length > 0 ? dto.taskArea.map((ta) => ta.trim()) : [],
   assignedTo: BigInt(dto.assignedTo),
   startDate: new Date(dto.startDate),
   endDate: dto.endDate ? new Date(dto.endDate) : null,
@@ -36,12 +36,14 @@ export const toTaskCreate = (dto: TaskCreateRequest): TaskCreateInput => ({
 })
 
 export const toTaskUpdate = (dto: TaskUpdateRequest): TaskUpdate => ({
-  ...(dto.title !== undefined && { title: dto.title }),
-  ...(dto.description !== undefined && { description: dto.description }),
+  ...(dto.title !== undefined && { title: dto.title.trim() }),
+  ...(dto.description !== undefined && { description: dto.description.trim() }),
   ...(dto.recurrence !== undefined && { recurrence: dto.recurrence }),
   ...(dto.priority !== undefined && { priority: dto.priority }),
   ...(dto.effort !== undefined && { effort: dto.effort }),
-  ...(dto.taskArea !== undefined && { taskArea: dto.taskArea }),
+  ...(dto.taskArea !== undefined && {
+    taskArea: dto.taskArea && dto.taskArea.length > 0 ? dto.taskArea.map((ta) => ta.trim()) : [],
+  }),
   ...(dto.assignedTo !== undefined && { assignedTo: BigInt(dto.assignedTo) }),
   ...(dto.startDate !== undefined && { startDate: new Date(dto.startDate) }),
   ...(dto.endDate !== undefined && { endDate: dto.endDate ? new Date(dto.endDate) : null }),

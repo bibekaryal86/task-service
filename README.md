@@ -1,8 +1,7 @@
 # task-service
 
-Add audit cleanup
+Add audit cleanup scheduler
 
 Misc tests, like swagger/docs not available in production
-Fix roles
-Doesn't send emails if not isProd
-In controllers/mappers, when creating updating - trim strings
+No send email if not in Production
+Add readonly/createonly/updateonly/etc tests
