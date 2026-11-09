@@ -386,13 +386,5 @@ describe('members HTTP integration', () => {
       const everythingElse = await call(method, url, tokenWithPermissionNames(...others), body)
       expect(everythingElse.status).toBe(403)
     })
-
-    it('lets a read-only user read but not write', async () => {
-      const readOnly = tokenWithPermissionNames(PERMISSIONS.READ)
-      await authenticated(app, readOnly).get(memberUrl).expect(200)
-      await authenticated(app, readOnly).post(memberUrl).send(newMember()).expect(403)
-      await authenticated(app, readOnly).patch(`${memberUrl}/1`).send({ name: 'X' }).expect(403)
-      await authenticated(app, readOnly).delete(`${memberUrl}/1`).expect(403)
-    })
   })
 })

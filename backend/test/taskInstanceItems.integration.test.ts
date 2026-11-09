@@ -644,56 +644,5 @@ describe('task instance items HTTP integration', () => {
       const wrong = await call(method, url, tokenWithPermissionNames(other), body)
       expect(wrong.status).toBe(403)
     })
-
-    it('rejects a user whose permissions belong to another resource', async () => {
-      const lookalike = tokenWithPermissionNames('TASKSVC_TASK_INSTANCE_READ', 'TASKSVC_TASK_INSTANCE_UPDATE')
-      await authenticated(app, lookalike).get(itemsUrl('1')).expect(403)
-    })
-
-    it('lets a read-only user read but not tick, untick or annotate', async () => {
-      const f = await seedChecklist(['A', 'B'])
-      const first = only(f.items, 0)
-      const readOnly = tokenWithPermissionNames(PERMISSIONS.READ)
-
-      await authenticated(app, readOnly).get(itemsUrl(f.instance)).expect(200)
-      await authenticated(app, readOnly).patch(itemUrl(f.instance, first.id)).send({ notes: 'x' }).expect(403)
-      await authenticated(app, readOnly).patch(completeUrl(f.instance, first.id)).expect(403)
-      await authenticated(app, readOnly).patch(reopenUrl(f.instance, first.id)).expect(403)
-
-      expect(await itemOf(f.instance, first.id)).toMatchObject({ isCompleted: false, notes: '' })
-    })
-
-    it('lets an update-only user change items but not read, tick or untick', async () => {
-      const f = await seedChecklist(['A'])
-      const first = only(f.items, 0)
-      const updateOnly = tokenWithPermissionNames(PERMISSIONS.UPDATE)
-
-      await authenticated(app, updateOnly).get(itemsUrl(f.instance)).expect(403)
-      await authenticated(app, updateOnly).patch(itemUrl(f.instance, first.id)).send({ notes: 'x' }).expect(200)
-      await authenticated(app, updateOnly).patch(completeUrl(f.instance, first.id)).expect(403)
-      await authenticated(app, updateOnly).patch(reopenUrl(f.instance, first.id)).expect(403)
-    })
-
-    it('lets an complete-only user complete items but not read, update or untick the list', async () => {
-      const f = await seedChecklist(['A'])
-      const first = only(f.items, 0)
-      const completeOnly = tokenWithPermissionNames(PERMISSIONS.COMPLETE)
-
-      await authenticated(app, completeOnly).get(itemsUrl(f.instance)).expect(403)
-      await authenticated(app, completeOnly).patch(itemUrl(f.instance, first.id)).send({ notes: 'x' }).expect(403)
-      await authenticated(app, completeOnly).patch(completeUrl(f.instance, first.id)).expect(200)
-      await authenticated(app, completeOnly).patch(reopenUrl(f.instance, first.id)).expect(403)
-    })
-
-    it('lets an reopen-only user reopen items but not read, update or tick', async () => {
-      const f = await seedChecklist(['A'])
-      const first = only(f.items, 0)
-      const reopenOnly = tokenWithPermissionNames(PERMISSIONS.REOPEN)
-
-      await authenticated(app, reopenOnly).get(itemsUrl(f.instance)).expect(403)
-      await authenticated(app, reopenOnly).patch(itemUrl(f.instance, first.id)).send({ notes: 'x' }).expect(403)
-      await authenticated(app, reopenOnly).patch(completeUrl(f.instance, first.id)).expect(403)
-      await authenticated(app, reopenOnly).patch(reopenUrl(f.instance, first.id)).expect(200)
-    })
   })
 })

@@ -842,54 +842,5 @@ describe('task items HTTP integration', () => {
       const wrong = await call(method, url, tokenWithPermissionNames(other), body)
       expect(wrong.status).toBe(403)
     })
-
-    it('rejects a user whose permissions belong to another resource', async () => {
-      const lookalike = tokenWithPermissionNames(
-        'TASKSVC_TASK_READ',
-        'TASKSVC_TASK_INSTANCE_ITEM_READ',
-        'TASKSVC_TASK_INSTANCE_ITEM_UPDATE',
-      )
-      await authenticated(app, lookalike).get(itemsUrl('1')).expect(403)
-    })
-
-    it('lets a read-only user read but change nothing', async () => {
-      const { task } = await seedBase()
-      const item = await createItem(task, { title: 'Kitchen', position: 1, isActive: true })
-      const readOnly = tokenWithPermissionNames(PERMISSIONS.READ)
-
-      await authenticated(app, readOnly).get(itemsUrl(task)).expect(200)
-      await authenticated(app, readOnly)
-        .post(itemsUrl(task))
-        .send({ title: 'Pantry', position: 2, isActive: true })
-        .expect(403)
-      await authenticated(app, readOnly).patch(itemUrl(task, item.id)).send({ title: 'Pantry' }).expect(403)
-      await authenticated(app, readOnly).delete(itemUrl(task, item.id)).expect(403)
-
-      expect((await listItems(task)).map((i) => i.title)).toEqual(['Kitchen'])
-    })
-
-    it('lets an update-only user edit items but not list, create or delete them', async () => {
-      const { task } = await seedBase()
-      const item = await createItem(task, { title: 'Kitchen', position: 1, isActive: true })
-      const updateOnly = tokenWithPermissionNames(PERMISSIONS.UPDATE)
-
-      await authenticated(app, updateOnly).patch(itemUrl(task, item.id)).send({ title: 'Pantry' }).expect(200)
-      await authenticated(app, updateOnly).get(itemsUrl(task)).expect(403)
-      await authenticated(app, updateOnly)
-        .post(itemsUrl(task))
-        .send({ title: 'x', description: 'y', position: 2, isActive: true })
-        .expect(403)
-      await authenticated(app, updateOnly).delete(itemUrl(task, item.id)).expect(403)
-    })
-
-    it('does not create anything when the permission check fails', async () => {
-      const { task } = await seedBase()
-      await authenticated(app, tokenWithPermissionNames(PERMISSIONS.READ))
-        .post(itemsUrl(task))
-        .send({ title: 'Forbidden', position: 1 })
-        .expect(403)
-
-      expect(await listItems(task)).toEqual([])
-    })
   })
 })

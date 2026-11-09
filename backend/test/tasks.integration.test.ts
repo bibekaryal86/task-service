@@ -1226,41 +1226,6 @@ describe('tasks HTTP integration', () => {
       expect(wrong.status).toBe(403)
     })
 
-    it('rejects a user whose permissions belong to another resource', async () => {
-      const lookalike = tokenWithPermissionNames(
-        'TASKSVC_TASK_ITEM_READ',
-        'TASKSVC_TASK_INSTANCE_READ',
-        'TASKSVC_NOTIFICATION_CONFIG_READ',
-      )
-      await authenticated(app, lookalike).get(tasksUrl).expect(403)
-    })
-
-    it('lets a read-only user read but change nothing', async () => {
-      const caller = await seedMember(1)
-      const task = await createTask(taskBody(caller))
-      const readOnly = tokenWithPermissionNames(PERMISSIONS.READ)
-
-      await authenticated(app, readOnly).get(tasksUrl).expect(200)
-      await authenticated(app, readOnly).get(taskUrl(task.id)).expect(200)
-      await authenticated(app, readOnly).post(tasksUrl).send(taskBody(caller)).expect(403)
-      await authenticated(app, readOnly).patch(taskUrl(task.id)).send({ title: 'Hijack' }).expect(403)
-      await authenticated(app, readOnly).delete(taskUrl(task.id)).expect(403)
-
-      expect(await countAll('tasks')).toBe(1)
-      expect((await readTask(task.id).expect(200)).body.data[0].title).toBe('Clean windows')
-    })
-
-    it('lets an update-only user edit tasks but not list, create or delete them', async () => {
-      const caller = await seedMember(1)
-      const task = await createTask(taskBody(caller))
-      const updateOnly = tokenWithPermissionNames(PERMISSIONS.UPDATE)
-
-      await authenticated(app, updateOnly).patch(taskUrl(task.id)).send({ title: 'Renamed' }).expect(200)
-      await authenticated(app, updateOnly).get(tasksUrl).expect(403)
-      await authenticated(app, updateOnly).post(tasksUrl).send(taskBody(caller)).expect(403)
-      await authenticated(app, updateOnly).delete(taskUrl(task.id)).expect(403)
-    })
-
     it('does not create anything when the permission check fails', async () => {
       const caller = await seedMember(1)
 

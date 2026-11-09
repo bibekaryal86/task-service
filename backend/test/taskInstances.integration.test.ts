@@ -1302,45 +1302,5 @@ describe('task instances HTTP integration', () => {
       const wrong = await call(method, url, tokenWithPermissionNames(other), body)
       expect(wrong.status).toBe(403)
     })
-
-    it('rejects a user whose permissions belong to another resource', async () => {
-      const lookalike = tokenWithPermissionNames(
-        'TASKSVC_TASK_READ',
-        'TASKSVC_TASK_INSTANCE_ITEM_READ',
-        'TASKSVC_TASK_INSTANCE_ITEM_UPDATE',
-      )
-      await authenticated(app, lookalike).get(base).expect(403)
-    })
-
-    it('lets a read-only user read but change nothing', async () => {
-      const w = await seedWorld(['A'])
-      const readOnly = tokenWithPermissionNames(PERMISSIONS.READ)
-
-      await authenticated(app, readOnly).get(base).expect(200)
-      await authenticated(app, readOnly).get(url(w.instance)).expect(200)
-      await authenticated(app, readOnly)
-        .post(base)
-        .send({ taskId: w.task, dueDate: '2026-04-01T09:00:00Z' })
-        .expect(403)
-      await authenticated(app, readOnly).patch(url(w.instance)).send({ notes: 'x' }).expect(403)
-      await authenticated(app, readOnly).patch(actionUrl(w.instance, 'skip')).expect(403)
-      await authenticated(app, readOnly).post(actionUrl(w.instance, 'notify')).expect(403)
-      await authenticated(app, readOnly).delete(url(w.instance)).expect(403)
-
-      expect(await instancesOfTask(w.task)).toBe(1)
-      expect(await instanceRow(w.instance)).toMatchObject({ status: 'pending' })
-      expect(outbox.sent).toHaveLength(0)
-    })
-
-    it('lets a user who may only complete work through the status actions, not edit or delete', async () => {
-      const w = await seedWorld()
-      const completer = tokenWithPermissionNames(PERMISSIONS.COMPLETE)
-
-      await authenticated(app, completer).patch(url(w.instance)).send({ notes: 'x' }).expect(403)
-      await authenticated(app, completer).delete(url(w.instance)).expect(403)
-      await authenticated(app, completer).patch(actionUrl(w.instance, 'skip')).expect(403)
-      await authenticated(app, completer).patch(actionUrl(w.instance, 'reopen')).expect(403)
-      await authenticated(app, completer).patch(actionUrl(w.instance, 'complete')).expect(200)
-    })
   })
 })

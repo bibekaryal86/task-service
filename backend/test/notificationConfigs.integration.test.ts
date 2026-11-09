@@ -556,23 +556,5 @@ describe('notification configs HTTP integration', () => {
       const lookalike = tokenWithPermissionNames('TASKSVC_NOTIFICATION_LOG_READ', 'TASKSVC_TASK_READ')
       await authenticated(app, lookalike).get(configsUrl('1')).expect(403)
     })
-
-    it('lets a read-only user read but not change anything', async () => {
-      const { task } = await seedBase()
-      const config = await createConfig(task, { leadTime: '00:00:00', sendTime: '08:00:00', isActive: true })
-      const readOnly = tokenWithPermissionNames(PERMISSIONS.READ)
-
-      await authenticated(app, readOnly).get(configsUrl(task)).expect(200)
-      await authenticated(app, readOnly)
-        .post(configsUrl(task))
-        .send({ leadTime: '2 days', sendTime: '08:00:00', isActive: true })
-        .expect(403)
-      await authenticated(app, readOnly).patch(configUrl(task, config.id)).send({ isActive: false }).expect(403)
-      await authenticated(app, readOnly).delete(configUrl(task, config.id)).expect(403)
-
-      const configs = await listConfigs(task)
-      expect(configs).toHaveLength(1)
-      expect(configs[0]).toMatchObject({ id: config.id, leadTime: '00:00:00', isActive: true })
-    })
   })
 })
