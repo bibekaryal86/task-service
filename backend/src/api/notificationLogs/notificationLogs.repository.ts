@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, type SQL } from 'drizzle-orm'
+import { and, desc, eq, gte, lt, lte, type SQL } from 'drizzle-orm'
 
 import type { NotificationLog, NotificationLogFilter } from '@/api/notificationLogs/notificationLogs.types'
 import { db } from '@/database/drizzle'
@@ -51,5 +51,19 @@ export class NotificationLogsRepository {
   async readOne(id: bigint): Promise<NotificationLog | null> {
     const [log] = await this.database.select().from(notificationLogs).where(eq(notificationLogs.id, id)).limit(1)
     return log ?? null
+  }
+
+  async cleanup(numberOfDaysOfAuditToKeep: number): Promise<number> {
+    if (!Number.isFinite(numberOfDaysOfAuditToKeep) || numberOfDaysOfAuditToKeep < 0) {
+      throw new RangeError('numberOfDaysOfAuditToKeep must be a non-negative finite number')
+    }
+
+    const cutoff = new Date(Date.now() - numberOfDaysOfAuditToKeep * 86_400_000)
+    const deleted = await this.database
+      .delete(notificationLogs)
+      .where(lt(notificationLogs.sentAt, cutoff))
+      .returning({ id: notificationLogs.id })
+
+    return deleted.length
   }
 }

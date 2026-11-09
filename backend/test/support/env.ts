@@ -22,4 +22,5 @@ Object.assign(process.env, {
   PGPASSWORD_PROD: 'test_password',
   LOG_LEVEL: 'silent',
   NOTIFICATIONS_ENABLED: 'true',
+  AUDIT_DATA_TO_KEEP_DAYS: '100',
 })

@@ -2,7 +2,10 @@ import type { Request, Response } from 'express'
 
 import { toJobRunOutcomeDTO, toJobRunStatusDTOs } from '@/api/jobs/jobs.mapper'
 import type { JobSpec } from '@/api/jobs/jobs.types'
+import type { NotificationLogsRepository } from '@/api/notificationLogs/notificationLogs.repository'
 import type { TasksRepository } from '@/api/tasks/tasks.repository'
+import { env } from '@/config/env'
+import type { AuditLogsRepository } from '@/database/repository/audit'
 import type { TaskLifecycleService } from '@/domain/taskLifecycle.service'
 import { okResponse } from '@/lib/requestResponse'
 import type { NotificationDispatcher } from '@/notifications/dispatcher'
@@ -30,6 +33,8 @@ export class JobsController {
     private readonly lifecycle: TaskLifecycleService,
     private readonly dispatcher: NotificationDispatcher,
     private readonly runner: JobRunner,
+    private readonly auditRepo: AuditLogsRepository,
+    private readonly notificationLogsRepo: NotificationLogsRepository,
   ) {}
 
   generateInstances = async (_req: Request, _res: Response) => {
@@ -47,5 +52,14 @@ export class JobsController {
   status = async (_req: Request, _res: Response) => {
     const jobRuns = await this.runner.status()
     return okResponse(toJobRunStatusDTOs(jobRuns))
+  }
+
+  // added for cost savings on DB instances to use them for free
+  cleanup = async (_req: Request, _res: Response) => {
+    const daysToKeep = env.audit.daysToKeep
+    const auditDeleted = await this.auditRepo.cleanup(daysToKeep)
+    const notificationLogsDeleted = await this.notificationLogsRepo.cleanup(daysToKeep)
+    const deletedRowsCount = auditDeleted + notificationLogsDeleted
+    return okResponse([], { crud: { deletedRowsCount } })
   }
 }

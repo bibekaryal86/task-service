@@ -27,6 +27,7 @@ const baseSchema = z.object({
   JOBS_BASIC_PASSWORD: z.string('Must include jobs password'),
   JOBS_HEADER_NAME: z.string('Must include jobs header name'),
   JOBS_HEADER_VALUE: z.string('Must include jobs header value'),
+  AUDIT_DATA_TO_KEEP_DAYS: z.coerce.number().int().positive(),
 })
 
 const sandboxEnvSchema = z.object({
@@ -167,5 +168,8 @@ export const env = Object.freeze({
     basicPassword: config.JOBS_BASIC_PASSWORD,
     headerName: config.JOBS_HEADER_NAME,
     headerValue: config.JOBS_HEADER_VALUE,
+  },
+  audit: {
+    daysToKeep: config.AUDIT_DATA_TO_KEEP_DAYS,
   },
 })
