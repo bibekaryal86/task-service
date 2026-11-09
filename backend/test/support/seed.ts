@@ -21,6 +21,28 @@ export const seedTask = (assignedTo: string, title = 'Task') =>
     [title, assignedTo],
   )
 
+export const seedScheduledTask = ({
+  assignedTo,
+  recurrence,
+  startDate,
+  title = 'Task',
+  isActive = true,
+  endDate = null,
+}: {
+  assignedTo?: string
+  recurrence?: string
+  startDate?: string
+  title?: string
+  isActive?: boolean
+  endDate?: string | null
+}) =>
+  insertReturningId(
+    `INSERT INTO tasks (title, assigned_to, recurrence, start_date, is_active, end_date)
+     VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id`,
+    [title, assignedTo, recurrence, startDate, isActive, endDate],
+  )
+
 // original_assigned_to is overwritten by the validate trigger; the due date must be inside the task window
 export const seedInstance = (taskId: string, assignedTo: string, dueDate = '2026-03-10T09:00:00Z') =>
   insertReturningId(
@@ -30,10 +52,10 @@ export const seedInstance = (taskId: string, assignedTo: string, dueDate = '2026
   )
 
 // (task_id, lead_time, send_time) is unique, so use a different lead time per config of one task
-export const seedConfig = (taskId: string, leadTime = '0 seconds') =>
+export const seedConfig = (taskId: string, leadTime = '0 seconds', sendTime = '23:59:59') =>
   insertReturningId(
-    `INSERT INTO notification_configs (task_id, lead_time, send_time) VALUES ($1, $2::interval, '08:00:00') RETURNING id`,
-    [taskId, leadTime],
+    `INSERT INTO notification_configs (task_id, lead_time, send_time) VALUES ($1, $2::interval, $3) RETURNING id`,
+    [taskId, leadTime, sendTime],
   )
 
 // (task_id, position) is unique per task

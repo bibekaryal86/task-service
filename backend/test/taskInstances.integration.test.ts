@@ -1,5 +1,4 @@
 import type { Express } from 'express'
-import nock from 'nock'
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -10,6 +9,7 @@ import {
   readAuditRows,
   resetTestDatabase,
 } from './support/database'
+import { outbox, stubNotificationService } from './support/notification'
 import {
   authenticated,
   restoreAuthService,
@@ -25,30 +25,6 @@ vi.mock('@/database/drizzle', async () => {
     db: getTestDatabase(),
     isDbReady: async () => true,
   }
-})
-
-// Replaces only the email provider adapter, so manual reminders run for real (throttle, log rows, error mapping)
-// without any network call. The sender decides per test whether the "provider" accepts or refuses.
-type EmailRequest = { subject: string; htmlBody: string; textBody: string; recipients: { to: string[] } }
-// What the stubbed notification service received, and how it answers
-const outbox = { sent: [] as EmailRequest[], status: 200, body: 'accepted' }
-
-function stubNotificationService() {
-  const endpoint = new URL(process.env.NOTIFICATION_API_URL ?? '')
-
-  const scope = nock(endpoint.origin).persist()
-  scope.on('request', (_req: unknown, _interceptor: unknown, body: string) => {
-    if (outbox.status < 400) outbox.sent.push(JSON.parse(body) as EmailRequest)
-  })
-  scope.post(endpoint.pathname).reply(() => {
-    return [outbox.status, outbox.body] as [number, string]
-  })
-}
-
-nock.emitter.on('no match', (_req: unknown) => {
-  // const r = req as { method?: string; hostname?: string; host?: string; path?: string }
-  // const host = r.hostname ?? r.host ?? ''
-  // if (!/(127\.0\.0\.1|localhost)/.test(host)) console.error('[notify-debug] no match', r.method, host, r.path)
 })
 
 const ACTOR_ID = '1' // profile id returned by the stubbed auth service
