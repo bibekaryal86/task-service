@@ -28,13 +28,7 @@ import {
   seedTaskItem,
 } from './support/seed'
 
-// The job endpoints are protected by basic auth plus a secret header. Defaults are used only when the
-// environment does not already define them. Credentials are read back from the app's env in beforeAll.
-vi.hoisted(() => {
-  process.env.JOBS_BASIC_USER ??= 'scheduler'
-  process.env.JOBS_BASIC_PASSWORD ??= 'integration-test-password-1234567890'
-  process.env.JOBS_HEADER_VALUE ??= 'integration-test-header-value-1234567890'
-})
+import { env } from '@/config/env'
 
 vi.mock('@/database/drizzle', async () => {
   const { getTestDatabase } = await import('./support/database')
@@ -91,13 +85,13 @@ describe('jobs HTTP integration', () => {
     await initializeTestDatabase()
 
     creds = {
-      user: process.env.JOBS_BASIC_USER as string,
-      pass: process.env.JOBS_BASIC_PASSWORD as string,
-      headerName: process.env.JOBS_HEADER_NAME as string,
-      headerValue: process.env.JOBS_HEADER_VALUE as string,
+      user: env.jobs.basicUser,
+      pass: env.jobs.basicPassword,
+      headerName: env.jobs.headerName,
+      headerValue: env.jobs.headerValue,
     }
 
-    keepDays = process.env.AUDIT_DATA_TO_KEEP_DAYS as unknown as number
+    keepDays = env.audit.daysToKeep
 
     const { createApp } = await import('../src/app')
     workerApp = await createApp(false)

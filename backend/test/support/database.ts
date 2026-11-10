@@ -4,12 +4,14 @@ import { PGlite } from '@electric-sql/pglite'
 import { citext } from '@electric-sql/pglite/contrib/citext'
 import { drizzle } from 'drizzle-orm/pglite'
 
+import { env } from '@/config/env'
+
 let pg: PGlite | undefined
 let database: ReturnType<typeof drizzle> | undefined
 
 export async function initializeTestDatabase(): Promise<void> {
   pg = await PGlite.create({ extensions: { citext } })
-  await pg.exec(`CREATE SCHEMA ${process.env.PGSCHEMA_PROD}; SET search_path TO ${process.env.PGSCHEMA_PROD}, public`)
+  await pg.exec(`CREATE SCHEMA ${env.pg.schema}; SET search_path TO ${env.pg.schema}, public`)
 
   const schema = await import('../../src/database/schema')
   database = drizzle(pg, { schema })
@@ -33,7 +35,7 @@ export function getTestDatabase(): ReturnType<typeof drizzle> {
 export async function resetTestDatabase(): Promise<void> {
   if (!pg) throw new Error('Test database has not been initialized')
   const { rows } = await pg.query<{ tablename: string }>('SELECT tablename FROM pg_tables WHERE schemaname = $1', [
-    process.env.PGSCHEMA_PROD,
+    env.pg.schema,
   ])
   if (rows.length === 0) return
   await pg.exec(`TRUNCATE TABLE ${rows.map((r) => `"${r.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`)

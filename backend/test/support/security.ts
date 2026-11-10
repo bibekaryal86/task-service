@@ -4,6 +4,7 @@ import request from 'supertest'
 
 import { ACTOR_ID } from './constants'
 
+import { env } from '@/config/env'
 import type { AuthToken } from '@/lib/authsvc'
 
 // Header and payload are fixed (exp far in the future). The third segment identifies the test user.
@@ -52,7 +53,7 @@ export function tokenWithPermissionNames(...permissionNames: string[]) {
  * Outbound calls to anything except localhost (supertest) fail loudly.
  */
 export function stubAuthService() {
-  const base = process.env.AUTH_API_BASE_URL
+  const base = env.auth.apiBaseUrl
   if (!base) throw new Error('AUTH_API_BASE_URL must be set in the test environment')
 
   nock.cleanAll()

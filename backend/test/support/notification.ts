@@ -1,5 +1,7 @@
 import nock from 'nock'
 
+import { env } from '@/config/env'
+
 export type EmailRequest = {
   subject: string
   htmlBody: string
@@ -22,7 +24,7 @@ export function resetOutbox() {
  * Needs NOTIFICATION_API_URL in the test environment, and notifications enabled, or the real sender never calls out.
  */
 export function stubNotificationService() {
-  const url = process.env.NOTIFICATION_API_URL
+  const url = env.notification.apiUrl
   if (!url) throw new Error('NOTIFICATION_API_URL must be set in the test environment')
   const endpoint = new URL(url)
 
