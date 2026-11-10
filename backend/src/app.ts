@@ -53,13 +53,12 @@ export async function createApp(isServer: boolean): Promise<Express> {
   if (isServer) {
     app.use('/api', requireAuth)
     app.use('/api/v1', v1Router)
-
-    await mountDocs(app)
   } else {
-    app.use('/jobs', requireBasicAuth)
-    app.use('/jobs/v1', workerRouter)
+    app.use('/job', requireBasicAuth)
+    app.use('/job/v1', workerRouter)
   }
 
+  await mountDocs(app, isServer)
   app.use(notFound)
   app.use(errorHandler)
 

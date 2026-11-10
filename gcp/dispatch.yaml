@@ -9,7 +9,7 @@ dispatch:
     service: backend
   - url: "*/openapi.json"
     service: backend
-  - url: "*/jobs/*"
+  - url: "*/job/*"
     service: worker
   - url: "*/*"
     service: default

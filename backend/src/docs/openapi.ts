@@ -32,17 +32,25 @@ import {
   TaskInstanceCompleteSchema,
   TaskInstanceNotesSchema,
   TaskInstanceNotifySchema,
+  JobRunOutcomeDtoSchema,
+  JobRunStatusDtoSchema,
 } from 'task-service-common'
 import { z } from 'zod'
 
 extendZodWithOpenApi(z)
 
-const registry = new OpenAPIRegistry()
+const serverRegistry = new OpenAPIRegistry()
+const workerRegistry = new OpenAPIRegistry()
 
-registry.registerComponent('securitySchemes', 'bearerAuth', {
+serverRegistry.registerComponent('securitySchemes', 'bearerAuth', {
   type: 'http',
   scheme: 'bearer',
   bearerFormat: 'JWT',
+})
+
+workerRegistry.registerComponent('securitySchemes', 'basicAuth', {
+  type: 'http',
+  scheme: 'basic',
 })
 
 const Metadata = z.object(ResponseMetadataSchema.shape).openapi('Metadata')
@@ -105,10 +113,20 @@ const TaskInstance = z.object(TaskInstanceDtoSchema.shape).openapi('TaskInstance
 const TaskInstanceItem = z.object(TaskInstanceItemDtoSchema.shape).openapi('TaskInstanceItem')
 const NotificationLog = z.object(NotificationLogDtoSchema.shape).openapi('NotificationLog')
 const NotificationConfig = z.object(NotificationConfigDtoSchema.shape).openapi('NotificationConfig')
+const JobRunOutcome = z.object(JobRunOutcomeDtoSchema.shape).openapi('JobRunOutcome')
+const JobRunStatus = z.object(JobRunStatusDtoSchema.shape).openapi('JobRunStatus')
 
-const registerPath = registry.registerPath.bind(registry)
-registry.registerPath = (path) =>
-  registerPath({
+const serverRegisterPath = serverRegistry.registerPath.bind(serverRegistry)
+const workerRegisterPath = workerRegistry.registerPath.bind(workerRegistry)
+
+serverRegistry.registerPath = (path) =>
+  serverRegisterPath({
+    ...path,
+    responses: { ...httpErrorResponses, ...path.responses },
+  })
+
+workerRegistry.registerPath = (path) =>
+  workerRegisterPath({
     ...path,
     responses: { ...httpErrorResponses, ...path.responses },
   })
@@ -118,10 +136,11 @@ const PingResponse = z
     ping: z.string().default('successful'),
     isDbReady: z.boolean(),
     uptime: z.number(),
+    isServer: z.boolean(),
   })
   .openapi('PingResponse')
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'get',
   path: '/api/tests/ping',
   tags: ['Health'],
@@ -131,7 +150,17 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+workerRegistry.registerPath({
+  method: 'get',
+  path: '/api/tests/ping',
+  tags: ['Health'],
+  responses: {
+    200: { description: 'Health check', content: json(PingResponse) },
+    500: InternalError,
+  },
+})
+
+serverRegistry.registerPath({
   method: 'post',
   path: '/api/v1/members',
   tags: ['Members'],
@@ -143,7 +172,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'get',
   path: '/api/v1/members',
   tags: ['Members'],
@@ -154,7 +183,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'get',
   path: '/api/v1/members/{id}',
   tags: ['Members'],
@@ -167,7 +196,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'patch',
   path: '/api/v1/members/{id}',
   tags: ['Members'],
@@ -180,7 +209,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'delete',
   path: '/api/v1/members/{id}',
   tags: ['Members'],
@@ -192,7 +221,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'post',
   path: '/api/v1/tasks',
   tags: ['Tasks'],
@@ -204,7 +233,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'get',
   path: '/api/v1/tasks',
   tags: ['Tasks'],
@@ -215,7 +244,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'get',
   path: '/api/v1/tasks/{id}',
   tags: ['Tasks'],
@@ -234,7 +263,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'patch',
   path: '/api/v1/tasks/{id}',
   tags: ['Tasks'],
@@ -247,7 +276,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'delete',
   path: '/api/v1/tasks/{id}',
   tags: ['Tasks'],
@@ -259,7 +288,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'post',
   path: '/api/v1/tasks/{taskId}/items',
   tags: ['Task Items'],
@@ -271,7 +300,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'get',
   path: '/api/v1/tasks/{taskId}/items',
   tags: ['Task Items'],
@@ -289,7 +318,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'patch',
   path: '/api/v1/tasks/{taskId}/items/{itemId}',
   tags: ['Task Items'],
@@ -302,7 +331,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'delete',
   path: '/api/v1/tasks/{taskId}/items/{itemId}',
   tags: ['Task Items'],
@@ -314,7 +343,58 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
+  method: 'post',
+  path: '/api/v1/tasks/{taskId}/notification-configs',
+  tags: ['Notification Configs'],
+  request: { params: TaskIdParamSchema, body: body(NotificationConfigCreateSchema) },
+  responses: {
+    200: { description: 'Created', content: json(apiCrudResponse(NotificationConfig, 'insertedRowsCount')) },
+    400: BadRequest,
+    404: NotFound,
+    500: InternalError,
+  },
+})
+
+serverRegistry.registerPath({
+  method: 'get',
+  path: '/api/v1/tasks/{taskId}/notification-configs',
+  tags: ['Notification Configs'],
+  request: { params: TaskIdParamSchema },
+  responses: {
+    200: { description: 'Notification configs for task', content: json(apiResponse(NotificationConfig)) },
+    400: BadRequest,
+    404: NotFound,
+    500: InternalError,
+  },
+})
+
+serverRegistry.registerPath({
+  method: 'patch',
+  path: '/api/v1/tasks/{taskId}/notification-configs/{configId}',
+  tags: ['Notification Configs'],
+  request: { params: NotificationConfigParamsSchema, body: body(NotificationConfigUpdateSchema) },
+  responses: {
+    200: { description: 'Updated', content: json(apiCrudResponse(NotificationConfig, 'updatedRowsCount')) },
+    400: BadRequest,
+    404: NotFound,
+    500: InternalError,
+  },
+})
+
+serverRegistry.registerPath({
+  method: 'delete',
+  path: '/api/v1/tasks/{taskId}/notification-configs/{configId}',
+  tags: ['Notification Configs'],
+  request: { params: NotificationConfigParamsSchema },
+  responses: {
+    200: { description: 'Deleted', content: json(apiCrudResponse(z.unknown(), 'deletedRowsCount')) },
+    404: NotFound,
+    500: InternalError,
+  },
+})
+
+serverRegistry.registerPath({
   method: 'post',
   path: '/api/v1/task-instances',
   tags: ['Task Instances'],
@@ -327,7 +407,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'get',
   path: '/api/v1/task-instances',
   tags: ['Task Instances'],
@@ -338,7 +418,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'get',
   path: '/api/v1/task-instances/{id}',
   tags: ['Task Instances'],
@@ -357,7 +437,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'patch',
   path: '/api/v1/task-instances/{id}',
   tags: ['Task Instances'],
@@ -370,7 +450,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'patch',
   path: '/api/v1/task-instances/{id}/complete',
   tags: ['Task Instances'],
@@ -383,7 +463,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'patch',
   path: '/api/v1/task-instances/{id}/skip',
   tags: ['Task Instances'],
@@ -396,7 +476,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'patch',
   path: '/api/v1/task-instances/{id}/reopen',
   tags: ['Task Instances'],
@@ -409,7 +489,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'delete',
   path: '/api/v1/task-instances/{id}',
   tags: ['Task Instances'],
@@ -421,8 +501,8 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
-  method: 'patch',
+serverRegistry.registerPath({
+  method: 'post',
   path: '/api/v1/task-instances/{id}/notify',
   tags: ['Task Instances'],
   request: { params: IdParamSchema, body: body(TaskInstanceNotifySchema) },
@@ -434,7 +514,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'get',
   path: '/api/v1/task-instances/{instanceId}/items',
   tags: ['Task Instance Items'],
@@ -447,7 +527,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'patch',
   path: '/api/v1/task-instances/{instanceId}/items/{itemId}',
   tags: ['Task Instance Items'],
@@ -460,7 +540,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'patch',
   path: '/api/v1/task-instances/{instanceId}/items/{itemId}/complete',
   tags: ['Task Instance Items'],
@@ -473,7 +553,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'patch',
   path: '/api/v1/task-instances/{instanceId}/items/{itemId}/reopen',
   tags: ['Task Instance Items'],
@@ -486,58 +566,7 @@ registry.registerPath({
   },
 })
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/v1/tasks/{taskId}/notification-configs',
-  tags: ['Notification Configs'],
-  request: { params: TaskIdParamSchema, body: body(NotificationConfigCreateSchema) },
-  responses: {
-    200: { description: 'Created', content: json(apiCrudResponse(NotificationConfig, 'insertedRowsCount')) },
-    400: BadRequest,
-    404: NotFound,
-    500: InternalError,
-  },
-})
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/v1/tasks/{taskId}/notification-configs',
-  tags: ['Notification Configs'],
-  request: { params: TaskIdParamSchema },
-  responses: {
-    200: { description: 'Notification configs for task', content: json(apiResponse(NotificationConfig)) },
-    400: BadRequest,
-    404: NotFound,
-    500: InternalError,
-  },
-})
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/v1/tasks/{taskId}/notification-configs/{configId}',
-  tags: ['Notification Configs'],
-  request: { params: NotificationConfigParamsSchema, body: body(NotificationConfigUpdateSchema) },
-  responses: {
-    200: { description: 'Updated', content: json(apiCrudResponse(NotificationConfig, 'updatedRowsCount')) },
-    400: BadRequest,
-    404: NotFound,
-    500: InternalError,
-  },
-})
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/v1/tasks/{taskId}/notification-configs/{configId}',
-  tags: ['Notification Configs'],
-  request: { params: NotificationConfigParamsSchema },
-  responses: {
-    200: { description: 'Deleted', content: json(apiCrudResponse(z.unknown(), 'deletedRowsCount')) },
-    404: NotFound,
-    500: InternalError,
-  },
-})
-
-registry.registerPath({
+serverRegistry.registerPath({
   method: 'get',
   path: '/api/v1/notification-logs',
   tags: ['Notification Logs'],
@@ -548,7 +577,50 @@ registry.registerPath({
   },
 })
 
-export const openApiDocument = new OpenApiGeneratorV31(registry.definitions).generateDocument({
-  openapi: '3.1.0',
-  info: { title: 'Task Service API', version: '1.0.0' },
+workerRegistry.registerPath({
+  method: 'get',
+  path: '/job/v1/generate-instances',
+  tags: ['Jobs'],
+  responses: {
+    200: { description: 'Generate Instances', content: json(apiResponse(JobRunOutcome)) },
+    500: InternalError,
+  },
 })
+
+workerRegistry.registerPath({
+  method: 'get',
+  path: '/job/v1/send-notifications',
+  tags: ['Jobs'],
+  responses: {
+    200: { description: 'Send Notifications', content: json(apiResponse(JobRunOutcome)) },
+    500: InternalError,
+  },
+})
+
+workerRegistry.registerPath({
+  method: 'get',
+  path: '/job/v1/status',
+  tags: ['Jobs'],
+  responses: {
+    200: { description: 'Job Runs', content: json(apiResponse(JobRunStatus)) },
+    500: InternalError,
+  },
+})
+
+workerRegistry.registerPath({
+  method: 'get',
+  path: '/job/v1/cleanup',
+  tags: ['Jobs'],
+  responses: {
+    200: { description: 'Cleanup', content: json(apiCrudResponse(z.unknown(), 'deletedRowsCount')) },
+    500: InternalError,
+  },
+})
+
+export const openApiDocument = (isServer: boolean) => {
+  const registryDefinitions = isServer ? serverRegistry.definitions : workerRegistry.definitions
+  return new OpenApiGeneratorV31(registryDefinitions).generateDocument({
+    openapi: '3.1.0',
+    info: { title: `Task Service API ${isServer ? 'Server' : 'Worker'}`, version: '1.0.0' },
+  })
+}

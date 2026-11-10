@@ -116,7 +116,7 @@ describe('jobs HTTP integration', () => {
     [creds.headerName]: creds.headerValue,
   })
   const job = (path: string, headers: Record<string, string> = goodHeaders()) =>
-    request(workerApp).get(`/jobs/v1/${path}`).set(headers)
+    request(workerApp).get(`/job/v1/${path}`).set(headers)
 
   /** Makes the job eligible again, as if its minimum gap had passed. */
   const makeDue = (name: string) =>
@@ -1280,7 +1280,7 @@ describe('jobs HTTP integration', () => {
       it.each(['post', 'put', 'delete'] as const)('does not delete anything on %s', async (method) => {
         await seedAudit(old())
 
-        await request(workerApp)[method]('/jobs/cleanup').set(goodHeaders()).expect(404)
+        await request(workerApp)[method]('/job/cleanup').set(goodHeaders()).expect(404)
 
         expect(await markedAudit()).toBe(1)
       })
@@ -1288,7 +1288,7 @@ describe('jobs HTTP integration', () => {
       it('is not served by the API app', async () => {
         await seedAudit(old())
 
-        await request(serverApp).get('/jobs/cleanup').set(goodHeaders()).expect(404)
+        await request(serverApp).get('/job/cleanup').set(goodHeaders()).expect(404)
 
         expect(await markedAudit()).toBe(1)
       })
@@ -1364,7 +1364,7 @@ describe('jobs HTTP integration', () => {
 
     it('does not accept an API bearer token', async () => {
       const token = tokenWithPermissionNames('TASKSVC_TASK_READ')
-      await request(workerApp).get(`/jobs/v1/${JOBS.send.name}`).set('Authorization', `Bearer ${token}`).expect(401)
+      await request(workerApp).get(`/job/v1/${JOBS.send.name}`).set('Authorization', `Bearer ${token}`).expect(401)
     })
 
     it('answers 401 for an unknown job without credentials, and 404 with them', async () => {
@@ -1373,8 +1373,8 @@ describe('jobs HTTP integration', () => {
     })
 
     it('supports GET only', async () => {
-      await request(workerApp).post(`/jobs/v1/${JOBS.send.name}`).set(goodHeaders()).expect(404)
-      await request(workerApp).delete(`/jobs/v1/${JOBS.send.name}`).set(goodHeaders()).expect(404)
+      await request(workerApp).post(`/job/v1/${JOBS.send.name}`).set(goodHeaders()).expect(404)
+      await request(workerApp).delete(`/job/v1/${JOBS.send.name}`).set(goodHeaders()).expect(404)
       expect(await jobRow(JOBS.send.name)).toBeNull()
     })
 
@@ -1392,8 +1392,8 @@ describe('jobs HTTP integration', () => {
     })
 
     it('does not serve the job endpoints from the API', async () => {
-      await request(serverApp).get(`/jobs/v1/${JOBS.send.name}`).set(goodHeaders()).expect(404)
-      await request(serverApp).get('/jobs/v1/status').set(goodHeaders()).expect(404)
+      await request(serverApp).get(`/job/v1/${JOBS.send.name}`).set(goodHeaders()).expect(404)
+      await request(serverApp).get('/job/v1/status').set(goodHeaders()).expect(404)
       expect(await jobRow(JOBS.send.name)).toBeNull()
     })
 
@@ -1405,7 +1405,7 @@ describe('jobs HTTP integration', () => {
     it('does not authenticate the job endpoints through the auth service', async () => {
       // the invalid token would be refused by the auth service, but the worker never asks it
       await request(workerApp)
-        .get(`/jobs/v1/${JOBS.send.name}`)
+        .get(`/job/v1/${JOBS.send.name}`)
         .set({ ...goodHeaders(), 'x-unused': testAuthTokens.invalid })
         .expect(200)
     })
