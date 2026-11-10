@@ -29,7 +29,7 @@ export class JobRunner {
     }
   }
 
-  async status(): Promise<JobRunStatus[]> {
+  async jobRunStatus(): Promise<JobRunStatus[]> {
     const res = await this.database.execute<JobRunStatus>(sql`
       SELECT name,
              status,

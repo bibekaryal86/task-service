@@ -50,7 +50,7 @@ export class JobsController {
   }
 
   status = async (_req: Request, _res: Response) => {
-    const jobRuns = await this.runner.status()
+    const jobRuns = await this.runner.jobRunStatus()
     return okResponse(toJobRunStatusDTOs(jobRuns))
   }
 
