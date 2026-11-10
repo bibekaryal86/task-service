@@ -83,6 +83,7 @@ describe('jobs HTTP integration', () => {
   let workerApp: Express
   let serverApp: Express
   let creds: { user: string; pass: string; headerName: string; headerValue: string }
+  let keepDays: number
 
   beforeAll(async () => {
     stubAuthService()
@@ -95,6 +96,8 @@ describe('jobs HTTP integration', () => {
       headerName: process.env.JOBS_HEADER_NAME as string,
       headerValue: process.env.JOBS_HEADER_VALUE as string,
     }
+
+    keepDays = process.env.AUDIT_DATA_TO_KEEP_DAYS as unknown as number
 
     const { createApp } = await import('../src/app')
     workerApp = await createApp(false)
@@ -1076,10 +1079,232 @@ describe('jobs HTTP integration', () => {
     })
   })
 
+  describe('cleanup', () => {
+    beforeAll(() => {
+      if (!(keepDays >= 1)) throw new Error(`env.audit.daysToKeep must be at least 1 for these tests, got ${keepDays}`)
+    })
+
+    // Margins of two hours on both sides, because the cutoff is computed when the request arrives
+    const keepMs = () => keepDays * DAY
+    const old = () => at(-(keepMs() + 2 * HOUR)).toISOString() // just outside the retention window
+    const recent = () => at(-(keepMs() - 2 * HOUR)).toISOString() // just inside it
+
+    const cleanup = (headers: Record<string, string> = goodHeaders()) => job('cleanup', headers)
+    const deletedCount = (res: { body: { metadata: { responseCrudInfo: { deletedRowsCount: number } } } }) =>
+      res.body.metadata.responseCrudInfo.deletedRowsCount
+
+    // Synthetic audit rows get their own table name, so the rows the real triggers write never interfere
+    const seedAudit = (changedAt: string, action: 'INSERT' | 'UPDATE' | 'DELETE' = 'UPDATE') =>
+      queryTestDatabase(
+        `INSERT INTO audit_logs (table_name, record_id, action, changed_at) VALUES ('cleanup_test', 1, $1, $2)`,
+        [action, changedAt],
+      )
+    const markedAudit = () => count(`SELECT count(*)::int AS n FROM audit_logs WHERE table_name = 'cleanup_test'`)
+    const allLogs = () => count('SELECT count(*)::int AS n FROM notification_logs')
+
+    async function seedLogParent() {
+      const member = await seedMember(1)
+      const task = await seedScheduledTask({ assignedTo: member })
+      const instance = await seedInstance(task, member)
+      return { taskId: task, instanceId: instance, recipientId: member }
+    }
+    type LogParent = Awaited<ReturnType<typeof seedLogParent>>
+    const seedLogAt = (
+      parent: LogParent,
+      sentAt: string,
+      status: 'pending' | 'sent' | 'failed' | 'cancelled' = 'sent',
+    ) => seedLog({ ...parent, type: 'manual', status, sentAt })
+
+    it('deletes old audit rows and old notification logs, keeps the rest, and reports the total', async () => {
+      const parent = await seedLogParent()
+      for (let i = 0; i < 3; i++) await seedAudit(old())
+      for (let i = 0; i < 2; i++) await seedAudit(recent())
+      for (let i = 0; i < 4; i++) await seedLogAt(parent, old())
+      await seedLogAt(parent, recent())
+      await seedLogAt(parent, at(-MIN).toISOString())
+
+      const res = await cleanup().expect(200)
+
+      expect(res.body.data).toEqual([])
+      expect(deletedCount(res)).toBe(3 + 4)
+      expect(await markedAudit()).toBe(2)
+      expect(await allLogs()).toBe(2)
+    })
+
+    it.each(['audit_logs', 'notification_logs'] as const)(
+      '%s: keeps a row just inside the retention window and deletes one just outside it',
+      async (table) => {
+        const parent = await seedLogParent()
+        if (table === 'audit_logs') {
+          await seedAudit(recent())
+          await seedAudit(old())
+        } else {
+          await seedLogAt(parent, recent())
+          await seedLogAt(parent, old())
+        }
+
+        const res = await cleanup().expect(200)
+
+        expect(deletedCount(res)).toBe(1)
+        const left = await queryTestDatabase<{ t: Date | string }>(
+          table === 'audit_logs'
+            ? `SELECT changed_at AS t FROM audit_logs WHERE table_name = 'cleanup_test'`
+            : 'SELECT sent_at AS t FROM notification_logs',
+        )
+        expect(left).toHaveLength(1)
+        expect(new Date(only(left, 0).t).getTime()).toBeGreaterThan(Date.now() - keepMs()) // the recent one stayed
+      },
+    )
+
+    it('deletes old rows whatever their action, status or type', async () => {
+      const parent = await seedLogParent()
+      for (const action of ['INSERT', 'UPDATE', 'DELETE'] as const) await seedAudit(old(), action)
+      for (const status of ['pending', 'sent', 'failed', 'cancelled'] as const) {
+        await seedLogAt(parent, old(), status)
+      }
+      const config = await seedConfig(parent.taskId, '1 day')
+      await seedLog({ ...parent, type: 'automatic', configId: config, status: 'sent', sentAt: old() })
+
+      const res = await cleanup().expect(200)
+
+      expect(deletedCount(res)).toBe(3 + 5)
+      expect(await markedAudit()).toBe(0)
+      expect(await allLogs()).toBe(0)
+    })
+
+    it('deletes in bulk and counts every row', async () => {
+      const parent = await seedLogParent()
+      await queryTestDatabase(
+        `INSERT INTO audit_logs (table_name, record_id, action, changed_at)
+       SELECT 'cleanup_test', g, 'UPDATE'::audit_action, $1::timestamptz FROM generate_series(1, 300) AS g`,
+        [old()],
+      )
+      for (let i = 0; i < 3; i++) await seedLogAt(parent, old())
+
+      const res = await cleanup().expect(200)
+
+      expect(deletedCount(res)).toBe(303)
+      expect(await markedAudit()).toBe(0)
+      expect(await allLogs()).toBe(0)
+    })
+
+    it('reports zero when there is nothing to delete', async () => {
+      const empty = await cleanup().expect(200)
+      expect(deletedCount(empty)).toBe(0)
+
+      await seedAudit(recent())
+      const onlyRecent = await cleanup().expect(200)
+      expect(deletedCount(onlyRecent)).toBe(0)
+      expect(await markedAudit()).toBe(1)
+    })
+
+    it('can be called again: the second call deletes nothing more', async () => {
+      await seedAudit(old())
+      await seedAudit(recent())
+
+      const first = await cleanup().expect(200)
+      const second = await cleanup().expect(200) // not held back by a minimum gap
+
+      expect(deletedCount(first)).toBe(1)
+      expect(deletedCount(second)).toBe(0)
+      expect(await markedAudit()).toBe(1)
+    })
+
+    it('cleans each table independently', async () => {
+      const parent = await seedLogParent()
+      await seedAudit(old())
+      await seedLogAt(parent, recent())
+
+      const onlyAudit = await cleanup().expect(200)
+      expect(deletedCount(onlyAudit)).toBe(1)
+      expect(await allLogs()).toBe(1)
+
+      await seedLogAt(parent, old())
+      await seedAudit(recent())
+
+      const onlyLogs = await cleanup().expect(200)
+      expect(deletedCount(onlyLogs)).toBe(1)
+      expect(await markedAudit()).toBe(1)
+    })
+
+    it('leaves every other table, the job records and the recent audit trail alone', async () => {
+      const member = await seedMember(1)
+      const task = await seedScheduledTask({ assignedTo: member })
+      await seedTaskItem(task, 'A', 1)
+      await seedInstance(task, member)
+      await seedConfig(task, '1 day')
+      await job(JOBS.send.name).expect(200) // creates a job record
+      await seedAudit(old())
+
+      const tables = ['members', 'tasks', 'task_items', 'task_instances', 'notification_configs', 'job_runs']
+      const sizes = () => Promise.all(tables.map((t) => count(`SELECT count(*)::int AS n FROM ${t}`)))
+      const written = () => count(`SELECT count(*)::int AS n FROM audit_logs WHERE table_name <> 'cleanup_test'`)
+      const sizesBefore = await sizes()
+      const writtenBefore = await written()
+      expect(writtenBefore).toBeGreaterThan(0) // the triggers wrote rows for the data above
+
+      await cleanup().expect(200)
+
+      expect(await sizes()).toEqual(sizesBefore)
+      expect(await written()).toBe(writtenBefore)
+    })
+
+    it('finishes the cleanup on a retry after a failure, without leaking the cause', async () => {
+      const parent = await seedLogParent()
+      await seedAudit(old())
+      await seedAudit(recent())
+      await seedLogAt(parent, old())
+      await seedLogAt(parent, recent())
+
+      const failed = await withTableMissing('notification_logs', () => cleanup())
+      expect(failed.status).toBe(500)
+      expect(JSON.stringify(failed.body)).not.toContain('notification_logs')
+
+      await cleanup().expect(200) // nothing is held back after a failure
+
+      expect(await markedAudit()).toBe(1) // only the recent audit row is left
+      expect(await allLogs()).toBe(1) // only the recent log is left
+    })
+
+    describe('as a destructive endpoint', () => {
+      it.each<[string, () => Record<string, string>]>([
+        ['no credentials', () => ({})],
+        ['basic auth only', () => ({ Authorization: basic(creds.user, creds.pass) })],
+        ['the secret header only', () => ({ [creds.headerName]: creds.headerValue })],
+        ['a wrong password', () => ({ ...goodHeaders(), Authorization: basic(creds.user, `${creds.pass}x`) })],
+      ])('deletes nothing for %s', async (_label, headers) => {
+        const parent = await seedLogParent()
+        await seedAudit(old())
+        await seedLogAt(parent, old())
+
+        await cleanup(headers()).expect(401)
+
+        expect(await markedAudit()).toBe(1)
+        expect(await allLogs()).toBe(1)
+      })
+
+      it.each(['post', 'put', 'delete'] as const)('does not delete anything on %s', async (method) => {
+        await seedAudit(old())
+
+        await request(workerApp)[method]('/jobs/cleanup').set(goodHeaders()).expect(404)
+
+        expect(await markedAudit()).toBe(1)
+      })
+
+      it('is not served by the API app', async () => {
+        await seedAudit(old())
+
+        await request(serverApp).get('/jobs/cleanup').set(goodHeaders()).expect(404)
+
+        expect(await markedAudit()).toBe(1)
+      })
+    })
+  })
+
   // =========================================================================================
 
   describe('security', () => {
-    const routes = [JOBS.generate.name, JOBS.send.name, 'status']
+    const routes = [JOBS.generate.name, JOBS.send.name, 'status', 'cleanup']
 
     const wrong: [string, () => Record<string, string>][] = [
       ['no credentials', () => ({})],
