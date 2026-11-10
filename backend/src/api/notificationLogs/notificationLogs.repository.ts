@@ -54,16 +54,11 @@ export class NotificationLogsRepository {
   }
 
   async cleanup(numberOfDaysOfAuditToKeep: number): Promise<number> {
-    if (!Number.isFinite(numberOfDaysOfAuditToKeep) || numberOfDaysOfAuditToKeep < 0) {
-      throw new RangeError('numberOfDaysOfAuditToKeep must be a non-negative finite number')
-    }
-
     const cutoff = new Date(Date.now() - numberOfDaysOfAuditToKeep * 86_400_000)
     const deleted = await this.database
       .delete(notificationLogs)
       .where(lt(notificationLogs.sentAt, cutoff))
       .returning({ id: notificationLogs.id })
-
     return deleted.length
   }
 }
