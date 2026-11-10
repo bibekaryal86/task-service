@@ -1,4 +1,11 @@
-import type { TaskCreateRequest, TaskDto, TaskUpdateRequest } from 'task-service-common'
+import type {
+  RecurrenceFrequency,
+  TaskCreateRequest,
+  TaskDto,
+  TaskEffort,
+  TaskPriority,
+  TaskUpdateRequest,
+} from 'task-service-common'
 
 import { toNotificationConfigDTOs } from '@/api/notificationConfigs/notificationConfigs.mapper'
 import type { NotificationConfig } from '@/api/notificationConfigs/notificationConfigs.types'
@@ -10,7 +17,7 @@ import type { Task, TaskCreateInput, TaskUpdate } from '@/api/tasks/tasks.types'
 import { toAuditLogsDTO } from '@/database/mapper/audit.mapper'
 import type { AuditLog } from '@/database/schema'
 import type { Profile } from '@/lib/authsvc'
-import { getProfileUser } from '@/utils/common'
+import { getProfileUser, toIsoString, toString } from '@/utils/common'
 
 export const toTaskCreate = (dto: TaskCreateRequest): TaskCreateInput => ({
   title: dto.title.trim(),
@@ -60,22 +67,22 @@ export const toTaskDTO = (
   profiles: Profile[] = [],
   notificationConfigs: NotificationConfig[] = [],
 ): TaskDto => ({
-  id: entity.id.toString(),
+  id: toString(entity.id),
   title: entity.title,
   description: entity.description ?? '',
-  recurrence: entity.recurrence,
-  priority: entity.priority,
-  effort: entity.effort,
+  recurrence: entity.recurrence as RecurrenceFrequency,
+  priority: entity.priority as TaskPriority,
+  effort: entity.effort as TaskEffort,
   taskArea: entity.taskArea,
-  assignedTo: entity.assignedTo.toString(),
-  startDate: entity.startDate.toISOString(),
-  endDate: entity.endDate?.toISOString() ?? null,
+  assignedTo: toString(entity.assignedTo),
+  startDate: toIsoString(entity.startDate),
+  endDate: toIsoString(entity.endDate),
   isActive: entity.isActive,
-  createdAt: entity.createdAt.toISOString(),
-  createdBy: entity.createdBy?.toString() ?? '',
+  createdAt: toIsoString(entity.createdAt),
+  createdBy: toString(entity.createdBy),
   createdByUser: entity.createdBy && profiles.length > 0 ? getProfileUser(entity.createdBy, profiles) : '',
-  updatedAt: entity.updatedAt.toISOString(),
-  updatedBy: entity.updatedBy?.toString() ?? '',
+  updatedAt: toIsoString(entity.updatedAt),
+  updatedBy: toString(entity.updatedBy),
   updatedByUser: entity.updatedBy && profiles.length > 0 ? getProfileUser(entity.updatedBy, profiles) : '',
   history: auditLogs.length > 0 && profiles.length > 0 ? toAuditLogsDTO(auditLogs, profiles) : [],
   taskItems: taskItems.length > 0 ? toTaskItemDTOs(taskItems) : [],

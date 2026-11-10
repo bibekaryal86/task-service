@@ -30,7 +30,20 @@ export class JobRunner {
   }
 
   async status(): Promise<JobRunStatus[]> {
-    const res = await this.database.execute<JobRunStatus>(sql`SELECT * FROM job_runs ORDER BY name`)
+    const res = await this.database.execute<JobRunStatus>(sql`
+      SELECT name,
+             status,
+             next_run_at          AS "nextRunAt",
+             last_started_at      AS "lastStartedAt",
+             last_finished_at     AS "lastFinishedAt",
+             last_success_at      AS "lastSuccessAt",
+             last_duration_ms     AS "lastDurationMs",
+             last_result          AS "lastResult",
+             last_error           AS "lastError",
+             run_count::int       AS "runCount",
+             failure_count::int   AS "failureCount"
+      FROM job_runs
+      ORDER BY name`)
     return res.rows
   }
 

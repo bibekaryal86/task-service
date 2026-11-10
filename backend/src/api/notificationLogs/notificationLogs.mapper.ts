@@ -9,6 +9,7 @@ import { toTaskInstanceDTO } from '@/api/taskInstances/taskInstances.mapper'
 import type { TaskInstance } from '@/api/taskInstances/taskInstances.types'
 import { toTaskDTO } from '@/api/tasks/tasks.mapper'
 import type { Task } from '@/api/tasks/tasks.types'
+import { toIsoString, toString } from '@/utils/common'
 
 export const toNotificationLogDTOs = (entities: NotificationLog[]): NotificationLogDto[] =>
   entities.map((entity) => toNotificationLogDTO(entity))
@@ -20,17 +21,17 @@ export const toNotificationLogDTO = (
   notificationConfigEntity: NotificationConfig | null = null,
   recipientMemberEntity: Member | null = null,
 ): NotificationLogDto => ({
-  id: entity.id.toString(),
-  notificationConfigId: entity.notificationConfigId?.toString() ?? '',
-  taskId: entity.taskId.toString(),
-  taskInstanceId: entity.taskInstanceId.toString(),
-  notificationType: entity.notificationType,
-  recipientMemberId: entity.recipientMemberId.toString(),
-  sentAt: entity.sentAt.toISOString(),
-  status: entity.status,
-  messageDetails: entity.messageDetails,
-  errorDetails: entity.errorDetails,
-  attemptCount: entity.attemptCount,
+  id: toString(entity.id),
+  notificationConfigId: toString(entity.notificationConfigId),
+  taskId: toString(entity.taskId),
+  taskInstanceId: toString(entity.taskInstanceId),
+  notificationType: entity.notificationType as NotificationType,
+  recipientMemberId: toString(entity.recipientMemberId),
+  sentAt: toIsoString(entity.sentAt),
+  status: entity.status as NotificationStatus,
+  messageDetails: entity.messageDetails ?? '',
+  errorDetails: entity.errorDetails ?? '',
+  attemptCount: entity.attemptCount ?? 0,
   task: taskEntity ? toTaskDTO(taskEntity) : null,
   taskInstance: taskInstanceEntity ? toTaskInstanceDTO(taskInstanceEntity) : null,
   notificationConfig: notificationConfigEntity ? toNotificationConfigDTO(notificationConfigEntity) : null,

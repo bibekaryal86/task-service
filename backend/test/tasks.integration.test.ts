@@ -290,7 +290,7 @@ describe('tasks HTTP integration', () => {
         priority: 'medium',
         effort: 'medium',
         taskArea: [],
-        endDate: null,
+        endDate: '',
         isActive: true,
       })
       const id = res.body.data[0].id
@@ -951,7 +951,7 @@ describe('tasks HTTP integration', () => {
 
         const res = await api().patch(taskUrl(task.id)).send({ endDate: null }).expect(200)
 
-        expect(res.body.data[0].endDate).toBeNull()
+        expect(res.body.data[0].endDate).toBe('')
         expect(await instanceIds(task.id)).toHaveLength(13)
       })
 
@@ -969,7 +969,7 @@ describe('tasks HTTP integration', () => {
         // the removal of the untouched instances was rolled back together with the rejected update
         expect(asSet(await instanceIds(task.id))).toEqual(asSet(ids))
         const read = await readTask(task.id).expect(200)
-        expect(read.body.data[0].endDate).toBeNull()
+        expect(read.body.data[0].endDate).toBe('')
       })
 
       it('returns 400 and changes nothing for an end date before the start date', async () => {

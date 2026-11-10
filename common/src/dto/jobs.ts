@@ -12,8 +12,8 @@ export const JobRunStatusDtoSchema = z.object({
   lastDurationMs: z.number().nullable().optional(),
   lastResult: z.record(z.string(), z.unknown()).nullable(),
   lastError: z.string().nullable().optional(),
-  runCount: z.bigint().default(BigInt(0)),
-  failureCount: z.bigint().default(BigInt(0)),
+  runCount: z.number().int().nonnegative().default(0),
+  failureCount: z.number().int().nonnegative().default(0),
 })
 
 export const JobRunOutcomeDtoSchema = z.object({

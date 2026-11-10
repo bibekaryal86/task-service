@@ -8,7 +8,7 @@ import type { Task } from '@/api/tasks/tasks.types'
 import { toAuditLogsDTO } from '@/database/mapper/audit.mapper'
 import type { AuditLog } from '@/database/schema'
 import type { Profile } from '@/lib/authsvc'
-import { getProfileUser } from '@/utils/common'
+import { getProfileUser, toIsoString, toString } from '@/utils/common'
 
 export const toTaskInstanceDTOs = (entities: TaskInstance[]) => entities.map((entity) => toTaskInstanceDTO(entity))
 
@@ -20,22 +20,22 @@ export const toTaskInstanceDTO = (
   taskEntity: Task | null = null,
   now: Date = new Date(),
 ): TaskInstanceDto => ({
-  id: entity.id.toString(),
-  taskId: entity.taskId.toString(),
-  dueDate: entity.dueDate.toISOString(),
-  assignedTo: entity.assignedTo.toString(),
-  status: entity.status,
+  id: toString(entity.id),
+  taskId: toString(entity.taskId),
+  dueDate: toIsoString(entity.dueDate),
+  assignedTo: toString(entity.assignedTo),
+  status: entity.status as TaskInstanceStatus,
   notes: entity.notes ?? '',
   isOverdue: entity.status === 'pending' && entity.dueDate < now,
-  originalDueDate: entity.originalDueDate.toISOString(),
-  originalAssignedTo: entity.originalAssignedTo.toString(),
-  completedBy: entity.completedBy?.toString() ?? '',
-  completedAt: entity.completedAt?.toISOString() ?? '',
-  createdAt: entity.createdAt.toISOString(),
-  createdBy: entity.createdBy?.toString() ?? '',
+  originalDueDate: toIsoString(entity.originalDueDate),
+  originalAssignedTo: toString(entity.originalAssignedTo),
+  completedBy: toString(entity.completedBy),
+  completedAt: toIsoString(entity.completedAt),
+  createdAt: toIsoString(entity.createdAt),
+  createdBy: toString(entity.createdBy),
   createdByUser: entity.createdBy && profiles.length > 0 ? getProfileUser(entity.createdBy, profiles) : '',
-  updatedAt: entity.updatedAt.toISOString(),
-  updatedBy: entity.updatedBy?.toString() ?? '',
+  updatedAt: toIsoString(entity.updatedAt),
+  updatedBy: toString(entity.updatedBy),
   updatedByUser: entity.updatedBy && profiles.length > 0 ? getProfileUser(entity.updatedBy, profiles) : '',
   history: auditLogs.length > 0 && profiles.length > 0 ? toAuditLogsDTO(auditLogs, profiles) : [],
   task: taskEntity ? toTaskDTO(taskEntity) : null,

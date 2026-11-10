@@ -391,7 +391,7 @@ describe('jobs HTTP integration', () => {
         [STATUS.status]: 'successful',
         [STATUS.runCount]: 1,
         [STATUS.failureCount]: 0,
-        [STATUS.lastError]: null,
+        [STATUS.lastError]: '',
       })
       expect(res.body.data[0][STATUS.lastSuccessAt]).toEqual(expect.any(String))
     })
@@ -406,7 +406,7 @@ describe('jobs HTTP integration', () => {
         [STATUS.failureCount]: 1,
       })
       expect(res.body.data[0][STATUS.lastError]).toEqual(expect.any(String))
-      expect(res.body.data[0][STATUS.lastSuccessAt]).toBeNull()
+      expect(res.body.data[0][STATUS.lastSuccessAt]).toBe('')
     })
 
     it('does not run, or change, any job', async () => {

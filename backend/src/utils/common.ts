@@ -14,6 +14,15 @@ export function toInteger(s: string) {
   return BigInt(s)
 }
 
+export const toString = (v: number | bigint | null): string => (v ? v.toString() : '')
+
+export const toIsoString = (v: Date | string | null): string => (v == null ? '' : new Date(v).toISOString())
+
+export const toNumber = (v: number | string | bigint | null): number => (v == null ? 0 : Number(v))
+
+export const toObject = (v: unknown): Record<string, unknown> | null =>
+  v == null ? null : typeof v === 'string' ? (JSON.parse(v) as Record<string, unknown>) : (v as Record<string, unknown>)
+
 export function getProfileUser(id: number, profiles: Profile[]) {
   if (id === SYSTEM_ACTOR_ID) {
     return SYSTEM_ACTOR_NAME
