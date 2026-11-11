@@ -192,8 +192,8 @@ describe('members HTTP integration', () => {
 
     it('returns a member without history by default', async () => {
       const member = await createMember()
+      const res = await readAs(allToken, member.id).expect(200)
 
-      const res = await api(allToken).get(`${memberUrl}/${member.id}`).expect(200)
       expect(res.body.data[0]).toMatchObject({ id: member.id, name: 'Member 1' })
       expect(res.body.data[0].history).toEqual([])
     })
@@ -201,11 +201,7 @@ describe('members HTTP integration', () => {
     describe('history', () => {
       it('includes the history, with resolved user names, for a caller with the audit permission', async () => {
         const member = await createMember()
-
-        const res = await api(auditReaderToken)
-          .get(`${memberUrl}/${member.id}`)
-          .query({ includeHistory: 'true' })
-          .expect(200)
+        const res = await readAs(auditReaderToken, member.id, { includeHistory: 'true' }).expect(200)
 
         expect(res.body.data[0]).toMatchObject({ id: member.id, createdByUser: 'Integration Admin' })
         expect(res.body.data[0].history).toHaveLength(1)
@@ -219,7 +215,7 @@ describe('members HTTP integration', () => {
         await api(allToken).patch(url).send({ timezone: 'America/Chicago' }).expect(200)
         await api(allToken).patch(url).send({ timezone: 'America/Chicago' }).expect(200)
 
-        const res = await authenticated(app, auditReaderToken).get(url).query({ includeHistory: 'true' }).expect(200)
+        const res = await readAs(auditReaderToken, member.id, { includeHistory: 'true' }).expect(200)
         expect(res.body.data[0].history.map((h: { action: string }) => h.action)).toEqual(['UPDATE', 'INSERT'])
       })
 
@@ -227,7 +223,7 @@ describe('members HTTP integration', () => {
         const member = await createMember()
         await api(allToken).patch(`${memberUrl}/${member.id}`).send({ timezone: 'America/Chicago' }).expect(200)
 
-        const res = await api(allToken).get(`${memberUrl}/${member.id}`).query({ includeHistory: 'true' }).expect(200)
+        const res = await readAs(allToken, member.id, { includeHistory: 'true' }).expect(200)
 
         expect(res.body.data[0]).toMatchObject({ id: member.id, name: 'Member 1' })
         expect(res.body.data[0].history).toEqual([])
@@ -237,8 +233,8 @@ describe('members HTTP integration', () => {
       it('answers a caller without the audit permission exactly as if history had not been asked for', async () => {
         const member = await createMember()
 
-        const asked = await api(allToken).get(`${memberUrl}/${member.id}`).query({ includeHistory: 'true' }).expect(200)
-        const notAsked = await api(allToken).get(`${memberUrl}/${member.id}`).expect(200)
+        const asked = await readAs(allToken, member.id, { includeHistory: 'true' }).expect(200)
+        const notAsked = await readAs(allToken, member.id).expect(200)
 
         expect(asked.body.data).toEqual(notAsked.body.data)
       })
