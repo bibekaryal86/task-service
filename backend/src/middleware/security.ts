@@ -3,8 +3,9 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import type { RequestHandler } from 'express'
 
 import { env } from '@/config/env'
-import { ForbiddenError, UnauthorizedError } from '@/errors'
+import { UnauthorizedError } from '@/errors'
 import { type AuthToken, hashToken, validateToken } from '@/lib/authsvc'
+import { checkPermission } from '@/lib/permission'
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -30,7 +31,7 @@ function jwtExpMs(token: string): number {
 const digest = (s: string) => createHash('sha256').update(s).digest()
 const same = (a: string, b: string) => timingSafeEqual(digest(a), digest(b))
 
-export const extractBearer = (header: string | undefined) => header?.match(/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/i)?.[1]
+const extractBearer = (header: string | undefined) => header?.match(/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/i)?.[1]
 
 function extractBasic(header: string | undefined): { user: string; pass: string } | null {
   const encoded = header?.match(/^Basic ([A-Za-z0-9+/=]+)$/i)?.[1]
@@ -93,12 +94,6 @@ export const requireBasicAuth: RequestHandler = (req, res, next) => {
 export const requirePermission =
   (...required: string[]): RequestHandler =>
   (req, _res, next) => {
-    const auth = req.auth
-    if (!auth) throw new UnauthorizedError('Not authenticated...')
-
-    const has = (p: string) =>
-      auth.isSuperUser || auth.permissions.some((permission) => permission.permissionName === p)
-
-    if (!required.some(has)) throw new ForbiddenError('Not authorized...')
+    checkPermission(req, ...required)
     next()
   }
