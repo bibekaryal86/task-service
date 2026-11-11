@@ -94,6 +94,6 @@ export const requireBasicAuth: RequestHandler = (req, res, next) => {
 export const requirePermission =
   (...required: string[]): RequestHandler =>
   (req, _res, next) => {
-    checkPermission(req, ...required)
+    checkPermission(req, true, ...required)
     next()
   }

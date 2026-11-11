@@ -14,6 +14,7 @@ import type { MembersService } from '@/api/members/members.service'
 import { NotFoundError } from '@/errors/httpErrors'
 import { type AuthedRequest, getActorId } from '@/lib/actor'
 import { listProfiles } from '@/lib/authsvc'
+import { checkPermission } from '@/lib/permission'
 import { okResponse } from '@/lib/requestResponse'
 
 export class MembersController {
@@ -36,8 +37,11 @@ export class MembersController {
   readMember = async (req: Request, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
     const { includeHistory } = IncludeHistorySchema.parse(req.query)
-
-    const [result, profiles] = await Promise.all([this.service.readMember(id, includeHistory), listProfiles()])
+    let canIncludeHistory = false
+    if (includeHistory) {
+      canIncludeHistory = checkPermission(req, false, 'TASKSVC_MEMBER_AUDIT_READ')
+    }
+    const [result, profiles] = await Promise.all([this.service.readMember(id, canIncludeHistory), listProfiles()])
 
     if (!result || !result.member) throw new NotFoundError(`Member not found with id ${id}`)
 
