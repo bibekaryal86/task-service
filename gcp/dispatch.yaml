@@ -1,0 +1,15 @@
+dispatch:
+  - url: "*/auth/api/*"
+    service: backend
+  - url: "*/api/*"
+    service: backend
+  - url: "*/docs"
+    service: backend
+  - url: "*/docs/*"
+    service: backend
+  - url: "*/openapi.json"
+    service: backend
+  - url: "*/job/*"
+    service: worker
+  - url: "*/*"
+    service: default

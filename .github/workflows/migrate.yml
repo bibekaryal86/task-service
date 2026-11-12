@@ -1,0 +1,70 @@
+name: Migrate
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  migrate-sandbox:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    env:
+      DB_ENV: sandbox
+      PGHOST_SANDBOX: ${{ secrets.PGHOST_SANDBOX }}
+      PGPORT_SANDBOX: ${{ secrets.PGPORT_SANDBOX }}
+      PGUSER_SANDBOX: ${{ secrets.PGUSER_SANDBOX }}
+      PGPASSWORD_SANDBOX: ${{ secrets.PGPASSWORD_SANDBOX }}
+      PGDATABASE_SANDBOX: ${{ secrets.PGDATABASE_SANDBOX }}
+      PGSCHEMA_SANDBOX: ${{ secrets.PGSCHEMA_SANDBOX }}
+      PGSSL_SANDBOX: ${{ secrets.PGSSL_SANDBOX || 'true' }}
+
+    steps:
+      - name: Test database connection
+        run: pg_isready -h "$PGHOST_SANDBOX" -p "${PGPORT_SANDBOX:-5432}" -U "$PGUSER_SANDBOX" -d "$PGDATABASE_SANDBOX"
+
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run migrations (sandbox)
+        run: npm run migrate:up
+
+  migrate-prod:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    env:
+      DB_ENV: prod
+      PGHOST_PROD: ${{ secrets.PGHOST_PROD }}
+      PGPORT_PROD: ${{ secrets.PGPORT_PROD }}
+      PGUSER_PROD: ${{ secrets.PGUSER_PROD }}
+      PGPASSWORD_PROD: ${{ secrets.PGPASSWORD_PROD }}
+      PGDATABASE_PROD: ${{ secrets.PGDATABASE_PROD }}
+      PGSCHEMA_PROD: ${{ secrets.PGSCHEMA_PROD }}
+      PGSSL_PROD: ${{ secrets.PGSSL_PROD || 'true' }}
+
+    steps:
+      - name: Test database connection
+        run: pg_isready -h "$PGHOST_PROD" -p "${PGPORT_PROD:-5432}" -U "$PGUSER_PROD" -d "$PGDATABASE_PROD"
+
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run migrations (production)
+        run: npm run migrate:up

@@ -1,0 +1,71 @@
+{
+  "name": "task-service",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "workspaces": [
+    "backend",
+    "frontend",
+    "common"
+  ],
+  "engines": {
+    "node": "24"
+  },
+  "scripts": {
+    "prepare": "npm run build:common",
+    "dev": "run-p dev:backend dev:frontend dev:backend:worker",
+    "dev:common": "npm run dev -w common",
+    "dev:backend": "npm run dev -w backend",
+    "dev:frontend": "npm run dev -w frontend",
+    "dev:backend:worker": "npm run worker -w backend",
+    "build": "npm run build:common && run-p build:backend build:frontend",
+    "build:common": "npm run build -w common",
+    "build:backend": "npm run build -w backend",
+    "build:frontend": "npm run build -w frontend",
+    "clean": "run-p clean:common clean:backend clean:frontend",
+    "clean:common": "npm run clean -w common",
+    "clean:backend": "npm run clean -w backend",
+    "clean:frontend": "npm run clean -w frontend",
+    "prettier": "prettier --check .",
+    "prettier:write": "prettier --write .",
+    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
+    "lint:fix": "eslint . --ext ts,tsx --fix",
+    "type-check": "npm run build:common && run-p type-check:backend type-check:frontend",
+    "type-check:common": "npm run type-check -w common",
+    "type-check:backend": "npm run type-check -w backend",
+    "type-check:frontend": "npm run type-check -w frontend",
+    "gcp:prepare": "npm run gcp:prepare:backend && npm run gcp:prepare:frontend",
+    "gcp:prepare:backend": "rimraf gcp/backend/dist gcp/backend/common gcp/backend/package.json gcp/backend/package-lock.json && cpy 'backend/dist/**' gcp/backend/dist && cpy 'common/dist/**' gcp/backend/common/dist && cpy common/package.json gcp/backend/common --flat && cpy backend/package.json gcp/backend --flat && (cd gcp/backend && npm pkg set dependencies.@task-service/common=file:./common) && npm install --package-lock-only --prefix gcp/backend",
+    "gcp:prepare:frontend": "rimraf gcp/frontend/dist && cpy 'frontend/dist/**' gcp/frontend/dist",
+    "migrate:up": "npm run migrate:up -w backend",
+    "migrate:down": "npm run migrate:down -w backend",
+    "migrate:create": "npm run migrate:create -w backend",
+    "test": "npm run test:backend",
+    "test:backend": "npm run test:integration -w backend"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@types/node": "^26.6.4",
+    "cpy-cli": "^7.0.0",
+    "eslint": "^9.39.4",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-import": "^2.32.0",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-prettier": "^5.5.6",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.7",
+    "espree": "^11.2.0",
+    "globals": "^17.12.0",
+    "nodemon": "^3.1.14",
+    "npm-check-updates": "^23.1.0",
+    "npm-run-all": "^4.1.5",
+    "prettier": "^3.9.9",
+    "rimraf": "^6.1.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.71.1"
+  }
+}

@@ -1,0 +1,109 @@
+import { z } from 'zod'
+
+import { NotificationStatusSchema, NotificationTypeSchema, TaskInstanceStatusSchema } from './enums'
+
+const PG_BIGINT_MAX = 9223372036854775807n
+
+export const SendTimeSchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'Invalid time')
+  .transform((s) => (s.length === 5 ? `${s}:00` : s))
+export type SendTime = z.infer<typeof SendTimeSchema>
+
+export const PaginationQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(1000).default(100),
+})
+export type PaginationQuery = z.infer<typeof PaginationQuerySchema>
+
+export const IdStringSchema = z
+  .string()
+  .refine((s) => /^[1-9]\d{0,18}$/.test(s) && BigInt(s) <= PG_BIGINT_MAX, 'Invalid id')
+
+export const IdParamSchema = z.object({
+  id: IdStringSchema.transform((s) => BigInt(s)),
+})
+export type IdParam = z.infer<typeof IdParamSchema>
+
+export const TaskIdParamSchema = z.object({
+  taskId: IdStringSchema.transform((s) => BigInt(s)),
+})
+export type TaskIdParam = z.infer<typeof TaskIdParamSchema>
+
+export const TaskInstanceIdParamSchema = z.object({
+  instanceId: IdStringSchema.transform((s) => BigInt(s)),
+})
+export type TaskInstanceIdParam = z.infer<typeof TaskInstanceIdParamSchema>
+
+export const TaskItemParamsSchema = z.object({
+  taskId: IdStringSchema.transform((s) => BigInt(s)),
+  itemId: IdStringSchema.transform((s) => BigInt(s)),
+})
+export type TaskItemParamsSchema = z.infer<typeof TaskItemParamsSchema>
+
+export const TaskInstanceItemParamsSchema = z.object({
+  instanceId: IdStringSchema.transform((s) => BigInt(s)),
+  itemId: IdStringSchema.transform((s) => BigInt(s)),
+})
+export type TaskInstanceItemParamsSchema = z.infer<typeof TaskInstanceItemParamsSchema>
+
+export const NotificationConfigParamsSchema = z.object({
+  taskId: IdStringSchema.transform((s) => BigInt(s)),
+  configId: IdStringSchema.transform((s) => BigInt(s)),
+})
+export type NotificationConfigParams = z.infer<typeof NotificationConfigParamsSchema>
+
+export const IncludeHistorySchema = z.object({
+  includeHistory: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+})
+export type IncludeHistory = z.infer<typeof IncludeHistorySchema>
+
+export const TaskQuerySchema = IncludeHistorySchema.extend({
+  includeItems: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  includeInstances: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  includeConfigs: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+})
+export type TaskQuery = z.infer<typeof TaskQuerySchema>
+
+export const TaskInstanceQuerySchema = IncludeHistorySchema.extend({
+  includeItems: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+})
+export type TaskInstanceQuery = z.infer<typeof TaskInstanceQuerySchema>
+
+const AssigneeFilterSchema = z.union([IdStringSchema, z.literal('me')])
+
+export const TaskInstancesQuerySchema = PaginationQuerySchema.extend({
+  taskId: IdStringSchema.optional(),
+  assignedTo: AssigneeFilterSchema.optional(),
+  status: TaskInstanceStatusSchema.optional(),
+  dueFrom: z.iso.datetime().optional(),
+  dueTo: z.iso.datetime().optional(),
+})
+export type TaskInstancesQuery = z.infer<typeof TaskInstancesQuerySchema>
+
+export const NotificationLogsQuerySchema = PaginationQuerySchema.extend({
+  taskId: IdStringSchema.optional(),
+  taskInstanceId: IdStringSchema.optional(),
+  notificationConfigId: IdStringSchema.optional(),
+  recipientMemberId: IdStringSchema.optional(),
+  type: NotificationTypeSchema.optional(),
+  status: NotificationStatusSchema.optional(),
+  sentFrom: z.iso.datetime().optional(),
+  sentTo: z.iso.datetime().optional(),
+})
+export type NotificationLogsQuery = z.infer<typeof NotificationLogsQuerySchema>
