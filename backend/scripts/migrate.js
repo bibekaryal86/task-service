@@ -37,7 +37,7 @@ const database = need('PGDATABASE')
 const schema = get('PGSCHEMA', 'public')
 const ssl = get('PGSSL', 'false') === 'true'
 
-const databaseUrl = `postgres://${user}:${password}@${host}:${port}/${database}` + (ssl ? '?sslmode=require' : '')
+const databaseUrl = `postgres://${user}:${password}@${host}:${port}/${database}` + (ssl ? '?sslmode=no-verify' : '')
 
 const args = [
   'node-pg-migrate',
