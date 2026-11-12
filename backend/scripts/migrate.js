@@ -50,8 +50,9 @@ const args = [
   ...extraArgs,
 ]
 
-console.log(`Running "${direction}" against ${target} (${host}:${port}/${database}, schema ${schema})`)
-
+console.log(
+  `Running "${direction}" against ${target} (${host}:${port}/${database}, schema ${schema}, ssl ${ssl ? 'on' : 'off'})`,
+)
 const child = spawn('npx', args, {
   stdio: 'inherit',
   shell: process.platform === 'win32',
