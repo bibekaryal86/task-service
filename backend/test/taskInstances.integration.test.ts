@@ -40,6 +40,11 @@ const PERMISSIONS = {
   SKIP: 'TASKSVC_TASK_INSTANCE_SKIP',
   NOTIFY: 'TASKSVC_TASK_INSTANCE_NOTIFY',
 } as const
+const OPTIONAL = {
+  ITEMS: 'TASKSVC_TASK_INSTANCE_ITEM_READ',
+  AUDIT: 'TASKSVC_TASK_INSTANCE_AUDIT_READ',
+  TASK: 'TASKSVC_TASK_READ',
+} as const
 type Action = keyof typeof PERMISSIONS
 
 type Json = Record<string, unknown>
@@ -52,12 +57,26 @@ const actionUrl = (id: string, name: 'complete' | 'skip' | 'reopen' | 'notify') 
 describe('task instances HTTP integration', () => {
   let app: Express
   let allToken: string
+  let readerToken: string // instance read only
+  let itemsToken: string // + checklist
+  let auditToken: string // + history
+  let taskToken: string // + task details
+  let allReaderToken: string // all of them
+
+  const ITEMS_FIELD = 'taskInstanceItems'
+  const TASK_MARKER = 'Clean windows'
+
   let membersCache: { clear(): void }
 
   beforeAll(async () => {
     stubAuthService()
     stubNotificationService()
     allToken = tokenWithPermissionNames(...Object.values(PERMISSIONS))
+    readerToken = tokenWithPermissionNames(PERMISSIONS.READ)
+    itemsToken = tokenWithPermissionNames(PERMISSIONS.READ, OPTIONAL.ITEMS)
+    auditToken = tokenWithPermissionNames(PERMISSIONS.READ, OPTIONAL.AUDIT)
+    taskToken = tokenWithPermissionNames(PERMISSIONS.READ, OPTIONAL.TASK)
+    allReaderToken = tokenWithPermissionNames(PERMISSIONS.READ, OPTIONAL.ITEMS, OPTIONAL.AUDIT, OPTIONAL.TASK)
     await initializeTestDatabase()
     ;({ membersCache } = await import('@/config/cache'))
     const { createApp } = await import('../src/app')
@@ -573,45 +592,19 @@ describe('task instances HTTP integration', () => {
   })
 
   describe('read', () => {
+    const readAs = (token: string, id: string, query: Query = {}) => authenticated(app, token).get(url(id)).query(query)
+    const itemsOf = (res: { body: { data: Json[] } }) => (res.body.data[0]?.[ITEMS_FIELD] ?? []) as { title: string }[]
+    const historyOf = (res: { body: { data: Json[] } }) => (res.body.data[0]?.history ?? []) as { action: string }[]
+    const bodyText = (res: { body: unknown }) => JSON.stringify(res.body)
+
     it('returns an instance without items or history by default', async () => {
       const w = await seedWorld(['A', 'B'])
 
       const res = await readInstance(w.instance).expect(200)
       expect(res.body.data).toHaveLength(1)
       expect(res.body.data[0]).toMatchObject({ id: w.instance, taskId: w.task, status: 'pending' })
-      expect(res.body.data[0].taskInstanceItems ?? []).toEqual([])
-      expect(res.body.data[0].history ?? []).toEqual([])
-    })
-
-    it('includes the checklist, in order, with includeItems=true', async () => {
-      const w = await seedWorld(['A', 'B', 'C'])
-
-      const res = await readInstance(w.instance, { includeItems: 'true' }).expect(200)
-      expect(res.body.data[0].taskInstanceItems.map((i: { title: string }) => i.title)).toEqual(['A', 'B', 'C'])
-      expect(res.body.data[0].history ?? []).toEqual([])
-    })
-
-    it('includes the history, newest first, with includeHistory=true', async () => {
-      const { task } = await seedWorld()
-      const INSERT = await api()
-        .post(base)
-        .send({ taskId: task, dueDate: '2026-04-01T09:00:00Z', status: 'pending' })
-        .expect(200)
-      const id = INSERT.body.data[0].id
-      await api().patch(url(id)).send({ notes: 'Rescheduled' }).expect(200)
-
-      const res = await readInstance(id, { includeHistory: 'true' }).expect(200)
-      expect(res.body.data[0].history.map((h: { action: string }) => h.action)).toEqual(['UPDATE', 'INSERT'])
-      expect(res.body.data[0].history[0]).toMatchObject({ changedBy: ACTOR_ID })
-      expect(res.body.data[0].taskInstanceItems ?? []).toEqual([])
-    })
-
-    it('includes both with the two flags together', async () => {
-      const w = await seedWorld(['A'])
-
-      const res = await readInstance(w.instance, { includeItems: 'true', includeHistory: 'true' }).expect(200)
-      expect(res.body.data[0].taskInstanceItems).toHaveLength(1)
-      expect(res.body.data[0].history).toHaveLength(1)
+      expect(itemsOf(res)).toEqual([])
+      expect(historyOf(res)).toEqual([])
     })
 
     it('shows the completion state of the instance', async () => {
@@ -623,9 +616,186 @@ describe('task instances HTTP integration', () => {
       expect(res.body.data[0].completedAt).toEqual(expect.any(String))
     })
 
-    it('returns 404 when the instance does not exist', async () => {
-      const res = await readInstance(MISSING_ID).expect(404)
-      expect(res.body.metadata.responseStatusInfo.errMsg).toContain('Task instance not found')
+    describe('the checklist (includeItems)', () => {
+      it('is included, in order, for a caller with the checklist permission', async () => {
+        const w = await seedWorld(['A', 'B', 'C'])
+
+        const res = await readAs(itemsToken, w.instance, { includeItems: 'true' }).expect(200)
+        expect(itemsOf(res).map((i) => i.title)).toEqual(['A', 'B', 'C'])
+        expect(historyOf(res)).toEqual([])
+      })
+
+      it('is left out for a caller without the permission, who still gets the instance', async () => {
+        const w = await seedWorld(['Living room', 'Kitchen'])
+
+        // 200 and no items, not 403: asking for more than you may see is not an error
+        const res = await readAs(readerToken, w.instance, { includeItems: 'true' }).expect(200)
+
+        expect(res.body.data[0]).toMatchObject({ id: w.instance, status: 'pending' })
+        expect(itemsOf(res)).toEqual([])
+        expect(bodyText(res)).not.toContain('Living room')
+      })
+
+      it('is not unlocked by the other optional permissions', async () => {
+        const w = await seedWorld(['Living room'])
+        const everythingButItems = tokenWithPermissionNames(PERMISSIONS.READ, OPTIONAL.AUDIT, OPTIONAL.TASK)
+
+        const res = await readAs(everythingButItems, w.instance, { includeItems: 'true' }).expect(200)
+        expect(itemsOf(res)).toEqual([])
+      })
+
+      it('is left out when it is switched off, even for a caller who may see it', async () => {
+        const w = await seedWorld(['A'])
+
+        const res = await readAs(itemsToken, w.instance, { includeItems: 'false' }).expect(200)
+        expect(itemsOf(res)).toEqual([])
+      })
+
+      it('does not unlock the instance itself: the checklist permission alone is not enough', async () => {
+        const w = await seedWorld(['A'])
+        const itemsOnly = tokenWithPermissionNames(OPTIONAL.ITEMS)
+
+        await readAs(itemsOnly, w.instance, { includeItems: 'true' }).expect(403)
+      })
+    })
+
+    describe('the history (includeHistory)', () => {
+      it('is included, newest first, for a caller with the audit permission', async () => {
+        const { task } = await seedWorld()
+        const created = await api()
+          .post(base)
+          .send({ taskId: task, dueDate: '2026-04-01T09:00:00Z', status: 'pending' })
+          .expect(200)
+        const id = created.body.data[0].id
+        await api().patch(url(id)).send({ notes: 'Rescheduled' }).expect(200)
+
+        const res = await readAs(auditToken, id, { includeHistory: 'true' }).expect(200)
+        expect(historyOf(res).map((h) => h.action)).toEqual(['UPDATE', 'INSERT'])
+        expect(res.body.data[0].history[0]).toMatchObject({ changedBy: ACTOR_ID })
+        expect(itemsOf(res)).toEqual([])
+      })
+
+      it('is left out for a caller without the permission, who still gets the instance', async () => {
+        const { task } = await seedWorld()
+        const created = await api()
+          .post(base)
+          .send({ taskId: task, dueDate: '2026-04-01T09:00:00Z', status: 'pending' })
+          .expect(200)
+        const id = created.body.data[0].id
+        await api().patch(url(id)).send({ notes: 'Rescheduled' }).expect(200) // two entries to hide
+
+        const res = await readAs(readerToken, id, { includeHistory: 'true' }).expect(200)
+
+        expect(res.body.data[0]).toMatchObject({ id, notes: 'Rescheduled' })
+        expect(historyOf(res)).toEqual([])
+        expect(bodyText(res)).not.toMatch(/"(INSERT|UPDATE)"/) // no trace of the entries anywhere
+      })
+
+      it('is not unlocked by the other optional permissions', async () => {
+        const w = await seedWorld(['A'])
+        const everythingButAudit = tokenWithPermissionNames(PERMISSIONS.READ, OPTIONAL.ITEMS, OPTIONAL.TASK)
+
+        const res = await readAs(everythingButAudit, w.instance, { includeHistory: 'true' }).expect(200)
+        expect(historyOf(res)).toEqual([])
+      })
+
+      it('is left out when it is switched off, even for a caller who may see it', async () => {
+        const w = await seedWorld()
+
+        const res = await readAs(auditToken, w.instance, { includeHistory: 'false' }).expect(200)
+        expect(historyOf(res)).toEqual([])
+      })
+
+      it('does not unlock the instance itself: the audit permission alone is not enough', async () => {
+        const w = await seedWorld()
+        const auditOnly = tokenWithPermissionNames(OPTIONAL.AUDIT)
+
+        await readAs(auditOnly, w.instance, { includeHistory: 'true' }).expect(403)
+      })
+    })
+
+    describe('both together', () => {
+      it('includes both for a caller who may see both', async () => {
+        const w = await seedWorld(['A'])
+        const token = tokenWithPermissionNames(PERMISSIONS.READ, OPTIONAL.ITEMS, OPTIONAL.AUDIT)
+        const res = await readAs(token, w.instance, { includeItems: 'true', includeHistory: 'true' }).expect(200)
+        expect(itemsOf(res)).toHaveLength(1)
+        expect(historyOf(res)).toHaveLength(1)
+      })
+
+      it('decides each part separately', async () => {
+        const w = await seedWorld(['A'])
+        const asked = { includeItems: 'true', includeHistory: 'true' }
+
+        const itemsOnly = await readAs(itemsToken, w.instance, asked).expect(200)
+        expect(itemsOf(itemsOnly)).toHaveLength(1)
+        expect(historyOf(itemsOnly)).toEqual([])
+
+        const historyOnly = await readAs(auditToken, w.instance, asked).expect(200)
+        expect(itemsOf(historyOnly)).toEqual([])
+        expect(historyOf(historyOnly)).toHaveLength(1)
+      })
+
+      it('answers a caller with neither permission exactly as if nothing had been asked for', async () => {
+        const w = await seedWorld(['A', 'B'])
+
+        const asked = await readAs(readerToken, w.instance, { includeItems: 'true', includeHistory: 'true' }).expect(
+          200,
+        )
+        const notAsked = await readAs(readerToken, w.instance).expect(200)
+
+        expect(asked.body.data).toEqual(notAsked.body.data)
+      })
+
+      it('is decided for each caller and each request, never carried over', async () => {
+        const w = await seedWorld(['A'])
+        const asked = { includeItems: 'true' }
+
+        const first = await readAs(itemsToken, w.instance, asked).expect(200)
+        const second = await readAs(readerToken, w.instance, asked).expect(200)
+        const third = await readAs(itemsToken, w.instance, asked).expect(200)
+
+        expect(itemsOf(first)).toHaveLength(1)
+        expect(itemsOf(second)).toEqual([])
+        expect(itemsOf(third)).toHaveLength(1)
+      })
+    })
+
+    describe('the task details', () => {
+      it('are included for a caller with the task permission, whatever is asked for', async () => {
+        const w = await seedWorld()
+
+        const res = await readAs(taskToken, w.instance).expect(200)
+        expect(bodyText(res)).toContain(TASK_MARKER)
+      })
+
+      it.each([
+        ['no optional permission', () => readerToken],
+        [
+          'the checklist and audit permissions',
+          () => tokenWithPermissionNames(PERMISSIONS.READ, OPTIONAL.ITEMS, OPTIONAL.AUDIT),
+        ],
+      ])('are left out for a caller with %s', async (_label, token) => {
+        const w = await seedWorld()
+
+        const res = await readAs(token(), w.instance, { includeItems: 'true', includeHistory: 'true' }).expect(200)
+        expect(res.body.data[0]).toMatchObject({ id: w.instance, taskId: w.task })
+        expect(bodyText(res)).not.toContain(TASK_MARKER)
+      })
+
+      it('are not part of the default token either', async () => {
+        const w = await seedWorld()
+
+        const res = await readInstance(w.instance).expect(200)
+        expect(bodyText(res)).not.toContain(TASK_MARKER)
+      })
+    })
+
+    it('returns 404 when the instance does not exist, whatever the caller may see', async () => {
+      for (const token of [readerToken, allReaderToken]) {
+        const res = await readAs(token, MISSING_ID, { includeItems: 'true' }).expect(404)
+        expect(res.body.metadata.responseStatusInfo.errMsg).toContain('Task instance not found')
+      }
     })
 
     it.each(BAD_IDS)('rejects the id %j with 400', async (id) => {
@@ -636,9 +806,12 @@ describe('task instances HTTP integration', () => {
       ['includeItems', { includeItems: 'maybe' }],
       ['includeHistory', { includeHistory: 'maybe' }],
       ['includeItems in the wrong case', { includeItems: 'TRUE' }],
-    ])('rejects an invalid %s value with 400', async (_label, query) => {
+    ])('rejects an invalid %s value with 400, with or without the permissions', async (_label, query) => {
       const w = await seedWorld()
-      await readInstance(w.instance, query).expect(400)
+
+      // validation comes before the permission check, so nobody gets a silent "nothing included" for a malformed flag
+      await readAs(readerToken, w.instance, query).expect(400)
+      await readAs(allReaderToken, w.instance, query).expect(400)
     })
   })
 

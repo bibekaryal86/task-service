@@ -15,6 +15,7 @@ import type { TaskInstancesService } from '@/api/taskInstances/taskInstances.ser
 import { NotFoundError } from '@/errors'
 import { type AuthedRequest, getActorId, getMember } from '@/lib/actor'
 import { listProfiles } from '@/lib/authsvc'
+import { checkPermission } from '@/lib/permission'
 import { okResponse } from '@/lib/requestResponse'
 import type { ManualNotificationService } from '@/notifications/manual'
 
@@ -62,11 +63,21 @@ export class TaskInstancesController {
   readTaskInstance = async (req: Request, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
     const { includeItems, includeHistory } = TaskInstanceQuerySchema.parse(req.query)
+    let canIncludeItems = false
+    let canIncludeHistory = false
+    if (includeItems) {
+      canIncludeItems = checkPermission(req, false, 'TASKSVC_TASK_INSTANCE_ITEM_READ')
+    }
+    if (includeHistory) {
+      canIncludeHistory = checkPermission(req, false, 'TASKSVC_TASK_INSTANCE_AUDIT_READ')
+    }
 
-    const result = await this.service.readTaskInstance(id, includeItems, includeHistory)
+    const result = await this.service.readTaskInstance(id, canIncludeItems, canIncludeHistory)
     if (!result || !result.instance) throw new NotFoundError(`Task instance not found for id ${id}`)
     const profiles = await listProfiles()
-    const task = await this.service.readTask(result.instance.taskId)
+
+    const canIncludeTask = checkPermission(req, false, 'TASKSVC_TASK_READ')
+    const task = canIncludeTask ? await this.service.readTask(result.instance.taskId) : null
 
     return okResponse([toTaskInstanceDTO(result.instance, result.history, profiles, result.items, task)])
   }

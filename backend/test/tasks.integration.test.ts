@@ -44,6 +44,12 @@ const PERMISSIONS = {
   UPDATE: 'TASKSVC_TASK_UPDATE',
   DELETE: 'TASKSVC_TASK_DELETE',
 } as const
+const OPTIONAL = {
+  INSTANCES: 'TASKSVC_TASK_INSTANCE_READ',
+  ITEMS: 'TASKSVC_TASK_ITEM_READ',
+  CONFIGS: 'TASKSVC_NOTIFICATION_CONFIG_READ',
+  AUDIT: 'TASKSVC_TASK_AUDIT_READ',
+} as const
 type Action = keyof typeof PERMISSIONS
 
 type Json = Record<string, unknown>
@@ -64,10 +70,14 @@ const plusDays = (isoDate: string, days: number) => iso(Date.parse(isoDate) + da
 describe('tasks HTTP integration', () => {
   let app: Express
   let allToken: string
+  let readerToken: string
+  let fullToken: string
 
   beforeAll(async () => {
     stubAuthService()
     allToken = tokenWithPermissionNames(...Object.values(PERMISSIONS))
+    readerToken = tokenWithPermissionNames(PERMISSIONS.READ)
+    fullToken = tokenWithPermissionNames(PERMISSIONS.READ, ...Object.values(OPTIONAL))
     await initializeTestDatabase()
     const { createApp } = await import('../src/app')
     app = await createApp(true)
@@ -734,7 +744,53 @@ describe('tasks HTTP integration', () => {
       )
       return { caller, task }
     }
+
+    const readAs = (token: string, id: string, query: Query = {}) =>
+      authenticated(app, token).get(taskUrl(id)).query(query)
     const nested = (res: { body: { data: Json[] } }, field: string) => (res.body.data[0]?.[field] ?? []) as Json[]
+    const bodyText = (res: { body: unknown }) => JSON.stringify(res.body)
+    const ALL_FLAGS: Query = {
+      includeInstances: 'true',
+      includeItems: 'true',
+      includeConfigs: 'true',
+      includeHistory: 'true',
+    }
+
+    // What must never show up without the permission: the nested field itself, and a value that only that part holds
+    const PARTS = [
+      {
+        part: 'instances',
+        flag: 'includeInstances',
+        permission: OPTIONAL.INSTANCES,
+        field: FIELD.taskInstances,
+        count: 13,
+        leak: /"status":"pending"/,
+      },
+      {
+        part: 'checklist',
+        flag: 'includeItems',
+        permission: OPTIONAL.ITEMS,
+        field: FIELD.taskItems,
+        count: 2,
+        leak: /Living room/,
+      },
+      {
+        part: 'reminders',
+        flag: 'includeConfigs',
+        permission: OPTIONAL.CONFIGS,
+        field: FIELD.notificationConfigs,
+        count: 1,
+        leak: /"1 day"/,
+      },
+      {
+        part: 'history',
+        flag: 'includeHistory',
+        permission: OPTIONAL.AUDIT,
+        field: FIELD.history,
+        count: 1,
+        leak: /"(INSERT|UPDATE)"/,
+      },
+    ] as const
 
     it('returns a task without its nested data by default', async () => {
       const { caller, task } = await seedFullTask()
@@ -745,59 +801,140 @@ describe('tasks HTTP integration', () => {
       for (const field of Object.values(FIELD)) expect(nested(res, field)).toEqual([])
     })
 
-    it('includes the instances with includeInstances=true, and nothing else', async () => {
-      const { task } = await seedFullTask()
+    describe.each(PARTS)('the $part ($flag)', ({ flag, permission, field, count, leak }) => {
+      it('is included for a caller with the permission', async () => {
+        const { task } = await seedFullTask()
+        const token = tokenWithPermissionNames(PERMISSIONS.READ, permission)
 
-      const res = await readTask(task.id, { includeInstances: 'true' }).expect(200)
-      expect(nested(res, FIELD.taskInstances)).toHaveLength(13)
-      expect(nested(res, FIELD.taskInstances).every((i) => i.taskId === task.id)).toBe(true)
-      expect(nested(res, FIELD.taskItems)).toEqual([])
+        const res = await readAs(token, task.id, { [flag]: 'true' }).expect(200)
+        expect(nested(res, field)).toHaveLength(count)
+        for (const other of PARTS.filter((p) => p.field !== field)) expect(nested(res, other.field)).toEqual([])
+      })
+
+      it('is left out for a caller without it, who still gets the task', async () => {
+        const { caller, task } = await seedFullTask()
+
+        // 200 and an empty part, not 403: asking for more than you may see is not an error
+        const res = await readAs(readerToken, task.id, { [flag]: 'true' }).expect(200)
+
+        expect(res.body.data[0]).toMatchObject({ id: task.id, title: 'Clean windows', assignedTo: caller })
+        expect(nested(res, field)).toEqual([])
+        expect(bodyText(res)).not.toMatch(leak)
+      })
+
+      it('is not unlocked by the other optional permissions', async () => {
+        const { task } = await seedFullTask()
+        const others = Object.values(OPTIONAL).filter((p) => p !== permission)
+        const token = tokenWithPermissionNames(PERMISSIONS.READ, ...others)
+
+        const res = await readAs(token, task.id, { [flag]: 'true' }).expect(200)
+        expect(nested(res, field)).toEqual([])
+        expect(bodyText(res)).not.toMatch(leak)
+      })
+
+      it('is left out when it is switched off, even for a caller who may see it', async () => {
+        const { task } = await seedFullTask()
+        const token = tokenWithPermissionNames(PERMISSIONS.READ, permission)
+
+        const res = await readAs(token, task.id, { [flag]: 'false' }).expect(200)
+        expect(nested(res, field)).toEqual([])
+      })
+
+      it('does not unlock the task itself: the optional permission alone is not enough', async () => {
+        const { task } = await seedFullTask()
+        const token = tokenWithPermissionNames(permission)
+
+        await readAs(token, task.id, { [flag]: 'true' }).expect(403)
+      })
     })
 
-    it('includes the checklist, in order, with includeItems=true', async () => {
-      const { task } = await seedFullTask()
+    describe('what each part contains', () => {
+      it('lists the instances of the task', async () => {
+        const { task } = await seedFullTask()
 
-      const res = await readTask(task.id, { includeItems: 'true' }).expect(200)
-      expect(nested(res, FIELD.taskItems).map((i) => i.title)).toEqual(['Living room', 'Kitchen'])
-      expect(nested(res, FIELD.taskInstances)).toEqual([])
+        const res = await readAs(fullToken, task.id, { includeInstances: 'true' }).expect(200)
+        expect(nested(res, FIELD.taskInstances)).toHaveLength(13)
+        expect(nested(res, FIELD.taskInstances).every((i) => i.taskId === task.id)).toBe(true)
+      })
+
+      it('lists the checklist in order', async () => {
+        const { task } = await seedFullTask()
+
+        const res = await readAs(fullToken, task.id, { includeItems: 'true' }).expect(200)
+        expect(nested(res, FIELD.taskItems).map((i) => i.title)).toEqual(['Living room', 'Kitchen'])
+      })
+
+      it('lists the reminders', async () => {
+        const { task } = await seedFullTask()
+
+        const res = await readAs(fullToken, task.id, { includeConfigs: 'true' }).expect(200)
+        expect(nested(res, FIELD.notificationConfigs)).toHaveLength(1)
+        expect(nested(res, FIELD.notificationConfigs)[0]).toMatchObject({ leadTime: '1 day', sendTime: '08:00:00' })
+      })
+
+      it('lists the history, newest first', async () => {
+        const { task } = await seedFullTask()
+        await api().patch(taskUrl(task.id)).send({ title: 'Renamed' }).expect(200)
+
+        const res = await readAs(fullToken, task.id, { includeHistory: 'true' }).expect(200)
+        expect(nested(res, FIELD.history).map((h) => h.action)).toEqual(['UPDATE', 'INSERT'])
+        expect(nested(res, FIELD.history)[0]).toMatchObject({ changedBy: ACTOR_ID })
+      })
     })
 
-    it('includes the reminders with includeConfigs=true', async () => {
-      const { task } = await seedFullTask()
+    describe('several parts together', () => {
+      it('includes all four for a caller who may see all four', async () => {
+        const { task } = await seedFullTask()
 
-      const res = await readTask(task.id, { includeConfigs: 'true' }).expect(200)
-      expect(nested(res, FIELD.notificationConfigs)).toHaveLength(1)
-      expect(nested(res, FIELD.notificationConfigs)[0]).toMatchObject({ leadTime: '1 day', sendTime: '08:00:00' })
+        const res = await readAs(fullToken, task.id, ALL_FLAGS).expect(200)
+
+        expect(nested(res, FIELD.taskInstances)).toHaveLength(13)
+        expect(nested(res, FIELD.taskItems)).toHaveLength(2)
+        expect(nested(res, FIELD.notificationConfigs)).toHaveLength(1)
+        expect(nested(res, FIELD.history)).toHaveLength(1)
+      })
+
+      it('decides each part separately', async () => {
+        const { task } = await seedFullTask()
+        const token = tokenWithPermissionNames(PERMISSIONS.READ, OPTIONAL.INSTANCES, OPTIONAL.AUDIT)
+
+        const res = await readAs(token, task.id, ALL_FLAGS).expect(200)
+
+        expect(nested(res, FIELD.taskInstances)).toHaveLength(13)
+        expect(nested(res, FIELD.history)).toHaveLength(1)
+        expect(nested(res, FIELD.taskItems)).toEqual([])
+        expect(nested(res, FIELD.notificationConfigs)).toEqual([])
+      })
+
+      it('answers a caller with none of the optional permissions exactly as if nothing had been asked for', async () => {
+        const { task } = await seedFullTask()
+
+        const asked = await readAs(readerToken, task.id, ALL_FLAGS).expect(200)
+        const notAsked = await readAs(readerToken, task.id).expect(200)
+
+        expect(asked.body.data).toEqual(notAsked.body.data)
+      })
+
+      it('is decided for each caller and each request, never carried over', async () => {
+        const { task } = await seedFullTask()
+        const itemsToken = tokenWithPermissionNames(PERMISSIONS.READ, OPTIONAL.ITEMS)
+        const asked = { includeItems: 'true' }
+
+        const first = await readAs(itemsToken, task.id, asked).expect(200)
+        const second = await readAs(readerToken, task.id, asked).expect(200)
+        const third = await readAs(itemsToken, task.id, asked).expect(200)
+
+        expect(nested(first, FIELD.taskItems)).toHaveLength(2)
+        expect(nested(second, FIELD.taskItems)).toEqual([])
+        expect(nested(third, FIELD.taskItems)).toHaveLength(2)
+      })
     })
 
-    it('includes the history, newest first, with includeHistory=true', async () => {
-      const { task } = await seedFullTask()
-      await api().patch(taskUrl(task.id)).send({ title: 'Renamed' }).expect(200)
-
-      const res = await readTask(task.id, { includeHistory: 'true' }).expect(200)
-      expect(nested(res, FIELD.history).map((h) => h.action)).toEqual(['UPDATE', 'INSERT'])
-      expect(nested(res, FIELD.history)[0]).toMatchObject({ changedBy: ACTOR_ID })
-    })
-
-    it('includes everything when all four flags are set', async () => {
-      const { task } = await seedFullTask()
-
-      const res = await readTask(task.id, {
-        includeInstances: 'true',
-        includeItems: 'true',
-        includeConfigs: 'true',
-        includeHistory: 'true',
-      }).expect(200)
-
-      expect(nested(res, FIELD.taskInstances)).toHaveLength(13)
-      expect(nested(res, FIELD.taskItems)).toHaveLength(2)
-      expect(nested(res, FIELD.notificationConfigs)).toHaveLength(1)
-      expect(nested(res, FIELD.history)).toHaveLength(1)
-    })
-
-    it('returns 404 when the task does not exist', async () => {
-      const res = await readTask(MISSING_ID).expect(404)
-      expect(res.body.metadata.responseStatusInfo.errMsg).toContain('Task not found')
+    it('returns 404 when the task does not exist, whatever the caller may see', async () => {
+      for (const token of [readerToken, fullToken]) {
+        const res = await readAs(token, MISSING_ID, ALL_FLAGS).expect(404)
+        expect(res.body.metadata.responseStatusInfo.errMsg).toContain('Task not found')
+      }
     })
 
     it.each(BAD_IDS)('rejects the id %j with 400', async (id) => {
@@ -810,10 +947,13 @@ describe('tasks HTTP integration', () => {
       ['includeConfigs', { includeConfigs: 'maybe' }],
       ['includeHistory', { includeHistory: 'maybe' }],
       ['a flag in the wrong case', { includeItems: 'TRUE' }],
-    ])('rejects an invalid %s value with 400', async (_label, query) => {
+    ])('rejects an invalid %s value with 400, with or without the permissions', async (_label, query) => {
       const caller = await seedMember(1)
       const task = await seedTask(caller, 'Alpha')
-      await readTask(task, query).expect(400)
+
+      // validation comes before the permission checks, so nobody gets a silent "nothing included" for a malformed flag
+      await readAs(readerToken, task, query).expect(400)
+      await readAs(fullToken, task, query).expect(400)
     })
   })
 

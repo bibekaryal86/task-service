@@ -13,6 +13,7 @@ import type { TaskLifecycleService } from '@/domain/taskLifecycle.service'
 import { NotFoundError } from '@/errors'
 import { type AuthedRequest, getActorId } from '@/lib/actor'
 import { listProfiles } from '@/lib/authsvc'
+import { checkPermission } from '@/lib/permission'
 import { okResponse } from '@/lib/requestResponse'
 
 export class TasksController {
@@ -53,8 +54,26 @@ export class TasksController {
     const { id } = IdParamSchema.parse(req.params)
     const { includeInstances, includeItems, includeHistory, includeConfigs } = TaskQuerySchema.parse(req.query)
 
+    let canIncludeInstances = false
+    let canIncludeItems = false
+    let canIncludeHistory = false
+    let canIncludeConfigs = false
+
+    if (includeInstances) {
+      canIncludeInstances = checkPermission(req, false, 'TASKSVC_TASK_INSTANCE_READ')
+    }
+    if (includeItems) {
+      canIncludeItems = checkPermission(req, false, 'TASKSVC_TASK_ITEM_READ')
+    }
+    if (includeHistory) {
+      canIncludeHistory = checkPermission(req, false, 'TASKSVC_TASK_AUDIT_READ')
+    }
+    if (includeConfigs) {
+      canIncludeConfigs = checkPermission(req, false, 'TASKSVC_NOTIFICATION_CONFIG_READ')
+    }
+
     const [result, profiles] = await Promise.all([
-      this.tasksService.readTask(id, includeInstances, includeItems, includeHistory, includeConfigs),
+      this.tasksService.readTask(id, canIncludeInstances, canIncludeItems, canIncludeHistory, canIncludeConfigs),
       listProfiles(),
     ])
     if (!result || !result.task) throw new NotFoundError(`Task not found for id ${id}`)
