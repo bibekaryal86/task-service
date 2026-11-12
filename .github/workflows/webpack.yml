@@ -1,0 +1,40 @@
+name: NodeJS with Webpack
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        #node-version: [12, 14, 16]
+        node-version: [ 26 ]
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Install
+        run: |
+          npm install
+          npm install --prefix common
+          npm install --prefix backend
+          npm install --prefix frontend
+      - name: Prettier
+        run: npm run prettier
+      - name: Lint
+        run: npm run lint
+      - name: TypeCheck
+        run: npm run type-check
+      - name: Build
+        run: npm run build
+      - name: Test
+        run: npm run test
