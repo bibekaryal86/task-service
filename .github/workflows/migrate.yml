@@ -19,7 +19,7 @@ jobs:
       PGPASSWORD_SANDBOX: ${{ secrets.PGPASSWORD_SANDBOX }}
       PGDATABASE_SANDBOX: ${{ secrets.PGDATABASE_SANDBOX }}
       PGSCHEMA_SANDBOX: ${{ secrets.PGSCHEMA_SANDBOX }}
-      PGSSL_SANDBOX: ${{ secrets.PGSSL_SANDBOX }}
+      PGSSL_SANDBOX: ${{ secrets.PGSSL_SANDBOX || 'true' }}
 
     steps:
       - name: Test database connection
@@ -50,7 +50,7 @@ jobs:
       PGPASSWORD_PROD: ${{ secrets.PGPASSWORD_PROD }}
       PGDATABASE_PROD: ${{ secrets.PGDATABASE_PROD }}
       PGSCHEMA_PROD: ${{ secrets.PGSCHEMA_PROD }}
-      PGSSL_PROD: ${{ secrets.PGSSL_PROD }}
+      PGSSL_PROD: ${{ secrets.PGSSL_PROD || 'true' }}
 
     steps:
       - name: Test database connection
