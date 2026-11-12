@@ -71,10 +71,6 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
 export const requireBasicAuth: RequestHandler = (req, res, next) => {
   const { basicUser, basicPassword, headerName, headerValue } = env.jobs
 
-  if (!basicUser || !basicPassword || !headerValue) {
-    throw new UnauthorizedError()
-  }
-
   const basic = extractBasic(req.header('authorization'))
   const header = req.header(headerName)
 
