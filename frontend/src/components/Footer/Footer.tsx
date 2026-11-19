@@ -23,7 +23,7 @@ export const Footer: React.FC = () => {
           &copy; {currentYear} Bibek Aryal
         </Typography>
         <Typography variant='caption' color='text.secondary' sx={{ mt: 0.5, display: 'block' }}>
-          MuguDhugu Tasks Mgmt System
+          Tasks Mgmt System
         </Typography>
       </Box>
     </Paper>

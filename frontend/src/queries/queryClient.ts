@@ -15,23 +15,13 @@ export const queryClient = new QueryClient({
   },
 })
 
-export const useInvalidateTransactionQueryKeys = () => {
+export const useInvalidateQueryKeys = () => {
   const queryClient = useQueryClient()
   return () => {
-    void queryClient.invalidateQueries({ queryKey: ['transactions'] })
-    void queryClient.invalidateQueries({ queryKey: ['accounts'] })
-    void queryClient.invalidateQueries({ queryKey: ['merchants'] })
-    void queryClient.invalidateQueries({ queryKey: ['tags'] })
-    void queryClient.invalidateQueries({ queryKey: ['cfSummary'] })
-    void queryClient.invalidateQueries({ queryKey: ['catSummary'] })
-    void queryClient.invalidateQueries({ queryKey: ['accSummary'] })
-  }
-}
-
-export const useInvalidateAccountQueryKeys = () => {
-  const queryClient = useQueryClient()
-  return () => {
-    void queryClient.invalidateQueries({ queryKey: ['accounts'] })
-    void queryClient.invalidateQueries({ queryKey: ['banks'] })
+    void queryClient.invalidateQueries({ queryKey: ['tasks'] })
+    void queryClient.invalidateQueries({ queryKey: ['configs'] })
+    void queryClient.invalidateQueries({ queryKey: ['logs'] })
+    void queryClient.invalidateQueries({ queryKey: ['members'] })
+    void queryClient.invalidateQueries({ queryKey: ['enums'] })
   }
 }

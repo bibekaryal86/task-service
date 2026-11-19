@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { Login, NotFound } from '@/pages'
+import { Home, Login, NotFound, NotificationConfigs, NotificationLogs, Tasks } from '@/pages'
 
 interface RouteConfig {
   path: string
@@ -10,5 +10,9 @@ interface RouteConfig {
 
 export const routes: RouteConfig[] = [
   { path: '/', component: Login },
+  { path: '/home', component: Home, isProtected: true },
+  { path: '/tasks', component: Tasks, isProtected: true },
+  { path: '/configs', component: NotificationConfigs, isProtected: true },
+  { path: '/logs', component: NotificationLogs, isProtected: true },
   { path: '*', component: NotFound },
 ]

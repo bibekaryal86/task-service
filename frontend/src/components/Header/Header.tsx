@@ -1,14 +1,7 @@
-import {
-  Brightness4,
-  Brightness7,
-  Receipt,
-  Logout,
-  Menu as MenuIcon,
-  AccountBalanceWallet,
-  Assessment,
-  Category,
-  AccountBalance,
-} from '@mui/icons-material'
+import { Brightness4, Brightness7, Receipt, Logout, Menu as MenuIcon } from '@mui/icons-material'
+import AddAlertIcon from '@mui/icons-material/AddAlert'
+import HistoryIcon from '@mui/icons-material/History'
+import TaskIcon from '@mui/icons-material/Task'
 import {
   AppBar,
   Toolbar,
@@ -57,11 +50,9 @@ export const Header: React.FC = () => {
   }
 
   const navigationItems = [
-    { path: '/transactions', label: 'Transactions', icon: <Receipt sx={{ mr: 1 }} /> },
-    { path: '/insights', label: 'Insights', icon: <Assessment sx={{ mr: 1 }} /> },
-    { path: '/budgets', label: 'Budgets', icon: <AccountBalanceWallet sx={{ mr: 1 }} /> },
-    { path: '/categories', label: 'Categories', icon: <Category sx={{ mr: 1 }} /> },
-    { path: '/accounts', label: 'Accounts', icon: <AccountBalance sx={{ mr: 1 }} /> },
+    { path: '/tasks', label: 'Tasks', icon: <TaskIcon sx={{ mr: 1 }} /> },
+    { path: '/configs', label: 'Configs', icon: <AddAlertIcon sx={{ mr: 1 }} /> },
+    { path: '/logs', label: 'Logs', icon: <HistoryIcon sx={{ mr: 1 }} /> },
   ]
 
   return (
@@ -81,7 +72,7 @@ export const Header: React.FC = () => {
             fontWeight: 'bold',
           }}
         >
-          {isMobile ? 'Mugu' : 'MuguDhugu Tasks Mgmt System'}
+          {isMobile ? 'Tasks' : 'Tasks Mgmt System'}
         </Typography>
 
         {isAuthenticated && (
@@ -151,11 +142,11 @@ export const Header: React.FC = () => {
                 </Menu>
 
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Tooltip title='Transactions'>
+                  <Tooltip title='Tasks'>
                     <IconButton
                       color='inherit'
                       component={Link}
-                      to='/transactions'
+                      to='/tasks'
                       sx={{
                         '&:hover': {
                           backgroundColor: 'rgba(255, 255, 255, 0.1)',
