@@ -68,7 +68,7 @@ export const Login: React.FC = () => {
     }))
   }
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
     setLoading(true)
 
@@ -88,7 +88,7 @@ export const Login: React.FC = () => {
     void submitAsync()
   }
 
-  const handleResetSubmit = (e: React.FormEvent) => {
+  const handleResetSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
 
     if (mode === 'reset_exit') {
