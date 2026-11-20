@@ -1,6 +1,7 @@
 export { resetAllStores } from './resetAllStores.ts'
 export { useAlertStore } from './useAlertStore.ts'
 export { useAuthStore, getAccessToken, setAccessToken, removeAccessToken } from './useAuthStore.ts'
+export { useMemberStore } from './useMemberStore.ts'
 export { useMobileStore, useMobileListener } from './useMobileStore.ts'
 export { useSpinnerStore } from './useSpinnerStore.ts'
 export { useThemeStore } from './useThemeStore.ts'

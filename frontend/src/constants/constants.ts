@@ -30,9 +30,11 @@ export const ACTION_TYPE = {
   CREATE: 'CREATE',
   UPDATE: 'UPDATE',
   DELETE: 'DELETE',
+  HISTORY: 'HISTORY',
 } as const
 
-export type ModalAction = typeof ACTION_TYPE.CREATE | typeof ACTION_TYPE.UPDATE | typeof ACTION_TYPE.DELETE
+export type ModalAction =
+  typeof ACTION_TYPE.CREATE | typeof ACTION_TYPE.UPDATE | typeof ACTION_TYPE.DELETE | typeof ACTION_TYPE.HISTORY
 
 export const FULL_MONTHS = [
   { value: 1, label: 'January' },

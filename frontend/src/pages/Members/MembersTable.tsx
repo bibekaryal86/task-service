@@ -1,8 +1,34 @@
-import { Box, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material'
+import { Edit as EditIcon, Delete as DeleteIcon } from '@mui/icons-material'
+import {
+  Box,
+  IconButton,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Tooltip,
+} from '@mui/material'
 import React from 'react'
 import type { MemberDto } from 'task-service-common'
 
+import { ACTION_TYPE } from '@/constants'
+import { useAuthStore, useMemberStore } from '@/stores'
+
 export const MembersTable: React.FC<{ members: MemberDto[] }> = ({ members }) => {
+  const { isSuperUser } = useAuthStore()
+  const { openMemberModal } = useMemberStore()
+
+  const handleEditClick = (member: MemberDto) => {
+    openMemberModal(ACTION_TYPE.UPDATE, member)
+  }
+
+  const handleDeleteClick = (member: MemberDto) => {
+    openMemberModal(ACTION_TYPE.DELETE, member)
+  }
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <TableContainer component={Paper} variant='outlined' sx={{ mb: 2, overflow: 'hidden' }}>
@@ -12,6 +38,7 @@ export const MembersTable: React.FC<{ members: MemberDto[] }> = ({ members }) =>
               <TableCell>Name</TableCell>
               <TableCell>Email</TableCell>
               <TableCell>Timezone</TableCell>
+              {isSuperUser && <TableCell align='center'>Actions</TableCell>}
             </TableRow>
           </TableHead>
 
@@ -34,6 +61,20 @@ export const MembersTable: React.FC<{ members: MemberDto[] }> = ({ members }) =>
                 <TableCell sx={{ fontWeight: 'bold' }}>{member.name}</TableCell>
                 <TableCell>{member.email}</TableCell>
                 <TableCell>{member.timezone}</TableCell>
+                {isSuperUser && (
+                  <TableCell align='center'>
+                    <Tooltip title='Edit'>
+                      <IconButton size='small' onClick={() => handleEditClick(member)}>
+                        <EditIcon />
+                      </IconButton>
+                    </Tooltip>
+                    <Tooltip title='Delete'>
+                      <IconButton size='small' onClick={() => handleDeleteClick(member)} color='error'>
+                        <DeleteIcon />
+                      </IconButton>
+                    </Tooltip>
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>
