@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express'
 import {
+  HistoryQuerySchema,
   IdParamSchema,
   TaskInstanceCompleteSchema,
   TaskInstanceCreateSchema,
@@ -63,16 +64,12 @@ export class TaskInstancesController {
   readTaskInstance = async (req: Request, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
     const { includeItems, includeHistory } = TaskInstanceQuerySchema.parse(req.query)
-    let canIncludeItems = false
-    let canIncludeHistory = false
-    if (includeItems) {
-      canIncludeItems = checkPermission(req, false, 'TASKSVC_TASK_INSTANCE_ITEM_READ')
-    }
-    if (includeHistory) {
-      canIncludeHistory = checkPermission(req, false, 'TASKSVC_TASK_INSTANCE_AUDIT_READ')
-    }
+    const { historyPage, historyLimit } = HistoryQuerySchema.parse(req.query)
+    const canIncludeItems = includeItems ? checkPermission(req, false, 'TASKSVC_TASK_INSTANCE_ITEM_READ') : false
+    const canIncludeHistory = includeHistory ? checkPermission(req, false, 'TASKSVC_TASK_INSTANCE_AUDIT_READ') : false
+    const historyQuery = canIncludeHistory ? { historyPage, historyLimit } : null
 
-    const result = await this.service.readTaskInstance(id, canIncludeItems, canIncludeHistory)
+    const result = await this.service.readTaskInstance(id, canIncludeItems, historyQuery)
     if (!result || !result.instance) throw new NotFoundError(`Task instance not found for id ${id}`)
     const profiles = await listProfiles()
 

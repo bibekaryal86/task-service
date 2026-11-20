@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express'
 import {
+  HistoryQuerySchema,
   IdParamSchema,
   PaginationQuerySchema,
   TaskCreateSchema,
@@ -52,28 +53,17 @@ export class TasksController {
 
   readTask = async (req: Request, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
-    const { includeInstances, includeItems, includeHistory, includeConfigs } = TaskQuerySchema.parse(req.query)
+    const { includeInstances, includeItems, includeConfigs, includeHistory } = TaskQuerySchema.parse(req.query)
+    const { historyPage, historyLimit } = HistoryQuerySchema.parse(req.query)
 
-    let canIncludeInstances = false
-    let canIncludeItems = false
-    let canIncludeHistory = false
-    let canIncludeConfigs = false
-
-    if (includeInstances) {
-      canIncludeInstances = checkPermission(req, false, 'TASKSVC_TASK_INSTANCE_READ')
-    }
-    if (includeItems) {
-      canIncludeItems = checkPermission(req, false, 'TASKSVC_TASK_ITEM_READ')
-    }
-    if (includeHistory) {
-      canIncludeHistory = checkPermission(req, false, 'TASKSVC_TASK_AUDIT_READ')
-    }
-    if (includeConfigs) {
-      canIncludeConfigs = checkPermission(req, false, 'TASKSVC_NOTIFICATION_CONFIG_READ')
-    }
+    const canIncludeInstances = includeInstances ? checkPermission(req, false, 'TASKSVC_TASK_INSTANCE_READ') : false
+    const canIncludeItems = includeItems ? checkPermission(req, false, 'TASKSVC_TASK_ITEM_READ') : false
+    const canIncludeConfigs = includeConfigs ? checkPermission(req, false, 'TASKSVC_NOTIFICATION_CONFIG_READ') : false
+    const canIncludeHistory = includeHistory ? checkPermission(req, false, 'TASKSVC_TASK_AUDIT_READ') : false
+    const historyQuery = canIncludeHistory ? { historyPage, historyLimit } : null
 
     const [result, profiles] = await Promise.all([
-      this.tasksService.readTask(id, canIncludeInstances, canIncludeItems, canIncludeHistory, canIncludeConfigs),
+      this.tasksService.readTask(id, canIncludeInstances, canIncludeItems, canIncludeConfigs, historyQuery),
       listProfiles(),
     ])
     if (!result || !result.task) throw new NotFoundError(`Task not found for id ${id}`)

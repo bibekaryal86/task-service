@@ -1,3 +1,5 @@
+import type { HistoryQuery } from 'task-service-common'
+
 import type { NotificationConfigsRepository } from '@/api/notificationConfigs/notificationConfigs.repository'
 import type { NotificationConfig } from '@/api/notificationConfigs/notificationConfigs.types'
 import type { TaskInstancesRepository } from '@/api/taskInstances/taskInstances.repository'
@@ -27,26 +29,28 @@ export class TasksService {
     id: bigint,
     includeInstances: boolean,
     includeItems: boolean,
-    includeHistory: boolean,
     includeConfigs: boolean,
+    historyQuery: HistoryQuery | null,
   ): Promise<{
     task: Task
     instances: TaskInstance[]
     items: TaskItem[]
-    history: AuditLog[]
     configs: NotificationConfig[]
+    history: AuditLog[]
   } | null> {
     const task = await this.repo.readOne(id)
     if (!task) return null
 
-    const [instances, items, history, configs] = await Promise.all([
+    const [instances, items, configs, { content }] = await Promise.all([
       includeInstances ? this.instancesRepo.readByTask(id) : [],
       includeItems ? this.itemsRepo.readByTask(id) : [],
-      includeHistory ? this.auditRepo.readByRecord('tasks', id) : [],
       includeConfigs ? this.configsRepo.readByTask(id) : [],
+      historyQuery
+        ? this.auditRepo.readByRecord('task_instances', id, historyQuery.historyPage, historyQuery.historyLimit)
+        : { content: [] },
     ])
 
-    return { task, instances, items, history, configs }
+    return { task, instances, items, configs, history: content }
   }
 
   async deleteTask(id: bigint, actorId: number): Promise<boolean> {

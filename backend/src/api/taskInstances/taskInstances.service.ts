@@ -1,3 +1,5 @@
+import type { HistoryQuery } from 'task-service-common'
+
 import type { TaskInstanceItemsRepository } from '@/api/taskInstances/taskInstanceItems.repository'
 import type { TaskInstanceItem } from '@/api/taskInstances/taskInstanceItems.types'
 import type { TaskInstancesRepository } from '@/api/taskInstances/taskInstances.repository'
@@ -57,17 +59,19 @@ export class TaskInstancesService {
   async readTaskInstance(
     id: bigint,
     includeItems: boolean,
-    includeHistory: boolean,
+    historyQuery: HistoryQuery | null,
   ): Promise<{ instance: TaskInstance; items: TaskInstanceItem[]; history: AuditLog[] } | null> {
     const instance = await this.repo.readOne(id)
     if (!instance) return null
 
-    const [items, history] = await Promise.all([
+    const [items, { content }] = await Promise.all([
       includeItems ? this.itemsRepo.readByInstance(id) : [],
-      includeHistory ? this.auditRepo.readByRecord('task_instances', id) : [],
+      historyQuery
+        ? this.auditRepo.readByRecord('task_instances', id, historyQuery.historyPage, historyQuery.historyLimit)
+        : { content: [] },
     ])
 
-    return { instance, items, history }
+    return { instance, items, history: content }
   }
 
   async updateInstance(id: bigint, changes: TaskInstanceEditable, actorId: number): Promise<TaskInstance | null> {

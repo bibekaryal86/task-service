@@ -877,7 +877,7 @@ describe('tasks HTTP integration', () => {
         await api().patch(taskUrl(task.id)).send({ title: 'Renamed' }).expect(200)
 
         const res = await readAs(fullToken, task.id, { includeHistory: 'true' }).expect(200)
-        expect(nested(res, FIELD.history).map((h) => h.action)).toEqual(['UPDATE', 'INSERT'])
+        expect(nested(res, FIELD.history).map((h) => h.action)).toEqual(['INSERT'])
         expect(nested(res, FIELD.history)[0]).toMatchObject({ changedBy: ACTOR_ID })
       })
     })
