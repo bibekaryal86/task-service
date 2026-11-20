@@ -1,4 +1,4 @@
-import { Brightness4, Brightness7, Receipt, Logout, Menu as MenuIcon } from '@mui/icons-material'
+import { Brightness4, Brightness7, Receipt, Logout, Menu as MenuIcon, People } from '@mui/icons-material'
 import AddAlertIcon from '@mui/icons-material/AddAlert'
 import HistoryIcon from '@mui/icons-material/History'
 import TaskIcon from '@mui/icons-material/Task'
@@ -53,6 +53,7 @@ export const Header: React.FC = () => {
     { path: '/tasks', label: 'Tasks', icon: <TaskIcon sx={{ mr: 1 }} /> },
     { path: '/configs', label: 'Configs', icon: <AddAlertIcon sx={{ mr: 1 }} /> },
     { path: '/logs', label: 'Logs', icon: <HistoryIcon sx={{ mr: 1 }} /> },
+    { path: '/members', label: 'Members', icon: <People sx={{ mr: 1 }} /> },
   ]
 
   return (
