@@ -13,14 +13,17 @@ import {
   Tooltip,
 } from '@mui/material'
 import React from 'react'
-import type { MemberDto } from 'task-service-common'
+import { type MemberDto, permissions } from 'task-service-common'
 
 import { ACTION_TYPE } from '@/constants'
-import { useAuthStore, useMemberStore } from '@/stores'
+import { useMemberStore } from '@/stores'
+import { useHasPermission } from '@/utils'
 
 export const MembersTable: React.FC<{ members: MemberDto[] }> = ({ members }) => {
-  const { isSuperUser } = useAuthStore()
   const { openMemberModal } = useMemberStore()
+  const canUpdateMember = useHasPermission(permissions.members.update)
+  const canDeleteMember = useHasPermission(permissions.members.delete)
+  const canViewHistory = useHasPermission(permissions.members.audit)
 
   const handleEditClick = (member: MemberDto) => {
     openMemberModal(ACTION_TYPE.UPDATE, member)
@@ -43,7 +46,7 @@ export const MembersTable: React.FC<{ members: MemberDto[] }> = ({ members }) =>
               <TableCell>Name</TableCell>
               <TableCell>Email</TableCell>
               <TableCell>Timezone</TableCell>
-              {isSuperUser && <TableCell align='center'>Actions</TableCell>}
+              <TableCell align='center'>Actions</TableCell>
             </TableRow>
           </TableHead>
 
@@ -66,25 +69,29 @@ export const MembersTable: React.FC<{ members: MemberDto[] }> = ({ members }) =>
                 <TableCell sx={{ fontWeight: 'bold' }}>{member.name}</TableCell>
                 <TableCell>{member.email}</TableCell>
                 <TableCell>{member.timezone}</TableCell>
-                {isSuperUser && (
-                  <TableCell align='center'>
+                <TableCell align='center'>
+                  {canUpdateMember && (
                     <Tooltip title='Edit'>
                       <IconButton size='small' onClick={() => handleEditClick(member)}>
                         <EditIcon />
                       </IconButton>
                     </Tooltip>
+                  )}
+                  {canDeleteMember && (
                     <Tooltip title='Delete'>
                       <IconButton size='small' onClick={() => handleDeleteClick(member)} color='error'>
                         <DeleteIcon />
                       </IconButton>
                     </Tooltip>
+                  )}
+                  {canViewHistory && (
                     <Tooltip title='History'>
                       <IconButton size='small' onClick={() => handleHistoryClick(member)}>
                         <HistoryIcon />
                       </IconButton>
                     </Tooltip>
-                  </TableCell>
-                )}
+                  )}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

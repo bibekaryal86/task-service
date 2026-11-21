@@ -1,6 +1,7 @@
 import { Box, Button, CircularProgress, Container, Paper, Typography } from '@mui/material'
 import Stack from '@mui/material/Stack'
 import React, { useMemo } from 'react'
+import { permissions } from 'task-service-common'
 
 import { MemberModal } from './MemberModal.tsx'
 import { MembersTable } from './MembersTable.tsx'
@@ -8,12 +9,14 @@ import { MembersTable } from './MembersTable.tsx'
 import { ACTION_TYPE } from '@/constants'
 import { useReadMembers } from '@/queries'
 import { useMemberStore } from '@/stores'
+import { useHasPermission } from '@/utils'
 
 export const Members: React.FC = () => {
   const { data, isLoading, error } = useReadMembers()
   const members = useMemo(() => data?.members ?? [], [data?.members])
 
   const { openMemberModal, selectedMember } = useMemberStore()
+  const canCreateMember = useHasPermission(permissions.members.create)
 
   return (
     <Container maxWidth='xl' sx={{ py: 4 }}>
@@ -34,16 +37,18 @@ export const Members: React.FC = () => {
               Manage members of the application
             </Typography>
           </Box>
-          <Button
-            variant='contained'
-            onClick={() => openMemberModal(ACTION_TYPE.CREATE, null)}
-            sx={{
-              width: { xs: '100%', sm: 'auto' },
-              mt: { xs: 1, sm: 0 },
-            }}
-          >
-            Create New Member
-          </Button>
+          {canCreateMember && (
+            <Button
+              variant='contained'
+              onClick={() => openMemberModal(ACTION_TYPE.CREATE, null)}
+              sx={{
+                width: { xs: '100%', sm: 'auto' },
+                mt: { xs: 1, sm: 0 },
+              }}
+            >
+              Create New Member
+            </Button>
+          )}
         </Stack>
       </Box>
       {isLoading && (

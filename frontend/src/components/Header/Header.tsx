@@ -18,9 +18,11 @@ import {
 } from '@mui/material'
 import React, { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { permissions } from 'task-service-common'
 
 import { ANIMATION, COLORS, THEME_MODES } from '@/constants'
 import { useAlertStore, useAuthStore, useMobileStore, useThemeStore } from '@/stores'
+import { useHasPermission } from '@/utils'
 
 export const Header: React.FC = () => {
   const location = useLocation()
@@ -49,12 +51,28 @@ export const Header: React.FC = () => {
     })()
   }
 
+  const canReadTasks = useHasPermission(permissions.tasks.read)
+  const canReadNotificationConfigs = useHasPermission(permissions.notificationConfigs.read)
+  const canReadNotificationLogs = useHasPermission(permissions.notificationLogs.read)
+  const canReadMembers = useHasPermission(permissions.members.read)
+
   const navigationItems = [
-    { path: '/tasks', label: 'Tasks', icon: <TaskIcon sx={{ mr: 1 }} /> },
-    { path: '/configs', label: 'Configs', icon: <AddAlertIcon sx={{ mr: 1 }} /> },
-    { path: '/logs', label: 'Logs', icon: <HistoryIcon sx={{ mr: 1 }} /> },
-    { path: '/members', label: 'Members', icon: <People sx={{ mr: 1 }} /> },
+    { path: '/tasks', label: 'Tasks', icon: <TaskIcon sx={{ mr: 1 }} />, hasPermission: canReadTasks },
+    {
+      path: '/configs',
+      label: 'Configs',
+      icon: <AddAlertIcon sx={{ mr: 1 }} />,
+      hasPermission: canReadNotificationConfigs,
+    },
+    {
+      path: '/logs',
+      label: 'Logs',
+      icon: <HistoryIcon sx={{ mr: 1 }} />,
+      hasPermission: canReadNotificationLogs,
+    },
+    { path: '/members', label: 'Members', icon: <People sx={{ mr: 1 }} />, hasPermission: canReadMembers },
   ]
+  const visibleNavigationItems = navigationItems.filter((item) => item.hasPermission)
 
   return (
     <AppBar position='static' elevation={2}>
@@ -106,7 +124,7 @@ export const Header: React.FC = () => {
                     horizontal: 'right',
                   }}
                 >
-                  {navigationItems.map((item) => (
+                  {visibleNavigationItems.map((item) => (
                     <MenuItem
                       key={item.path}
                       component={Link}
@@ -190,7 +208,7 @@ export const Header: React.FC = () => {
             ) : (
               // Desktop navigation
               <>
-                {navigationItems.map((item) => (
+                {visibleNavigationItems.map((item) => (
                   <Button
                     key={item.path}
                     color='inherit'
