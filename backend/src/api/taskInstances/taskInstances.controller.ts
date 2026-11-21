@@ -2,6 +2,7 @@ import type { Request, Response } from 'express'
 import {
   HistoryQuerySchema,
   IdParamSchema,
+  permissions,
   TaskInstanceCompleteSchema,
   TaskInstanceCreateSchema,
   TaskInstanceNotifySchema,
@@ -65,15 +66,15 @@ export class TaskInstancesController {
     const { id } = IdParamSchema.parse(req.params)
     const { includeItems, includeHistory } = TaskInstanceQuerySchema.parse(req.query)
     const { historyPage, historyLimit } = HistoryQuerySchema.parse(req.query)
-    const canIncludeItems = includeItems ? checkPermission(req, false, 'TASKSVC_TASK_INSTANCE_ITEM_READ') : false
-    const canIncludeHistory = includeHistory ? checkPermission(req, false, 'TASKSVC_TASK_INSTANCE_AUDIT_READ') : false
+    const canIncludeItems = includeItems ? checkPermission(req, false, permissions.taskInstanceItems.read) : false
+    const canIncludeHistory = includeHistory ? checkPermission(req, false, permissions.taskInstances.audit) : false
     const historyQuery = canIncludeHistory ? { historyPage, historyLimit } : null
 
     const result = await this.service.readTaskInstance(id, canIncludeItems, historyQuery)
     if (!result || !result.instance) throw new NotFoundError(`Task instance not found for id ${id}`)
     const profiles = await listProfiles()
 
-    const canIncludeTask = checkPermission(req, false, 'TASKSVC_TASK_READ')
+    const canIncludeTask = checkPermission(req, false, permissions.tasks.read)
     const task = canIncludeTask ? await this.service.readTask(result.instance.taskId) : null
 
     return okResponse([toTaskInstanceDTO(result.instance, result.history, profiles, result.items, task)])

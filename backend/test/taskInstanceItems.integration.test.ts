@@ -1,5 +1,6 @@
 import type { Express } from 'express'
 import request from 'supertest'
+import { permissions } from 'task-service-common'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ACTOR_ID, BAD_IDS, CALLER_EMAIL, MISSING_ID } from './support/constants'
@@ -28,10 +29,10 @@ vi.mock('@/database/drizzle', async () => {
 })
 
 const PERMISSIONS = {
-  READ: 'TASKSVC_TASK_INSTANCE_ITEM_READ',
-  UPDATE: 'TASKSVC_TASK_INSTANCE_ITEM_UPDATE',
-  COMPLETE: 'TASKSVC_TASK_INSTANCE_ITEM_COMPLETE',
-  REOPEN: 'TASKSVC_TASK_INSTANCE_ITEM_REOPEN',
+  READ: permissions.taskInstanceItems.read,
+  UPDATE: permissions.taskInstanceItems.update,
+  COMPLETE: permissions.taskInstanceItems.complete,
+  REOPEN: permissions.taskInstanceItems.reopen,
 } as const
 
 type Json = Record<string, unknown>

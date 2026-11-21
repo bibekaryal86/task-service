@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { permissions } from 'task-service-common'
 
 import { NotificationLogsController } from '@/api/notificationLogs/notificationLogs.controller'
 import { NotificationLogsRepository } from '@/api/notificationLogs/notificationLogs.repository'
@@ -14,6 +15,6 @@ export const notificationLogsRouterV1 = Router()
 
 notificationLogsRouterV1.get(
   '/',
-  requirePermission('TASKSVC_NOTIFICATION_LOG_READ'),
+  requirePermission(permissions.notificationLogs.read),
   handleRoute(notificationLogsController.readLogs),
 )

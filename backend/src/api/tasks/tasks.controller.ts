@@ -3,6 +3,7 @@ import {
   HistoryQuerySchema,
   IdParamSchema,
   PaginationQuerySchema,
+  permissions,
   TaskCreateSchema,
   TaskQuerySchema,
   TaskUpdateSchema,
@@ -56,10 +57,10 @@ export class TasksController {
     const { includeInstances, includeItems, includeConfigs, includeHistory } = TaskQuerySchema.parse(req.query)
     const { historyPage, historyLimit } = HistoryQuerySchema.parse(req.query)
 
-    const canIncludeInstances = includeInstances ? checkPermission(req, false, 'TASKSVC_TASK_INSTANCE_READ') : false
-    const canIncludeItems = includeItems ? checkPermission(req, false, 'TASKSVC_TASK_ITEM_READ') : false
-    const canIncludeConfigs = includeConfigs ? checkPermission(req, false, 'TASKSVC_NOTIFICATION_CONFIG_READ') : false
-    const canIncludeHistory = includeHistory ? checkPermission(req, false, 'TASKSVC_TASK_AUDIT_READ') : false
+    const canIncludeInstances = includeInstances ? checkPermission(req, false, permissions.taskInstances.read) : false
+    const canIncludeItems = includeItems ? checkPermission(req, false, permissions.taskItems.read) : false
+    const canIncludeConfigs = includeConfigs ? checkPermission(req, false, permissions.notificationConfigs.read) : false
+    const canIncludeHistory = includeHistory ? checkPermission(req, false, permissions.tasks.audit) : false
     const historyQuery = canIncludeHistory ? { historyPage, historyLimit } : null
 
     const [result, profiles] = await Promise.all([

@@ -1,5 +1,6 @@
 import type { Express } from 'express'
 import request from 'supertest'
+import { permissions } from 'task-service-common'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ACTOR_ID, BAD_IDS, MISSING_ID } from './support/constants'
@@ -22,10 +23,10 @@ vi.mock('@/database/drizzle', async () => {
 })
 
 const PERMISSIONS = {
-  READ: 'TASKSVC_NOTIFICATION_CONFIG_READ',
-  CREATE: 'TASKSVC_NOTIFICATION_CONFIG_CREATE',
-  UPDATE: 'TASKSVC_NOTIFICATION_CONFIG_UPDATE',
-  DELETE: 'TASKSVC_NOTIFICATION_CONFIG_DELETE',
+  READ: permissions.notificationConfigs.read,
+  CREATE: permissions.notificationConfigs.create,
+  UPDATE: permissions.notificationConfigs.update,
+  DELETE: permissions.notificationConfigs.delete,
 } as const
 type Action = keyof typeof PERMISSIONS
 const ALL_ACTIONS = Object.keys(PERMISSIONS) as Action[]

@@ -1,5 +1,6 @@
 import type { Express } from 'express'
 import request from 'supertest'
+import { permissions } from 'task-service-common'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { closeTestDatabase, initializeTestDatabase, resetTestDatabase } from './support/database'
@@ -21,7 +22,7 @@ vi.mock('@/database/drizzle', async () => {
 })
 
 const logsUrl = '/api/v1/notification-logs'
-const READ_PERMISSION = 'TASKSVC_NOTIFICATION_LOG_READ'
+const READ_PERMISSION = permissions.notificationLogs.read
 
 type Query = Record<string, string | number>
 type LogRow = { id: string } & Record<string, unknown>

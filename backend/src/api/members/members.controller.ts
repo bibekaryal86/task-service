@@ -8,6 +8,7 @@ import {
   IdParamSchema,
   IncludeHistorySchema,
   HistoryQuerySchema,
+  permissions,
 } from 'task-service-common'
 
 import { toMemberDTO, toMemberDTOs } from '@/api/members/members.mapper'
@@ -39,7 +40,7 @@ export class MembersController {
     const { id } = IdParamSchema.parse(req.params)
     const { includeHistory } = IncludeHistorySchema.parse(req.query)
     const { historyPage, historyLimit } = HistoryQuerySchema.parse(req.query)
-    const canIncludeHistory = includeHistory ? checkPermission(req, false, 'TASKSVC_MEMBER_AUDIT_READ') : false
+    const canIncludeHistory = includeHistory ? checkPermission(req, false, permissions.members.audit) : false
     const historyQuery = canIncludeHistory ? { historyPage, historyLimit } : null
 
     const [result, profiles] = await Promise.all([this.service.readMember(id, historyQuery), listProfiles()])

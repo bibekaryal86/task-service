@@ -1,5 +1,6 @@
 import type { Express } from 'express'
 import request from 'supertest'
+import { permissions } from 'task-service-common'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ACTOR_ID, BAD_IDS, MISSING_ID } from './support/constants'
@@ -39,16 +40,16 @@ const FIELD = {
 } as const
 
 const PERMISSIONS = {
-  CREATE: 'TASKSVC_TASK_CREATE',
-  READ: 'TASKSVC_TASK_READ',
-  UPDATE: 'TASKSVC_TASK_UPDATE',
-  DELETE: 'TASKSVC_TASK_DELETE',
+  CREATE: permissions.tasks.create,
+  READ: permissions.tasks.read,
+  UPDATE: permissions.tasks.update,
+  DELETE: permissions.tasks.delete,
 } as const
 const OPTIONAL = {
-  INSTANCES: 'TASKSVC_TASK_INSTANCE_READ',
-  ITEMS: 'TASKSVC_TASK_ITEM_READ',
-  CONFIGS: 'TASKSVC_NOTIFICATION_CONFIG_READ',
-  AUDIT: 'TASKSVC_TASK_AUDIT_READ',
+  INSTANCES: permissions.taskInstances.read,
+  ITEMS: permissions.taskItems.read,
+  CONFIGS: permissions.notificationConfigs.read,
+  AUDIT: permissions.tasks.audit,
 } as const
 type Action = keyof typeof PERMISSIONS
 
