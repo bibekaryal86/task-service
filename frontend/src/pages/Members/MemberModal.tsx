@@ -166,18 +166,7 @@ export const MemberModal: React.FC = () => {
       <Dialog open={isOpen} onClose={handleClose} maxWidth='md' fullWidth aria-labelledby='member-dialog-title'>
         <DialogTitle id='member-dialog-title' sx={{ pb: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            {isDelete ? (
-              <>
-                <WarningIcon color='error' />
-                <Typography variant='h6' component='span'>
-                  Delete Member
-                </Typography>
-              </>
-            ) : (
-              <Typography variant='h6' component='span'>
-                {isHistory ? 'Member History' : isCreate ? 'Create Member' : 'Member Details'}
-              </Typography>
-            )}
+            {isHistory ? 'Member History' : isDelete ? 'Delete Member' : isCreate ? 'Create Member' : 'Member Details'}
           </Box>
         </DialogTitle>
 

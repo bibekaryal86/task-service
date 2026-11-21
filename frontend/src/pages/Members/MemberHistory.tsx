@@ -9,7 +9,6 @@ interface MemberHistoryProps {
 }
 
 export const MemberHistory: React.FC<MemberHistoryProps> = ({ id }) => {
-  console.log(id)
   const { data, isLoading } = useReadMember(id, true)
   return isLoading ? <CircularProgress size={20} /> : <AuditLogsTable auditLogs={data?.member[0].history || []} />
 }
