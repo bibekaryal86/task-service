@@ -8,12 +8,12 @@ export const AuditLogsTable: React.FC<{ auditLogs: AuditLogDto[] }> = ({ auditLo
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 2 }}>
       <TableContainer component={Paper} variant='outlined' sx={{ mb: 2, maxHeight: '60vh', overflow: 'auto' }}>
-        <Table stickyHeader sx={{ minWidth: 800 }}>
+        <Table stickyHeader sx={{ minWidth: 1000, tableLayout: 'fixed' }}>
           <TableHead>
             <TableRow>
-              <TableCell>Action</TableCell>
-              <TableCell>Date</TableCell>
-              <TableCell>User</TableCell>
+              <TableCell sx={{ width: 75 }}>Action</TableCell>
+              <TableCell sx={{ width: 150 }}>Date</TableCell>
+              <TableCell sx={{ width: 100 }}>User</TableCell>
               <TableCell>Old Data</TableCell>
               <TableCell>New Data</TableCell>
             </TableRow>
@@ -35,13 +35,13 @@ export const AuditLogsTable: React.FC<{ auditLogs: AuditLogDto[] }> = ({ auditLo
                   },
                 }}
               >
-                <TableCell sx={{ fontWeight: 'bold' }}>{audit.action}</TableCell>
-                <TableCell>
+                <TableCell sx={{ whiteSpace: 'nowrap' }}>{audit.action}</TableCell>
+                <TableCell sx={{ whiteSpace: 'nowrap' }}>
                   <DateText value={audit.changedAt} />
                 </TableCell>
-                <TableCell>{audit.changedByUser}</TableCell>
-                <TableCell>{JSON.stringify(audit.oldData)}</TableCell>
-                <TableCell>{JSON.stringify(audit.newData)}</TableCell>
+                <TableCell sx={{ whiteSpace: 'nowrap' }}>{audit.changedByUser}</TableCell>
+                <TableCell sx={{ overflowWrap: 'anywhere' }}>{JSON.stringify(audit.oldData)}</TableCell>
+                <TableCell sx={{ overflowWrap: 'anywhere' }}>{JSON.stringify(audit.newData)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
