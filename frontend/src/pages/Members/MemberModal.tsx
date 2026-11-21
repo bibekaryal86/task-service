@@ -16,6 +16,8 @@ import CircularProgress from '@mui/material/CircularProgress'
 import React, { useState } from 'react'
 import type { MemberCreateRequest, MemberDto } from 'task-service-common'
 
+import { MemberHistory } from './MemberHistory.tsx'
+
 import { ACTION_TYPE } from '@/constants'
 import { useCreateMember, useDeleteMember, useUpdateMember } from '@/queries'
 import { useAlertStore, useMemberStore } from '@/stores'
@@ -69,7 +71,8 @@ export const MemberModal: React.FC = () => {
   const isCreate = memberModalAction === ACTION_TYPE.CREATE
   const isUpdate = memberModalAction === ACTION_TYPE.UPDATE
   const isDelete = memberModalAction === ACTION_TYPE.DELETE
-  const isOpen = isMemberModalOpen && (isCreate || ((isUpdate || isDelete) && !!selectedMember))
+  const isHistory = memberModalAction === ACTION_TYPE.HISTORY
+  const isOpen = isMemberModalOpen && (isCreate || ((isUpdate || isDelete || isHistory) && !!selectedMember))
 
   const handleSubmit = async (e: React.SyntheticEvent) => {
     e.preventDefault()
@@ -172,49 +175,19 @@ export const MemberModal: React.FC = () => {
               </>
             ) : (
               <Typography variant='h6' component='span'>
-                {isCreate ? 'Create' : 'Edit'} Member
+                {isHistory ? 'Member History' : isCreate ? 'Create Member' : 'Member Details'}
               </Typography>
             )}
           </Box>
         </DialogTitle>
 
         <DialogContent>
-          {isDelete ? (
-            <>
-              <DialogContentText sx={{ mb: 2 }}>
-                Are you sure you want to delete this member? This action cannot be undone.
-              </DialogContentText>
-
-              <Box
-                sx={{
-                  p: 2,
-                  bgcolor: 'grey.50',
-                  borderRadius: 1,
-                  border: 1,
-                  borderColor: 'grey.200',
-                  mb: 2,
-                }}
-              >
-                <Typography variant='subtitle2' gutterBottom>
-                  Member Details
-                </Typography>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                  <Typography variant='body2' color='text.secondary'>
-                    Name:
-                  </Typography>
-                  <Typography variant='body2' sx={{ fontWeight: 'medium' }}>
-                    {selectedMember?.name || 'N/A'}
-                  </Typography>
-                </Box>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                  <Typography variant='body2' color='text.secondary'>
-                    Email:
-                  </Typography>
-                  <Typography variant='body2'>{selectedMember?.email || 'N/A'}</Typography>
-                </Box>
-              </Box>
-            </>
-          ) : (
+          {isDelete && (
+            <DialogContentText sx={{ mb: 2 }}>
+              Are you sure you want to delete this member? This action cannot be undone.
+            </DialogContentText>
+          )}
+          {
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 2 }}>
               <Grid container spacing={2}>
                 <Grid size={{ xs: 12, sm: 4 }}>
@@ -227,6 +200,7 @@ export const MemberModal: React.FC = () => {
                       helperText={errors.name}
                       fullWidth
                       required
+                      disabled={isDelete || isHistory}
                     />
                   </FormControl>
                 </Grid>
@@ -240,6 +214,7 @@ export const MemberModal: React.FC = () => {
                     helperText={errors.email}
                     fullWidth
                     required
+                    disabled={isDelete || isHistory}
                   />
                 </Grid>
 
@@ -252,19 +227,21 @@ export const MemberModal: React.FC = () => {
                     helperText={errors.timezone}
                     fullWidth
                     required
+                    disabled={isDelete || isHistory}
                   />
                 </Grid>
               </Grid>
             </Box>
-          )}
+          }
+          {isHistory && selectedMember && <MemberHistory id={selectedMember.id} />}
         </DialogContent>
 
         <DialogActions sx={{ px: 3, pb: 3 }}>
           <Button onClick={handleClose} disabled={isLoading} variant='outlined'>
-            Cancel
+            {isHistory ? 'Close' : 'Cancel'}
           </Button>
 
-          {isDelete ? (
+          {isHistory ? null : isDelete ? (
             <Button
               onClick={(e) => void handleSubmit(e)}
               disabled={isLoading}

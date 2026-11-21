@@ -1,4 +1,5 @@
 import { Edit as EditIcon, Delete as DeleteIcon } from '@mui/icons-material'
+import HistoryIcon from '@mui/icons-material/History'
 import {
   Box,
   IconButton,
@@ -27,6 +28,10 @@ export const MembersTable: React.FC<{ members: MemberDto[] }> = ({ members }) =>
 
   const handleDeleteClick = (member: MemberDto) => {
     openMemberModal(ACTION_TYPE.DELETE, member)
+  }
+
+  const handleHistoryClick = (member: MemberDto) => {
+    openMemberModal(ACTION_TYPE.HISTORY, member)
   }
 
   return (
@@ -71,6 +76,11 @@ export const MembersTable: React.FC<{ members: MemberDto[] }> = ({ members }) =>
                     <Tooltip title='Delete'>
                       <IconButton size='small' onClick={() => handleDeleteClick(member)} color='error'>
                         <DeleteIcon />
+                      </IconButton>
+                    </Tooltip>
+                    <Tooltip title='History'>
+                      <IconButton size='small' onClick={() => handleHistoryClick(member)}>
+                        <HistoryIcon />
                       </IconButton>
                     </Tooltip>
                   </TableCell>

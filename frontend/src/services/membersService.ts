@@ -11,6 +11,10 @@ export const membersService = {
     return apiHelperCore.get<ApiResponse<MemberDto>>('/v1/members')
   },
 
+  readMember: async (id: string, includeHistory: boolean): Promise<ApiResponse<MemberDto>> => {
+    return apiHelperCore.get<ApiResponse<MemberDto>>(`/v1/members/${id}`, { includeHistory })
+  },
+
   updateMember: async (id: string, memberRequest: MemberUpdateRequest): Promise<ApiResponse<MemberDto>> => {
     return await apiHelperCore.patch<ApiResponse<MemberDto>>(`/v1/members/${id}`, memberRequest)
   },
