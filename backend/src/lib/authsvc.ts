@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 
+import { type AuthToken, AuthTokenSchema } from 'task-service-common'
 import { z } from 'zod'
 
 import { usersCache } from '@/config/cache'
@@ -8,28 +9,18 @@ import { AppError, ForbiddenError, UnauthorizedError } from '@/errors'
 import { logger } from '@/lib/logger'
 import { createAxiosClient, ExternalApiError } from '@/utils/axios'
 
-const AuthTokenSchema = z.object({
-  platform: z.looseObject({ id: z.number(), platformName: z.string() }),
-  profile: z.looseObject({ id: z.number(), email: z.string() }),
-  roles: z.array(z.looseObject({ id: z.number(), roleName: z.string() })).default([]),
-  permissions: z.array(z.looseObject({ id: z.number(), permissionName: z.string() })).default([]),
-  isSuperUser: z.boolean().nullish().default(false),
-})
-
-export const ProfileSchema = z.looseObject({
+const ProfileSchema = z.looseObject({
   id: z.number(),
   firstName: z.string(),
   lastName: z.string(),
   email: z.string(),
 })
 
-export const ProfileListSchema = z.object({
+const ProfileListSchema = z.object({
   profiles: z.array(ProfileSchema),
 })
 
-export type AuthToken = z.infer<typeof AuthTokenSchema>
 export type Profile = z.infer<typeof ProfileSchema>
-export type ProfileList = z.infer<typeof ProfileListSchema>
 
 const unavailable = () => new AppError(503, 'AUTH_UNAVAILABLE', 'Authentication service unavailable')
 

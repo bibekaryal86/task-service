@@ -1,4 +1,5 @@
 import { AxiosError } from 'axios'
+import type { AuthToken } from 'task-service-common'
 import { create } from 'zustand'
 import { devtools, persist } from 'zustand/middleware'
 
@@ -6,7 +7,7 @@ import { resetAllStores } from './resetAllStores.ts'
 
 import { ACCESS_TOKEN_KEY } from '@/constants'
 import { authService } from '@/services'
-import type { AuthToken, ProfilePasswordTokenResponse } from '@/types'
+import type { ProfilePasswordTokenResponse } from '@/types'
 import { checkNumber } from '@/utils'
 
 interface AuthState {

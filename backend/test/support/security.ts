@@ -1,11 +1,11 @@
 import type { Express } from 'express'
 import nock from 'nock'
 import request from 'supertest'
+import type { AuthToken } from 'task-service-common'
 
 import { ACTOR_ID } from './constants'
 
 import { env } from '@/config/env'
-import type { AuthToken } from '@/lib/authsvc'
 
 // Header and payload are fixed (exp far in the future). The third segment identifies the test user.
 // The subject must match [\w-]+ (no dots), because requireAuth only accepts that JWT shape.

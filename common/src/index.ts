@@ -1,4 +1,5 @@
 // The .js extensions are intentional
+export * from './dto/auth'
 export * from './dto/audit'
 export * from './dto/enums'
 export * from './dto/jobs'

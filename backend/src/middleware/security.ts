@@ -1,10 +1,11 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 
 import type { RequestHandler } from 'express'
+import type { AuthToken } from 'task-service-common'
 
 import { env } from '@/config/env'
 import { UnauthorizedError } from '@/errors'
-import { type AuthToken, hashToken, validateToken } from '@/lib/authsvc'
+import { hashToken, validateToken } from '@/lib/authsvc'
 import { checkPermission } from '@/lib/permission'
 
 declare global {

@@ -3,7 +3,6 @@ import type { MemberUpdateRequest } from 'task-service-common'
 
 import { membersService } from '@/services'
 
-// Query keys
 export const membersQueryKeys = {
   all: ['members'] as const,
 
@@ -36,7 +35,6 @@ const membersReadQueries = {
     }),
 }
 
-// Mutation hooks
 export const useCreateMember = () => {
   const queryClient = useQueryClient()
 

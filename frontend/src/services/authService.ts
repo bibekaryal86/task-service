@@ -1,4 +1,6 @@
-import type { ProfilePasswordRequest, ProfilePasswordTokenResponse, ResponseWithMetadata } from '@/types'
+import type { ResponseWithMetadata } from 'task-service-common'
+
+import type { ProfilePasswordRequest, ProfilePasswordTokenResponse } from '@/types'
 import { apiHelperAuth, apiHelperCore } from '@/utils'
 
 export const authService = {
