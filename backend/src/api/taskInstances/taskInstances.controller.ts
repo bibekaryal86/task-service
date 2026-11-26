@@ -55,11 +55,14 @@ export class TaskInstancesController {
         : assignedTo !== undefined
           ? BigInt(assignedTo)
           : undefined
-    const { content, pagination } = await this.service.readTaskInstances(page, limit, {
-      ...toTaskInstanceFilter(rest),
-      ...(assignee !== undefined && { assignedTo: assignee }),
-    })
-    return okResponse(toTaskInstanceDTOs(content), { page: pagination })
+    const [{ content, pagination }, profiles] = await Promise.all([
+      this.service.readTaskInstances(page, limit, {
+        ...toTaskInstanceFilter(rest),
+        ...(assignee !== undefined && { assignedTo: assignee }),
+      }),
+      listProfiles(),
+    ])
+    return okResponse(toTaskInstanceDTOs(content, profiles), { page: pagination })
   }
 
   readTaskInstance = async (req: Request, _res: Response) => {
@@ -77,7 +80,7 @@ export class TaskInstancesController {
     const canIncludeTask = checkPermission(req, false, permissions.tasks.read)
     const task = canIncludeTask ? await this.service.readTask(result.instance.taskId) : null
 
-    return okResponse([toTaskInstanceDTO(result.instance, result.history, profiles, result.items, task)])
+    return okResponse([toTaskInstanceDTO(result.instance, profiles, result.history, result.items, task)])
   }
 
   updateTaskInstance = async (req: AuthedRequest, _res: Response) => {

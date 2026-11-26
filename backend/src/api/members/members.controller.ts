@@ -32,8 +32,11 @@ export class MembersController {
 
   readMembers = async (req: Request, _res: Response) => {
     const { page, limit } = PaginationQuerySchema.parse(req.query)
-    const { content, pagination } = await this.service.readMembers(page, limit)
-    return okResponse(toMemberDTOs(content), { page: pagination })
+    const [{ content, pagination }, profiles] = await Promise.all([
+      this.service.readMembers(page, limit),
+      listProfiles(),
+    ])
+    return okResponse(toMemberDTOs(content, profiles), { page: pagination })
   }
 
   readMember = async (req: Request, _res: Response) => {
@@ -47,7 +50,7 @@ export class MembersController {
 
     if (!result || !result.member) throw new NotFoundError(`Member not found with id ${id}`)
 
-    return okResponse([toMemberDTO(result.member, result.history, profiles)])
+    return okResponse([toMemberDTO(result.member, profiles, result.history)])
   }
 
   updateMember = async (req: AuthedRequest, _res: Response) => {

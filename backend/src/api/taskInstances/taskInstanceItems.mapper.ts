@@ -8,13 +8,13 @@ import type { AuditLog } from '@/database/schema'
 import type { Profile } from '@/lib/authsvc'
 import { getProfileUser, toIsoString, toString } from '@/utils/common'
 
-export const toTaskInstanceItemDTOs = (entities: TaskInstanceItem[]) =>
-  entities.map((entity) => toTaskInstanceItemDTO(entity))
+export const toTaskInstanceItemDTOs = (entities: TaskInstanceItem[], profiles: Profile[] = []) =>
+  entities.map((entity) => toTaskInstanceItemDTO(entity, profiles))
 
 export const toTaskInstanceItemDTO = (
   entity: TaskInstanceItem,
-  auditLogs: AuditLog[] = [],
   profiles: Profile[] = [],
+  auditLogs: AuditLog[] = [],
   taskItemEntity: TaskItem | null = null,
 ): TaskInstanceItemDto => ({
   id: toString(entity.id),
@@ -34,5 +34,5 @@ export const toTaskInstanceItemDTO = (
   updatedBy: toString(entity.updatedBy),
   updatedByUser: entity.updatedBy && profiles.length > 0 ? getProfileUser(entity.updatedBy, profiles) : null,
   history: auditLogs.length > 0 && profiles.length > 0 ? toAuditLogsDTO(auditLogs, profiles) : [],
-  taskItem: taskItemEntity ? toTaskItemDTO(taskItemEntity) : null,
+  taskItem: taskItemEntity ? toTaskItemDTO(taskItemEntity, profiles) : null,
 })

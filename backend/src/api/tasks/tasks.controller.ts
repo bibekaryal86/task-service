@@ -30,9 +30,10 @@ export class TasksController {
       actorId: getActorId(req),
       email: req.auth?.profile.email ?? null,
     })
+    const profiles = await listProfiles()
 
     return okResponse(
-      [toTaskDTO(result.task, result.instances, result.items, [], await listProfiles(), result.notificationConfigs)],
+      [toTaskDTO(result.task, profiles, result.instances, result.items, [], result.notificationConfigs)],
       {
         crud: {
           insertedRowsCount:
@@ -48,8 +49,11 @@ export class TasksController {
 
   readTasks = async (req: Request, _res: Response) => {
     const { page, limit } = PaginationQuerySchema.parse(req.query)
-    const { content, pagination } = await this.tasksService.readTasks(page, limit)
-    return okResponse(toTaskDTOs(content), { page: pagination })
+    const [{ content, pagination }, profiles] = await Promise.all([
+      this.tasksService.readTasks(page, limit),
+      listProfiles(),
+    ])
+    return okResponse(toTaskDTOs(content, profiles), { page: pagination })
   }
 
   readTask = async (req: Request, _res: Response) => {
@@ -69,7 +73,7 @@ export class TasksController {
     ])
     if (!result || !result.task) throw new NotFoundError(`Task not found for id ${id}`)
     return okResponse(
-      [toTaskDTO(result.task, result.instances, result.items, result.history, profiles, result.configs)],
+      [toTaskDTO(result.task, profiles, result.instances, result.items, result.history, result.configs)],
       {},
     )
   }
