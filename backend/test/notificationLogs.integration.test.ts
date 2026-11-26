@@ -141,7 +141,7 @@ describe('notification logs HTTP integration', () => {
         totalItems: 5,
         totalPages: 1,
         pageNumber: 1,
-        perPage: 100,
+        perPage: 50,
       })
     })
 

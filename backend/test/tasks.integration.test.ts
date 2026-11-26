@@ -663,7 +663,7 @@ describe('tasks HTTP integration', () => {
         totalItems: 3,
         totalPages: 1,
         pageNumber: 1,
-        perPage: 100,
+        perPage: 50,
       })
     })
 

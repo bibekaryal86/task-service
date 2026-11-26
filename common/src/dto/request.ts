@@ -4,8 +4,8 @@ import { NotificationStatusSchema, NotificationTypeSchema, TaskInstanceStatusSch
 
 const PG_BIGINT_MAX = 9223372036854775807n
 export const PAGE_MIN_DEFAULT = 1
-export const PAGE_DEFAULT_LIMIT = 100
-export const PAGE_MAX_LIMIT = 1000
+export const PAGE_DEFAULT_LIMIT = 50
+export const PAGE_MAX_LIMIT = 250
 
 export const SendTimeSchema = z
   .string()

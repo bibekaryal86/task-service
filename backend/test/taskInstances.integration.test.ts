@@ -456,7 +456,7 @@ describe('task instances HTTP integration', () => {
         totalItems: 4,
         totalPages: 1,
         pageNumber: 1,
-        perPage: 100,
+        perPage: 50,
       })
     })
 
