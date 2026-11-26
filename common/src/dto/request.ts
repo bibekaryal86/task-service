@@ -61,14 +61,10 @@ export const IncludeHistorySchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
-})
-export type IncludeHistory = z.infer<typeof IncludeHistorySchema>
-
-export const HistoryQuerySchema = z.object({
   historyPage: z.coerce.number().int().min(PAGE_MIN_DEFAULT).default(PAGE_MIN_DEFAULT),
   historyLimit: z.coerce.number().int().min(PAGE_MIN_DEFAULT).max(PAGE_MAX_LIMIT).default(PAGE_DEFAULT_LIMIT),
 })
-export type HistoryQuery = z.infer<typeof HistoryQuerySchema>
+export type IncludeHistory = z.infer<typeof IncludeHistorySchema>
 
 export const TaskQuerySchema = IncludeHistorySchema.extend({
   includeItems: z

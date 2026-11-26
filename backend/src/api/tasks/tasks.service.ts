@@ -1,4 +1,4 @@
-import type { HistoryQuery } from 'task-service-common'
+import type { IncludeHistory } from 'task-service-common'
 
 import type { NotificationConfigsRepository } from '@/api/notificationConfigs/notificationConfigs.repository'
 import type { NotificationConfig } from '@/api/notificationConfigs/notificationConfigs.types'
@@ -30,7 +30,7 @@ export class TasksService {
     includeInstances: boolean,
     includeItems: boolean,
     includeConfigs: boolean,
-    historyQuery: HistoryQuery | null,
+    historyQuery: IncludeHistory | null,
   ): Promise<{
     task: Task
     instances: TaskInstance[]

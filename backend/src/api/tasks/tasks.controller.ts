@@ -1,6 +1,5 @@
 import type { Request, Response } from 'express'
 import {
-  HistoryQuerySchema,
   IdParamSchema,
   PaginationQuerySchema,
   permissions,
@@ -58,14 +57,14 @@ export class TasksController {
 
   readTask = async (req: Request, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
-    const { includeInstances, includeItems, includeConfigs, includeHistory } = TaskQuerySchema.parse(req.query)
-    const { historyPage, historyLimit } = HistoryQuerySchema.parse(req.query)
+    const { includeInstances, includeItems, includeConfigs, includeHistory, historyPage, historyLimit } =
+      TaskQuerySchema.parse(req.query)
 
     const canIncludeInstances = includeInstances ? checkPermission(req, false, permissions.taskInstances.read) : false
     const canIncludeItems = includeItems ? checkPermission(req, false, permissions.taskItems.read) : false
     const canIncludeConfigs = includeConfigs ? checkPermission(req, false, permissions.notificationConfigs.read) : false
     const canIncludeHistory = includeHistory ? checkPermission(req, false, permissions.tasks.audit) : false
-    const historyQuery = canIncludeHistory ? { historyPage, historyLimit } : null
+    const historyQuery = canIncludeHistory ? { includeHistory, historyPage, historyLimit } : null
 
     const [result, profiles] = await Promise.all([
       this.tasksService.readTask(id, canIncludeInstances, canIncludeItems, canIncludeConfigs, historyQuery),

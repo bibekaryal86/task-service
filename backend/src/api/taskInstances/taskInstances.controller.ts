@@ -1,6 +1,5 @@
 import type { Request, Response } from 'express'
 import {
-  HistoryQuerySchema,
   IdParamSchema,
   permissions,
   TaskInstanceCompleteSchema,
@@ -80,11 +79,10 @@ export class TaskInstancesController {
 
   readTaskInstance = async (req: Request, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
-    const { includeItems, includeHistory } = TaskInstanceQuerySchema.parse(req.query)
-    const { historyPage, historyLimit } = HistoryQuerySchema.parse(req.query)
+    const { includeItems, includeHistory, historyPage, historyLimit } = TaskInstanceQuerySchema.parse(req.query)
     const canIncludeItems = includeItems ? checkPermission(req, false, permissions.taskInstanceItems.read) : false
     const canIncludeHistory = includeHistory ? checkPermission(req, false, permissions.taskInstances.audit) : false
-    const historyQuery = canIncludeHistory ? { historyPage, historyLimit } : null
+    const historyQuery = canIncludeHistory ? { includeHistory, historyPage, historyLimit } : null
 
     const result = await this.service.readTaskInstance(id, canIncludeItems, historyQuery)
     if (!result || !result.instance) throw new NotFoundError(`Task instance not found for id ${id}`)

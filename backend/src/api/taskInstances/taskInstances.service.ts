@@ -1,4 +1,4 @@
-import type { HistoryQuery } from 'task-service-common'
+import type { IncludeHistory } from 'task-service-common'
 
 import type { TaskInstanceItemsRepository } from '@/api/taskInstances/taskInstanceItems.repository'
 import type { TaskInstanceItem } from '@/api/taskInstances/taskInstanceItems.types'
@@ -63,7 +63,7 @@ export class TaskInstancesService {
   async readTaskInstance(
     id: bigint,
     includeItems: boolean,
-    historyQuery: HistoryQuery | null,
+    historyQuery: IncludeHistory | null,
   ): Promise<{ instance: TaskInstance; items: TaskInstanceItem[]; history: AuditLog[] } | null> {
     const instance = await this.repo.readOne(id)
     if (!instance) return null

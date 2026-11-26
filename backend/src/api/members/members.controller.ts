@@ -7,7 +7,6 @@ import {
   PaginationQuerySchema,
   IdParamSchema,
   IncludeHistorySchema,
-  HistoryQuerySchema,
   permissions,
 } from 'task-service-common'
 
@@ -41,10 +40,9 @@ export class MembersController {
 
   readMember = async (req: Request, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
-    const { includeHistory } = IncludeHistorySchema.parse(req.query)
-    const { historyPage, historyLimit } = HistoryQuerySchema.parse(req.query)
+    const { includeHistory, historyPage, historyLimit } = IncludeHistorySchema.parse(req.query)
     const canIncludeHistory = includeHistory ? checkPermission(req, false, permissions.members.audit) : false
-    const historyQuery = canIncludeHistory ? { historyPage, historyLimit } : null
+    const historyQuery = canIncludeHistory ? { includeHistory, historyPage, historyLimit } : null
 
     const [result, profiles] = await Promise.all([this.service.readMember(id, historyQuery), listProfiles()])
 
