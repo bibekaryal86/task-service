@@ -51,9 +51,13 @@ export class TaskInstancesService {
     return this.repo.read(pageNumber, perPage, filter)
   }
 
-  // deprecated
+  // deprecated, use tasks.service.ts
   async readTask(taskId: bigint): Promise<Task | null> {
     return this.tasksRepo.readOne(taskId)
+  }
+
+  async readTasks(taskIds: bigint[]): Promise<Task[]> {
+    return this.tasksRepo.readMany(taskIds)
   }
 
   async readTaskInstance(
@@ -65,13 +69,17 @@ export class TaskInstancesService {
     if (!instance) return null
 
     const [items, { content }] = await Promise.all([
-      includeItems ? this.itemsRepo.readByInstance(id) : [],
+      includeItems ? this.itemsRepo.readByInstances([id]) : [],
       historyQuery
         ? this.auditRepo.readByRecord('task_instances', id, historyQuery.historyPage, historyQuery.historyLimit)
         : { content: [] },
     ])
 
     return { instance, items, history: content }
+  }
+
+  async readTaskInstanceItems(instanceIds: bigint[]): Promise<TaskInstanceItem[]> {
+    return this.itemsRepo.readByInstances(instanceIds)
   }
 
   async updateInstance(id: bigint, changes: TaskInstanceEditable, actorId: number): Promise<TaskInstance | null> {

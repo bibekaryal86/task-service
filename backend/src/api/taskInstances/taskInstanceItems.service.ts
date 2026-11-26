@@ -19,7 +19,7 @@ export class TaskInstanceItemsService {
   /** null = instance not found. */
   async readItems(instanceId: bigint): Promise<TaskInstanceItem[] | null> {
     if (!(await this.instancesRepo.readOne(instanceId))) return null
-    return this.repo.readByInstance(instanceId)
+    return this.repo.readByInstances([instanceId])
   }
 
   /** Tick an item off. null = item not found under this instance. */

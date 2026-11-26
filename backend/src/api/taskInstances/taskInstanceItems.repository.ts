@@ -57,12 +57,12 @@ export class TaskInstanceItemsRepository implements Repository<
     return item ?? null
   }
 
-  async readByInstance(taskInstanceId: bigint): Promise<TaskInstanceItem[]> {
+  async readByInstances(taskInstanceIds: bigint[]): Promise<TaskInstanceItem[]> {
     return this.database
       .select()
       .from(taskInstanceItems)
-      .where(eq(taskInstanceItems.taskInstanceId, taskInstanceId))
-      .orderBy(asc(taskInstanceItems.position), asc(taskInstanceItems.id))
+      .where(inArray(taskInstanceItems.taskInstanceId, taskInstanceIds))
+      .orderBy(asc(taskInstanceItems.taskInstanceId), asc(taskInstanceItems.position), asc(taskInstanceItems.id))
   }
 
   async update(

@@ -62,7 +62,20 @@ export class TaskInstancesController {
       }),
       listProfiles(),
     ])
-    return okResponse(toTaskInstanceDTOs(content, profiles), { page: pagination })
+
+    if (content.length === 0) {
+      // return here, no need for further logic
+      return okResponse([], { page: pagination })
+    }
+
+    const taskInstanceIds = content.map((taskInstance) => taskInstance.id)
+    const canIncludeItems = checkPermission(req, false, permissions.taskInstanceItems.read)
+    const canIncludeTasks = checkPermission(req, false, permissions.tasks.read)
+
+    const items = canIncludeItems ? await this.service.readTaskInstanceItems(taskInstanceIds) : []
+    const tasks = canIncludeTasks ? await this.service.readTasks(taskInstanceIds) : []
+
+    return okResponse(toTaskInstanceDTOs(content, profiles, items, tasks), { page: pagination })
   }
 
   readTaskInstance = async (req: Request, _res: Response) => {

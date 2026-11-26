@@ -1,4 +1,4 @@
-import { asc, eq, and, isNull, or, gte } from 'drizzle-orm'
+import { asc, eq, and, isNull, or, gte, inArray } from 'drizzle-orm'
 
 import type { Task, TaskCreate, TaskUpdate } from '@/api/tasks/tasks.types'
 import { db } from '@/database/drizzle'
@@ -48,6 +48,10 @@ export class TasksRepository implements Repository<Task, TaskCreate, TaskUpdate,
   async readOne(id: bigint, tx?: Tx): Promise<Task | null> {
     const [task] = await (tx ?? this.database).select().from(tasks).where(eq(tasks.id, id)).limit(1)
     return task ?? null
+  }
+
+  async readMany(ids: bigint[], tx?: Tx): Promise<Task[]> {
+    return (tx ?? this.database).select().from(tasks).where(inArray(tasks.id, ids))
   }
 
   async readSchedulableIds(now: Date): Promise<bigint[]> {

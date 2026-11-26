@@ -10,8 +10,21 @@ import type { AuditLog } from '@/database/schema'
 import type { Profile } from '@/lib/authsvc'
 import { getProfileUser, toIsoString, toString } from '@/utils/common'
 
-export const toTaskInstanceDTOs = (entities: TaskInstance[], profiles: Profile[] = []) =>
-  entities.map((entity) => toTaskInstanceDTO(entity, profiles))
+export const toTaskInstanceDTOs = (
+  entities: TaskInstance[],
+  profiles: Profile[] = [],
+  taskInstanceItems: TaskInstanceItem[] = [],
+  tasks: Task[] = [],
+) =>
+  entities.map((entity) =>
+    toTaskInstanceDTO(
+      entity,
+      profiles,
+      [],
+      taskInstanceItems.filter((item) => item.taskInstanceId === entity.id),
+      tasks.find((task) => task.id === entity.taskId) ?? null,
+    ),
+  )
 
 export const toTaskInstanceDTO = (
   entity: TaskInstance,
