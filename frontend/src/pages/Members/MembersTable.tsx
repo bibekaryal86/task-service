@@ -15,6 +15,8 @@ import {
 import React from 'react'
 import { type MemberDto, permissions } from 'task-service-common'
 
+import { MemberAvatar } from './MemberAvatar.tsx'
+
 import { ACTION_TYPE } from '@/constants'
 import { useMemberStore } from '@/stores'
 import { useHasPermission } from '@/utils'
@@ -66,7 +68,12 @@ export const MembersTable: React.FC<{ members: MemberDto[] }> = ({ members }) =>
                   },
                 }}
               >
-                <TableCell sx={{ fontWeight: 'bold' }}>{member.name}</TableCell>
+                <TableCell sx={{ fontWeight: 'bold' }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <MemberAvatar id={member.id} name={member.name} />
+                    {member.name}
+                  </Box>
+                </TableCell>
                 <TableCell>{member.email}</TableCell>
                 <TableCell>{member.timezone}</TableCell>
                 <TableCell align='center'>
