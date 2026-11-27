@@ -223,9 +223,9 @@ export type TaskInstanceDtoClean = Omit<z.infer<typeof TaskInstanceDtoSchema>, '
 export type TaskInstanceCreateRequest = z.infer<typeof TaskInstanceCreateSchema>
 export type TaskInstanceUpdateRequest = z.infer<typeof TaskInstanceUpdateSchema>
 
-export type TaskInstanceNotesDto = z.infer<typeof TaskInstanceNotesSchema>
-export type TaskInstanceCompleteDto = z.infer<typeof TaskInstanceCompleteSchema>
-export type TaskInstanceNotifyDto = z.infer<typeof TaskInstanceNotifySchema>
+export type TaskInstanceNotesRequest = z.infer<typeof TaskInstanceNotesSchema>
+export type TaskInstanceCompleteRequest = z.infer<typeof TaskInstanceCompleteSchema>
+export type TaskInstanceNotifyRequest = z.infer<typeof TaskInstanceNotifySchema>
 
 export type TaskItemDto = z.infer<typeof TaskItemDtoSchema> & { task: TaskDtoClean | null }
 export type TaskItemDtoClean = Omit<z.infer<typeof TaskItemDtoSchema>, 'history'>

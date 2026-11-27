@@ -29,7 +29,7 @@ const membersReadQueries = {
       queryKey: membersQueryKeys.detail(id, includeHistory),
       queryFn: async () => {
         const response = await membersService.readMember(id, includeHistory)
-        return response.data
+        return response.data[0]
       },
       staleTime: 60_000,
     }),
