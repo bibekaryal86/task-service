@@ -1,30 +1,7 @@
+import type { GroupKey } from '@/types'
+
 export const INVALID_SESSION = 'Your session has expired. Please log in again.'
 export const ACCESS_TOKEN_KEY = 'access_token'
-
-export const DEFAULT_PAGE_NUMBER = 1
-export const DEFAULT_PER_PAGE = 100
-export const DEFAULT_TOP_EXPENSES = 1000
-export const MAX_CONTENT_LENGTH = 1048576
-
-export const ASSET_ACCOUNT_TYPES = ['CASH', 'CHECKING', 'SAVINGS']
-export const DEBT_ACCOUNT_TYPES = ['CREDIT', 'LOAN']
-export const INVEST_ACCOUNT_TYPES = ['INVESTMENT', 'OTHER']
-export const ACCOUNT_TYPES = [...ASSET_ACCOUNT_TYPES, ...DEBT_ACCOUNT_TYPES, ...INVEST_ACCOUNT_TYPES]
-
-export const NO_EXPENSE_CATEGORY_TYPES = {
-  INCOME: 'INCOME',
-  SAVINGS: 'SAVINGS',
-  TRANSFER: 'TRANSFER',
-} as const
-
-export const NO_EXP_CAT_TYPES = Object.values(NO_EXPENSE_CATEGORY_TYPES) as readonly string[]
-
-export const TXN_TYPES = {
-  WANTS: 'WANTS',
-  NEEDS: 'NEEDS',
-} as const
-
-export const EXP_TYPES_LIST = Object.values(TXN_TYPES)
 
 export const ACTION_TYPE = {
   CREATE: 'CREATE',
@@ -104,3 +81,17 @@ export const ANIMATION = {
 export const Z_INDEX = {
   SPINNER: 5555,
 } as const
+
+// Home / Task Instances
+export const DAY_MS = 864e5
+
+export const HOME_TASK_GROUPS: { key: GroupKey; label: string; danger?: boolean; empty: string }[] = [
+  { key: 'over', label: 'Overdue', danger: true, empty: 'Nothing overdue' },
+  { key: 'today', label: 'Today', empty: 'Nothing here' },
+  { key: 'next', label: 'Next 7 days', empty: 'Nothing here' },
+  { key: 'done', label: 'Done this week', empty: 'Nothing here' },
+]
+
+// Members
+export const MEMBER_PALETTE = ['#8e5cf7', '#e8590c', '#0b8f6a', '#2f6feb', '#c2255c', '#b26a00']
+export const UNKNOWN_COLOR = '#98a2b3'

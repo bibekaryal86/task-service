@@ -1,10 +1,10 @@
 import React from 'react'
 
-import { useReadMembers } from '@/queries'
+import { makeMembersLiteGetter, useMemberLiteList } from '@/contexts'
 
 export const Home: React.FC = () => {
-  // load ref values on startup
-  const { data: memberData, isLoading: memberLoading, error: memberReadError } = useReadMembers()
-  console.log(memberData, memberLoading, memberReadError)
+  const { members } = useMemberLiteList()
+  makeMembersLiteGetter(members)
+  console.log(members)
   return <div>This is home page. Home page is work in progress...</div>
 }

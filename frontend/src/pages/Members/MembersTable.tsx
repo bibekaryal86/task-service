@@ -70,7 +70,7 @@ export const MembersTable: React.FC<{ members: MemberDto[] }> = ({ members }) =>
               >
                 <TableCell sx={{ fontWeight: 'bold' }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <MemberAvatar id={member.id} name={member.name} />
+                    <MemberAvatar id={member.id} />
                     {member.name}
                   </Box>
                 </TableCell>

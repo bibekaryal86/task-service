@@ -39,7 +39,16 @@ export function parseApiDate(value: string | null | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-export function formatDate(value: string | null | undefined, zone?: Zone): string {
+export function formatDate(value: Date | string | null | undefined, zone?: Zone): string {
+  if (value instanceof Date) {
+    return value.toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    })
+  }
   if (value && DATE_ONLY.test(value)) return value
   const date = parseApiDate(value)
   if (!date) return EMPTY
