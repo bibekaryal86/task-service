@@ -1,19 +1,18 @@
 import { Box, Button, CircularProgress, Container, Paper, Typography } from '@mui/material'
 import Stack from '@mui/material/Stack'
-import React, { useMemo } from 'react'
+import React from 'react'
 import { permissions } from 'task-service-common'
 
 import { MemberModal } from './MemberModal.tsx'
 import { MembersTable } from './MembersTable.tsx'
 
 import { ACTION_TYPE } from '@/constants'
-import { useReadMembers } from '@/queries'
+import { useMembersList } from '@/contexts'
 import { useMemberStore } from '@/stores'
 import { useHasPermission } from '@/utils'
 
 export const Members: React.FC = () => {
-  const { data, isLoading, error } = useReadMembers()
-  const members = useMemo(() => data?.members ?? [], [data?.members])
+  const { members, isLoading, error } = useMembersList()
 
   const { openMemberModal, selectedMember } = useMemberStore()
   const canCreateMember = useHasPermission(permissions.members.create)

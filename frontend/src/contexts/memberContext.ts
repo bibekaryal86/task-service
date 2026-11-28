@@ -1,9 +1,22 @@
 import { createContext, useContext, useMemo } from 'react'
+import type { MemberDto } from 'task-service-common'
 
 import { MEMBER_PALETTE, UNKNOWN_COLOR } from '@/constants'
 import { useReadMembers } from '@/queries'
 import { useAuthStore } from '@/stores'
-import type { MemberLite, MembersLiteContextValue } from '@/types'
+import type { MemberDtoWithColor, MembersContextValue } from '@/types'
+
+const unknownMember: MemberDto = {
+  createdAt: '',
+  createdByUser: '',
+  email: 'unknown email',
+  history: [],
+  id: '',
+  name: 'Unknown Member',
+  timezone: '',
+  updatedAt: '',
+  updatedByUser: '',
+}
 
 const colorFor = (id: string): string => {
   let h = 0
@@ -11,14 +24,14 @@ const colorFor = (id: string): string => {
   return MEMBER_PALETTE[h % MEMBER_PALETTE.length]
 }
 
-export const useMemberLiteList = () => {
+export const useMembersList = () => {
   const { data, isLoading, error } = useReadMembers()
 
-  const members = useMemo<MemberLite[]>(() => {
+  const members = useMemo<MemberDtoWithColor[]>(() => {
     const raw = data?.members ?? []
     return raw.map((m) => {
       const id = String(m.id)
-      return { id, name: m.name, email: m.email, color: colorFor(id) }
+      return { member: m, color: colorFor(id) }
     })
   }, [data])
 
@@ -27,24 +40,21 @@ export const useMemberLiteList = () => {
 
 export const useCurrentUserId = (): string => {
   const email = useAuthStore((s) => s.authToken?.profile.email ?? '')
-  const { members } = useMemberLiteList()
-  return members.find((m) => m.email === email)?.id ?? ''
+  const { members } = useMembersList()
+  return members.find((m) => m.member.email === email)?.member.id ?? ''
 }
 
-export const MembersLiteContext = createContext<MembersLiteContextValue>({
+export const MembersContext = createContext<MembersContextValue>({
   me: '',
   members: [],
-  get: (id) => ({ id, name: 'Unknown', email: 'unknown', color: UNKNOWN_COLOR }),
+  get: (id) => {
+    return { member: { ...unknownMember, id }, color: UNKNOWN_COLOR }
+  },
 })
 
-export const useMembersLite = () => useContext(MembersLiteContext)
+export const useMembers = () => useContext(MembersContext)
 
-export const makeMembersLiteGetter =
-  (members: MemberLite[]) =>
-  (id: string): MemberLite =>
-    members.find((member) => member.id === String(id)) ?? {
-      id: String(id),
-      name: 'Unknown',
-      email: 'unknown',
-      color: UNKNOWN_COLOR,
-    }
+export const makeMembersGetter =
+  (members: MemberDtoWithColor[]) =>
+  (id: string): MemberDtoWithColor =>
+    members.find((m) => m.member.id === String(id)) ?? { member: unknownMember, color: UNKNOWN_COLOR }

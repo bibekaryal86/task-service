@@ -1,9 +1,13 @@
-import type { TaskInstanceDto } from 'task-service-common'
+import type { MemberDto, TaskInstanceDto } from 'task-service-common'
 
 export type GroupKey = 'over' | 'today' | 'next' | 'done'
 export type Groups = Record<GroupKey, TaskInstanceDto[]>
 
 export type Toast = { message: string; undo?: () => void }
 
-export type MemberLite = { id: string; name: string; email: string; color: string }
-export type MembersLiteContextValue = { me: string; members: MemberLite[]; get: (id: string) => MemberLite }
+export type MemberDtoWithColor = { member: MemberDto; color: string }
+export type MembersContextValue = {
+  me: string
+  members: MemberDto[]
+  get: (id: string) => MemberDtoWithColor
+}

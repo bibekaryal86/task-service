@@ -1,10 +1,11 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 
-import { makeMembersLiteGetter, useMemberLiteList } from '@/contexts'
+import { makeMembersGetter, useCurrentUserId, useMembersList } from '@/contexts'
 
 export const Home: React.FC = () => {
-  const { members } = useMemberLiteList()
-  makeMembersLiteGetter(members)
-  console.log(members)
+  const { members } = useMembersList()
+  const me = useCurrentUserId()
+  const membersCtx = useMemo(() => ({ me, members, get: makeMembersGetter(members) }), [me, members])
+  console.log(membersCtx.me)
   return <div>This is home page. Home page is work in progress...</div>
 }
