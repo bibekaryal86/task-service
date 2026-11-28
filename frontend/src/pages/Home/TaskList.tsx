@@ -34,7 +34,7 @@ export const TaskGroup: React.FC<GroupProps> = ({ id, label, count, folded, empt
     >
       {folded ? <ChevronRightIcon fontSize='small' /> : <ExpandMoreIcon fontSize='small' />}
       &nbsp;{label}&nbsp;
-      <Typography component='span' variant='subtitle2' color='text.secondary' fontWeight={400}>
+      <Typography component='span' variant='subtitle2' sx={{ color: 'text.secondary', fontWeight: 400 }}>
         ({count})
       </Typography>
     </Typography>
@@ -80,7 +80,7 @@ export const TaskRow: React.FC<RowProps> = ({
 
   return (
     <Paper variant='outlined' sx={{ mb: 0.75, px: 1.25, py: 1, borderRadius: 2 }}>
-      <Stack direction='row' alignItems='center' flexWrap='wrap' sx={{ gap: 1 }}>
+      <Stack direction='row' sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
         {canComplete ? (
           <Checkbox size='small' sx={{ p: 0.5 }} checked={done} onChange={() => onTick(taskInstance)} />
         ) : (
@@ -119,12 +119,15 @@ export const TaskRow: React.FC<RowProps> = ({
 
         <Stack
           direction='row'
-          alignItems='center'
-          spacing={0.5}
-          sx={{ color: late ? 'error.main' : 'text.secondary', fontWeight: late ? 600 : 400 }}
+          sx={{
+            alignItems: 'center',
+            gap: 0.5,
+            color: late ? 'error.main' : 'text.secondary',
+            fontWeight: late ? 600 : 400,
+          }}
         >
           {late && <WarningAmberIcon sx={{ fontSize: 16 }} />}
-          <Typography variant='body2' color='inherit' fontWeight='inherit'>
+          <Typography variant='body2' sx={{ color: 'inherit', fontWeight: 'inherit' }}>
             {formatDate(taskInstance.dueDate)}
           </Typography>
         </Stack>
@@ -132,7 +135,7 @@ export const TaskRow: React.FC<RowProps> = ({
         <PriorityLabel priority={taskInstance.task?.priority ?? ''} />
 
         {taskInstance.taskInstanceItems.length > 0 && (
-          <Stack direction='row' alignItems='center' spacing={0.5} sx={{ color: 'text.secondary' }}>
+          <Stack direction='row' sx={{ alignItems: 'center', gap: 0.5, color: 'text.secondary' }}>
             <ChecklistIcon sx={{ fontSize: 16 }} />
             <Typography variant='body2' color='inherit'>
               {doneItems}/{taskInstance.taskInstanceItems.length}
