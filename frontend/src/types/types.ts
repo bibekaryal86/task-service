@@ -8,6 +8,6 @@ export type Toast = { message: string; undo?: () => void }
 export type MemberDtoWithColor = { member: MemberDto; color: string }
 export type MembersContextValue = {
   me: string
-  members: MemberDto[]
+  members: MemberDtoWithColor[]
   get: (id: string) => MemberDtoWithColor
 }

@@ -1,12 +1,11 @@
 import { Avatar } from '@mui/material'
 import React from 'react'
 
-import type { MemberDtoWithColor } from '@/types'
+import { useMembers } from '@/contexts'
 
-export const MemberAvatar: React.FC<{ memberWithColor: MemberDtoWithColor; size?: number }> = ({
-  memberWithColor,
-  size = 22,
-}) => {
+// this needs to be rendered within MemberContext.Provider tag
+export const MemberAvatar: React.FC<{ id: string; size?: number }> = ({ id, size = 22 }) => {
+  const memberWithColor = useMembers().get(id)
   const member = memberWithColor.member
   const color = memberWithColor.color
   return (

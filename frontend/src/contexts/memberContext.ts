@@ -27,7 +27,7 @@ const colorFor = (id: string): string => {
 export const useMembersList = () => {
   const { data, isLoading, error } = useReadMembers()
 
-  const members = useMemo<MemberDtoWithColor[]>(() => {
+  const membersList = useMemo<MemberDtoWithColor[]>(() => {
     const raw = data?.members ?? []
     return raw.map((m) => {
       const id = String(m.id)
@@ -35,13 +35,13 @@ export const useMembersList = () => {
     })
   }, [data])
 
-  return { members, isLoading, error }
+  return { data: membersList, isLoading, error }
 }
 
 export const useCurrentUserId = (): string => {
   const email = useAuthStore((s) => s.authToken?.profile.email ?? '')
-  const { members } = useMembersList()
-  return members.find((m) => m.member.email === email)?.member.id ?? ''
+  const { data } = useMembersList()
+  return data.find((d) => d.member.email === email)?.member?.id ?? ''
 }
 
 export const MembersContext = createContext<MembersContextValue>({
