@@ -4,7 +4,6 @@ import {
   Box,
   Button,
   Chip,
-  Divider,
   Drawer,
   FormControl,
   IconButton,
@@ -25,30 +24,10 @@ import {
 } from 'task-service-common'
 
 import type { TaskActions } from '@/actions'
-import { PriorityLabel, TaskCheckList } from '@/components'
+import { Heading, LogLine, PriorityLabel, TaskCheckList } from '@/components'
 import { useMembers } from '@/contexts'
 import { useReadTaskInstance } from '@/queries'
 import { buildTaskInstanceDetailParams, formatDate, getDate, useHasPermission } from '@/utils'
-
-const Heading: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <Typography
-    variant='overline'
-    component='h3'
-    color='text.secondary'
-    sx={{ display: 'block', mt: 2, mb: 0.5, lineHeight: 1.8 }}
-  >
-    {children}
-  </Typography>
-)
-
-const LogLine: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <>
-    <Typography variant='body2' sx={{ py: 0.4 }}>
-      {children}
-    </Typography>
-    <Divider />
-  </>
-)
 
 type Handlers = Pick<TaskActions, 'assign' | 'saveNotes' | 'skip' | 'reopen' | 'reschedule' | 'remind'> & {
   onComplete: (taskInstance: TaskInstanceDto) => void
