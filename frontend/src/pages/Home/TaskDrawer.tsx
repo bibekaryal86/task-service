@@ -21,9 +21,8 @@ import { permissions, type TaskInstanceDto, type TaskInstanceItemDtoClean } from
 import type { TaskActions } from '@/actions'
 import { PriorityLabel, TaskCheckList } from '@/components'
 import { useMembers } from '@/contexts'
-import { buildTaskInstanceDetailParams } from '@/pages/Home/homeUtils.ts'
 import { useReadTaskInstance } from '@/queries'
-import { formatDate, getDate, useHasPermission } from '@/utils'
+import { buildTaskInstanceDetailParams, formatDate, getDate, useHasPermission } from '@/utils'
 
 const Heading: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <Typography

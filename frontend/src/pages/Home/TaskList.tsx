@@ -8,9 +8,8 @@ import { Box, Button, Checkbox, Collapse, IconButton, Link, Paper, Stack, Typogr
 import React from 'react'
 import { permissions, type TaskInstanceDto, type TaskInstanceItemDtoClean } from 'task-service-common'
 
-import { PriorityLabel, TaskCheckList } from '@/components'
+import { MemberAvatar, PriorityLabel, TaskCheckList } from '@/components'
 import { useMembers } from '@/contexts'
-import { MemberAvatar } from '@/pages'
 import { formatDate, getDate, useHasPermission } from '@/utils'
 
 type GroupProps = {
@@ -112,7 +111,7 @@ export const TaskRow: React.FC<RowProps> = ({
           {taskInstance.task?.title}
         </Link>
 
-        <MemberAvatar memberWithColor={get(taskInstance.assignedTo)} />
+        <MemberAvatar id={taskInstance.assignedTo} />
         <Typography variant='body2' color='text.secondary'>
           {get(taskInstance.assignedTo).member.name}
         </Typography>

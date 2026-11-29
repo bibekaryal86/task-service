@@ -11,9 +11,8 @@ import {
 import React from 'react'
 import { permissions, type TaskInstanceDto } from 'task-service-common'
 
+import type { RowMenuTarget } from '@/types'
 import { useHasPermission } from '@/utils'
-
-type RowMenuTarget = { taskInstance: TaskInstanceDto; anchor: HTMLElement }
 
 type RowMenuProps = {
   target: RowMenuTarget | null

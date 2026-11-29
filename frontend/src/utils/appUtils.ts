@@ -1,3 +1,10 @@
+import {
+  PAGE_DEFAULT_LIMIT,
+  PAGE_MIN_DEFAULT,
+  type TaskInstanceQuery,
+  type TaskInstancesQuery,
+} from 'task-service-common'
+
 export const getNumber = (value: number | string | null | undefined): number =>
   value ? (isNaN(Number(value)) ? 0 : Number(value)) : 0
 
@@ -25,3 +32,23 @@ export const todayKey = (): number => {
   const n = new Date()
   return new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime()
 }
+
+export const buildTaskInstanceListParams = (
+  dayKey: number,
+  page: number = PAGE_MIN_DEFAULT,
+  limit: number = PAGE_DEFAULT_LIMIT,
+): TaskInstancesQuery => ({
+  dueTo: dayBounds(dayKey).nextEnd.toISOString(),
+  page: page,
+  limit: limit,
+})
+
+export const buildTaskInstanceDetailParams = (
+  historyPage: number = PAGE_MIN_DEFAULT,
+  historyLimit: number = PAGE_DEFAULT_LIMIT,
+): TaskInstanceQuery => ({
+  includeItems: true,
+  includeHistory: true,
+  historyPage: historyPage,
+  historyLimit: historyLimit,
+})
