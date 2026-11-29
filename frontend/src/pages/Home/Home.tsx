@@ -11,7 +11,7 @@ import {
   Typography,
 } from '@mui/material'
 import React, { useMemo, useState } from 'react'
-import { PAGE_DEFAULT_LIMIT, type TaskInstanceDto } from 'task-service-common'
+import { PAGE_DEFAULT_LIMIT, type TaskInstanceDto, TaskInstanceStatusSchema } from 'task-service-common'
 
 import { ConfirmCompleteDialog, RowMenu } from './Overlays.tsx'
 import { SummaryTiles } from './SummaryTiles.tsx'
@@ -41,9 +41,9 @@ const groupTaskInstances = (taskInstances: TaskInstanceDto[], dayKey: number, on
 
     const taskDueDate = getDate(t.dueDate)
 
-    if (t.status === 'completed') {
+    if (t.status === TaskInstanceStatusSchema.enum.completed) {
       if (taskDueDate >= weekStart && taskDueDate < weekEnd) groups.done.push(t)
-    } else if (t.status === 'pending') {
+    } else if (t.status === TaskInstanceStatusSchema.enum.pending) {
       if (taskDueDate < today) groups.over.push(t)
       else if (taskDueDate < tomorrow) groups.today.push(t)
       else if (taskDueDate < nextEnd) groups.next.push(t)
@@ -89,7 +89,7 @@ export const Home: React.FC = () => {
   const drawerTask = useMemo(() => taskInstances.find((t) => t.id === drawerId), [taskInstances, drawerId])
 
   const tick = (t: TaskInstanceDto) => {
-    if (t.status === 'completed') return actions.reopen(t)
+    if (t.status === TaskInstanceStatusSchema.enum.completed) return actions.reopen(t)
     if (t.taskInstanceItems.every((i) => i.isCompleted)) return actions.complete(t, false)
     setConfirm(t)
   }

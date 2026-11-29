@@ -9,7 +9,7 @@ import {
   MenuItem,
 } from '@mui/material'
 import React from 'react'
-import { permissions, type TaskInstanceDto } from 'task-service-common'
+import { permissions, type TaskInstanceDto, TaskInstanceStatusSchema } from 'task-service-common'
 
 import type { RowMenuTarget } from '@/types'
 import { useHasPermission } from '@/utils'
@@ -36,13 +36,13 @@ export const RowMenu: React.FC<RowMenuProps> = ({ target, onClose, onSkip, onRes
 
   return (
     <Menu anchorEl={target?.anchor} open={!!target} onClose={onClose}>
-      {taskInstance && canComplete && taskInstance.status === 'pending' && (
+      {taskInstance && canComplete && taskInstance.status === TaskInstanceStatusSchema.enum.pending && (
         <MenuItem onClick={run(() => onSkip(taskInstance))}>Skip</MenuItem>
       )}
       {taskInstance && canUpdate && (
         <MenuItem onClick={run(() => onReschedule(taskInstance))}>Reschedule +1 day</MenuItem>
       )}
-      {taskInstance && canNotify && taskInstance.status === 'pending' && (
+      {taskInstance && canNotify && taskInstance.status === TaskInstanceStatusSchema.enum.pending && (
         <MenuItem onClick={run(() => onRemind(taskInstance))}>Send reminder</MenuItem>
       )}
       {taskInstance && <MenuItem onClick={run(() => onOpen(taskInstance.id))}>Open details</MenuItem>}

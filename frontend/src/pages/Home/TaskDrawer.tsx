@@ -16,7 +16,13 @@ import {
 } from '@mui/material'
 import CircularProgress from '@mui/material/CircularProgress'
 import React, { useMemo, useState } from 'react'
-import { permissions, type TaskInstanceDto, type TaskInstanceItemDtoClean } from 'task-service-common'
+import {
+  AuditActionSchema,
+  permissions,
+  type TaskInstanceDto,
+  type TaskInstanceItemDtoClean,
+  TaskInstanceStatusSchema,
+} from 'task-service-common'
 
 import type { TaskActions } from '@/actions'
 import { PriorityLabel, TaskCheckList } from '@/components'
@@ -119,7 +125,7 @@ const DrawerBody: React.FC<BodyProps> = ({
   const dueDate = getDate(t.dueDate)
   const originalDueDate = getDate(t.originalDueDate)
 
-  const late = t.status === 'pending' && dueDate < new Date()
+  const late = t.status === TaskInstanceStatusSchema.enum.pending && dueDate < new Date()
   const markers: string[] = []
   if (+dueDate !== +originalDueDate) markers.push(`Rescheduled from ${formatDate(originalDueDate)}`)
   if (t.assignedTo !== t.originalAssignedTo) markers.push(`Reassigned from ${get(t.originalAssignedTo).member.name}`)
@@ -199,7 +205,7 @@ const DrawerBody: React.FC<BodyProps> = ({
       <Heading>Actions</Heading>
       <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 0.75 }}>
         {canComplete &&
-          (t.status === 'pending' ? (
+          (t.status === TaskInstanceStatusSchema.enum.pending ? (
             <>
               <Button size='small' variant='outlined' color='inherit' onClick={() => onComplete(t)}>
                 Complete
@@ -218,7 +224,7 @@ const DrawerBody: React.FC<BodyProps> = ({
             Reschedule +1 day
           </Button>
         )}
-        {canNotify && t.status === 'pending' && (
+        {canNotify && t.status === TaskInstanceStatusSchema.enum.pending && (
           <Button size='small' variant='outlined' color='inherit' onClick={() => remind(t)}>
             Send reminder
           </Button>
@@ -233,8 +239,8 @@ const DrawerBody: React.FC<BodyProps> = ({
           {!isLoading && t.history.length === 0 && <Typography color='text.secondary'>No history</Typography>}
           {t.history.map((h, i) => (
             <LogLine key={i}>
-              {h.action === 'INSERT' ? 'Record created' : 'Record updated'} · by {h.changedByUser} ·{' '}
-              {formatDate(h.changedAt)}
+              {h.action === AuditActionSchema.enum.INSERT ? 'Record created' : 'Record updated'} · by {h.changedByUser}{' '}
+              · {formatDate(h.changedAt)}
             </LogLine>
           ))}
           {t.history.length > 0 && (

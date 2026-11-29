@@ -1,4 +1,4 @@
-import type { TaskInstanceDto, TaskInstanceItemDtoClean } from 'task-service-common'
+import { type TaskInstanceDto, type TaskInstanceItemDtoClean, TaskInstanceStatusSchema } from 'task-service-common'
 
 import { DAY_MS } from '@/constants'
 import {
@@ -79,7 +79,9 @@ export const useTaskInstanceActions = (notify: (toast: Toast) => void, me: strin
 
     completeItemM.mutate(vars, {
       onSuccess: () => {
-        const wasLast = t.status === 'pending' && t.taskInstanceItems.every((x) => x.id === item.id || x.isCompleted)
+        const wasLast =
+          t.status === TaskInstanceStatusSchema.enum.pending &&
+          t.taskInstanceItems.every((x) => x.id === item.id || x.isCompleted)
         if (wasLast) notify({ message: `All items done. Completed “${t.task?.title}”`, undo: () => reopen(t) })
       },
       onError: fail,

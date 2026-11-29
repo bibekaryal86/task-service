@@ -6,7 +6,12 @@ import MoreHorizIcon from '@mui/icons-material/MoreHoriz'
 import WarningAmberIcon from '@mui/icons-material/WarningAmber'
 import { Box, Button, Checkbox, Collapse, IconButton, Link, Paper, Stack, Typography } from '@mui/material'
 import React from 'react'
-import { permissions, type TaskInstanceDto, type TaskInstanceItemDtoClean } from 'task-service-common'
+import {
+  permissions,
+  type TaskInstanceDto,
+  type TaskInstanceItemDtoClean,
+  TaskInstanceStatusSchema,
+} from 'task-service-common'
 
 import { MemberAvatar, PriorityLabel, TaskCheckList } from '@/components'
 import { useMembers } from '@/contexts'
@@ -70,8 +75,9 @@ export const TaskRow: React.FC<RowProps> = ({
   onToggleItem,
 }) => {
   const { me, get } = useMembers()
-  const done = taskInstance.status === 'completed'
-  const late = taskInstance.status === 'pending' && getDate(taskInstance.dueDate) < new Date()
+  const done = taskInstance.status === TaskInstanceStatusSchema.enum.completed
+  const late =
+    taskInstance.status === TaskInstanceStatusSchema.enum.pending && getDate(taskInstance.dueDate) < new Date()
   const doneItems = taskInstance.taskInstanceItems.filter((x) => x.isCompleted).length
 
   const canComplete = useHasPermission(permissions.taskInstances.complete)
