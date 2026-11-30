@@ -16,7 +16,7 @@ import { PAGE_DEFAULT_LIMIT, type TaskInstanceDto, TaskInstanceStatusSchema } fr
 import { ConfirmCompleteDialog, RowMenu } from './Overlays.tsx'
 import { SummaryTiles } from './SummaryTiles.tsx'
 import { TaskInstanceDrawer } from './TaskInstanceDrawer.tsx'
-import { TaskInstanceGroup, TaskInstanceRow } from './TaskList.tsx'
+import { TaskInstanceGroup, TaskInstanceRow } from './TaskInstanceList.tsx'
 
 import { useTaskInstanceActions } from '@/actions'
 import { HOME_TASK_GROUPS } from '@/constants'

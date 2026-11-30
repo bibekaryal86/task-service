@@ -41,7 +41,13 @@ type Props = Handlers & {
   onClose: () => void
 }
 
-export const TaskInstanceDrawer: React.FC<Props> = ({ open, taskInstanceId, listTaskInstance, onClose, ...handlers }) => (
+export const TaskInstanceDrawer: React.FC<Props> = ({
+  open,
+  taskInstanceId,
+  listTaskInstance,
+  onClose,
+  ...handlers
+}) => (
   <Drawer
     anchor='right'
     open={open}
