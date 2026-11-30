@@ -13,7 +13,7 @@ import {
 import type { Toast } from '@/types'
 import { formatDate } from '@/utils'
 
-export type TaskActions = ReturnType<typeof useTaskInstanceActions>
+export type TaskInstanceActions = ReturnType<typeof useTaskInstanceActions>
 
 export const useTaskInstanceActions = (notify: (toast: Toast) => void, me: string, nameOf: (id: string) => string) => {
   const completeM = useCompleteTaskInstance()

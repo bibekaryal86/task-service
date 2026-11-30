@@ -1,3 +1,4 @@
+import { LEAD_TIME_OPTIONS, type LeadTime } from '@/pages/Tasks/taskUtils.ts'
 import type { GroupKey } from '@/types'
 
 export const INVALID_SESSION = 'Your session has expired. Please log in again.'
@@ -82,8 +83,9 @@ export const Z_INDEX = {
   SPINNER: 5555,
 } as const
 
-// Home / Task Instances
+// Displays
 export const DAY_MS = 864e5
+export const UPCOMING_INSTANCES = 5
 
 export const HOME_TASK_GROUPS: { key: GroupKey; label: string; danger?: boolean; empty: string }[] = [
   { key: 'over', label: 'Overdue', danger: true, empty: 'Nothing overdue' },
@@ -91,6 +93,10 @@ export const HOME_TASK_GROUPS: { key: GroupKey; label: string; danger?: boolean;
   { key: 'next', label: 'Next 7 days', empty: 'Nothing here' },
   { key: 'done', label: 'Done this week', empty: 'Nothing here' },
 ]
+
+export const DEFAULT_LEAD_TIME: LeadTime =
+  LEAD_TIME_OPTIONS.find((o) => String(o) === '00:00:00') ?? LEAD_TIME_OPTIONS[0]
+export const DEFAULT_SEND_TIME = '08:00:00'
 
 // Members
 export const MEMBER_PALETTE = ['#8e5cf7', '#e8590c', '#0b8f6a', '#2f6feb', '#c2255c', '#b26a00']

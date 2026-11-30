@@ -1,8 +1,10 @@
 import {
   PAGE_DEFAULT_LIMIT,
   PAGE_MIN_DEFAULT,
+  type PaginationQuery,
   type TaskInstanceQuery,
   type TaskInstancesQuery,
+  type TaskQuery,
 } from 'task-service-common'
 
 export const getNumber = (value: number | string | null | undefined): number =>
@@ -33,14 +35,56 @@ export const todayKey = (): number => {
   return new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime()
 }
 
+const pad = (n: number) => String(n).padStart(2, '0')
+
+export const toLocalInput = (d: Date): string =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+
+export const isoToLocalInput = (iso?: string | null): string => (iso ? toLocalInput(new Date(iso)) : '')
+export const localInputToIso = (v: string): string | undefined => (v ? new Date(v).toISOString() : undefined)
+export const sendTimeToInput = (s: string): string => s.slice(0, 5)
+export const inputToSendTime = (s: string): string => (s.length === 5 ? `${s}:00` : s)
+
+export const leadTimeLabel = (lt: string): string => {
+  const m = /^(\d+):(\d{2}):(\d{2})$/.exec(lt)
+  if (!m) return lt
+  const hours = Number(m[1]) + Number(m[2]) / 60
+  if (hours === 0) return 'Same day'
+  if (hours % 24 === 0) {
+    const d = hours / 24
+    return `${d} day${d > 1 ? 's' : ''} before`
+  }
+  return `${hours} hour${hours !== 1 ? 's' : ''} before`
+}
+
+export const buildPaginationParams = (
+  page: number = PAGE_MIN_DEFAULT,
+  limit: number = PAGE_DEFAULT_LIMIT,
+): PaginationQuery => ({
+  page: page,
+  limit: limit,
+})
+
+export const buildTaskDetailParams = (
+  historyPage: number = PAGE_MIN_DEFAULT,
+  historyLimit: number = PAGE_DEFAULT_LIMIT,
+): TaskQuery => ({
+  includeItems: true,
+  includeInstances: true,
+  includeConfigs: true,
+  includeHistory: true,
+  historyPage,
+  historyLimit,
+})
+
 export const buildTaskInstanceListParams = (
   dayKey: number,
   page: number = PAGE_MIN_DEFAULT,
   limit: number = PAGE_DEFAULT_LIMIT,
 ): TaskInstancesQuery => ({
   dueTo: dayBounds(dayKey).nextEnd.toISOString(),
-  page: page,
-  limit: limit,
+  page,
+  limit,
 })
 
 export const buildTaskInstanceDetailParams = (
@@ -49,6 +93,6 @@ export const buildTaskInstanceDetailParams = (
 ): TaskInstanceQuery => ({
   includeItems: true,
   includeHistory: true,
-  historyPage: historyPage,
-  historyLimit: historyLimit,
+  historyPage,
+  historyLimit,
 })
