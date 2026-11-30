@@ -27,7 +27,7 @@ type GroupProps = {
   children: React.ReactNode
 }
 
-export const TaskGroup: React.FC<GroupProps> = ({ id, label, count, folded, empty, onFold, children }) => (
+export const TaskInstanceGroup: React.FC<GroupProps> = ({ id, label, count, folded, empty, onFold, children }) => (
   <Box>
     <Typography
       id={id}
@@ -64,7 +64,7 @@ type RowProps = {
   onToggleItem: (taskInstance: TaskInstanceDto, taskInstanceItem: TaskInstanceItemDtoClean) => void
 }
 
-export const TaskRow: React.FC<RowProps> = ({
+export const TaskInstanceRow: React.FC<RowProps> = ({
   taskInstance,
   expanded,
   onTick,

@@ -23,13 +23,13 @@ import {
   TaskInstanceStatusSchema,
 } from 'task-service-common'
 
-import type { TaskActions } from '@/actions'
+import type { TaskInstanceActions } from '@/actions'
 import { Heading, LogLine, PriorityLabel, TaskCheckList } from '@/components'
 import { useMembers } from '@/contexts'
 import { useReadTaskInstance } from '@/queries'
 import { buildTaskInstanceDetailParams, formatDate, getDate, useHasPermission } from '@/utils'
 
-type Handlers = Pick<TaskActions, 'assign' | 'saveNotes' | 'skip' | 'reopen' | 'reschedule' | 'remind'> & {
+type Handlers = Pick<TaskInstanceActions, 'assign' | 'saveNotes' | 'skip' | 'reopen' | 'reschedule' | 'remind'> & {
   onComplete: (taskInstance: TaskInstanceDto) => void
   onToggleItem: (taskInstance: TaskInstanceDto, taskInstanceItem: TaskInstanceItemDtoClean) => void
 }
@@ -41,7 +41,7 @@ type Props = Handlers & {
   onClose: () => void
 }
 
-export const TaskDrawer: React.FC<Props> = ({ open, taskInstanceId, listTaskInstance, onClose, ...handlers }) => (
+export const TaskInstanceDrawer: React.FC<Props> = ({ open, taskInstanceId, listTaskInstance, onClose, ...handlers }) => (
   <Drawer
     anchor='right'
     open={open}

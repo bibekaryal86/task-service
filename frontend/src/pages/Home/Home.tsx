@@ -15,8 +15,8 @@ import { PAGE_DEFAULT_LIMIT, type TaskInstanceDto, TaskInstanceStatusSchema } fr
 
 import { ConfirmCompleteDialog, RowMenu } from './Overlays.tsx'
 import { SummaryTiles } from './SummaryTiles.tsx'
-import { TaskDrawer } from './TaskDrawer.tsx'
-import { TaskGroup, TaskRow } from './TaskList.tsx'
+import { TaskInstanceDrawer } from './TaskInstanceDrawer.tsx'
+import { TaskInstanceGroup, TaskInstanceRow } from './TaskList.tsx'
 
 import { useTaskInstanceActions } from '@/actions'
 import { HOME_TASK_GROUPS } from '@/constants'
@@ -151,7 +151,7 @@ export const Home: React.FC = () => {
         <SummaryTiles groups={groups} onJump={jump} />
 
         {HOME_TASK_GROUPS.map(({ key, label, empty }) => (
-          <TaskGroup
+          <TaskInstanceGroup
             key={key}
             id={`g-${key}`}
             label={label}
@@ -161,7 +161,7 @@ export const Home: React.FC = () => {
             onFold={() => setFolded((s) => toggled(s, key))}
           >
             {groups[key].map((t) => (
-              <TaskRow
+              <TaskInstanceRow
                 key={t.id}
                 taskInstance={t}
                 expanded={expanded.has(t.id)}
@@ -173,10 +173,10 @@ export const Home: React.FC = () => {
                 onToggleItem={actions.toggleItem}
               />
             ))}
-          </TaskGroup>
+          </TaskInstanceGroup>
         ))}
 
-        <TaskDrawer
+        <TaskInstanceDrawer
           open={drawerOpen}
           taskInstanceId={drawerId}
           listTaskInstance={drawerTask}
