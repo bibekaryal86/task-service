@@ -25,7 +25,7 @@ import { TaskDrawer } from './TaskDrawer'
 import type { DrawerTarget } from './TaskDrawer'
 import { TaskRow } from './TaskList'
 
-import { useTaskActions } from '@/actions/useTaskActions.ts'
+import { useTaskActions } from '@/actions'
 import { DEFAULT_LEAD_TIME, DEFAULT_SEND_TIME } from '@/constants'
 import { useCurrentUserId, useMembersList } from '@/contexts'
 import { useReadTasks } from '@/queries'
@@ -191,6 +191,7 @@ export const Tasks: React.FC = () => {
       <TaskDrawer
         open={drawerOpen}
         target={target}
+        members={members}
         listTask={editTask}
         areaSuggestions={areaSuggestions}
         actions={actions}

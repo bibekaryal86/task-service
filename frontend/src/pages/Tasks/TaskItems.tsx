@@ -4,7 +4,7 @@ import { Box, Button, IconButton, Stack, Switch, TextField, Typography } from '@
 import React, { useMemo, useState } from 'react'
 import { PAGE_DEFAULT_LIMIT, type TaskDto, type TaskItemUpdateRequest } from 'task-service-common'
 
-import type { TaskActions } from '@/actions/useTaskActions.ts'
+import type { TaskActions } from '@/actions'
 import type { DraftTaskItem, FormErrors } from '@/types'
 
 type DraftProps = {
