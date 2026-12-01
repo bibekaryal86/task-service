@@ -28,7 +28,7 @@ export const NotificationConfigsEditor: React.FC<EditorProps> = ({ configs, erro
       {configs.length === 0 && <Typography color='text.secondary'>No reminders will be sent.</Typography>}
 
       {configs.map((c, i) => (
-        <Stack key={i} direction='row' spacing={1} alignItems='center'>
+        <Stack key={i} direction='row' spacing={1} sx={{ alignItems: 'center' }}>
           <TextField
             select
             size='small'
@@ -91,7 +91,7 @@ export const NotificationConfigsView: React.FC<{ task: TaskDto }> = ({ task }) =
 
   return (
     <Stack spacing={1}>
-      <Stack direction='row' flexWrap='wrap' sx={{ gap: 0.75 }}>
+      <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 0.75 }}>
         {configs.map((c, i) => (
           <Chip
             key={c.id ?? i}
