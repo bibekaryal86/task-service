@@ -1,4 +1,4 @@
-import { asc, eq, and, isNull, or, gte, inArray } from 'drizzle-orm'
+import { asc, eq, and, gt, inArray } from 'drizzle-orm'
 
 import type { Task, TaskCreate, TaskUpdate } from '@/api/tasks/tasks.types'
 import { db } from '@/database/drizzle'
@@ -54,11 +54,11 @@ export class TasksRepository implements Repository<Task, TaskCreate, TaskUpdate,
     return (tx ?? this.database).select().from(tasks).where(inArray(tasks.id, ids))
   }
 
-  async readSchedulableIds(now: Date): Promise<bigint[]> {
+  async readSchedulableIds(): Promise<bigint[]> {
     const rows = await this.database
       .select({ id: tasks.id })
       .from(tasks)
-      .where(and(eq(tasks.isActive, true), or(isNull(tasks.endDate), gte(tasks.endDate, now))))
+      .where(and(eq(tasks.isActive, true), gt(tasks.recurrence, 0)))
       .orderBy(asc(tasks.id))
     return rows.map((r) => r.id)
   }

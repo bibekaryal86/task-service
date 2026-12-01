@@ -24,7 +24,7 @@ export const seedTask = (assignedTo: string, title = 'Task') =>
 export interface TaskSeed {
   assignedTo: string
   title?: string
-  recurrence?: 'once' | 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'semiannually' | 'annually'
+  recurrence?: number
   startDate?: string
   endDate?: string | null
   isActive?: boolean
@@ -38,7 +38,7 @@ export const seedScheduledTask = (t: TaskSeed) =>
     [
       t.title ?? 'Task',
       t.assignedTo,
-      t.recurrence ?? 'once',
+      t.recurrence ?? 7,
       t.startDate ?? '2026-01-01T00:00:00Z',
       t.endDate ?? null,
       t.isActive ?? true,

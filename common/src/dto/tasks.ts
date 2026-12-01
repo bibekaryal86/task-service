@@ -1,13 +1,7 @@
 import { z } from 'zod'
 
 import { AuditLogDtoSchema } from './audit'
-import {
-  LeadTimeSchema,
-  RecurrenceFrequencySchema,
-  TaskEffortSchema,
-  TaskInstanceStatusSchema,
-  TaskPrioritySchema,
-} from './enums'
+import { LeadTimeSchema, TaskEffortSchema, TaskInstanceStatusSchema, TaskPrioritySchema } from './enums'
 import type { NotificationConfigDtoClean } from './notifications'
 import { IdStringSchema, SendTimeSchema } from './request'
 
@@ -15,7 +9,7 @@ export const TaskDtoSchema = z.object({
   id: IdStringSchema,
   title: z.string().min(1),
   description: z.string().optional(),
-  recurrence: RecurrenceFrequencySchema,
+  recurrence: z.number().min(0).max(365),
   priority: TaskPrioritySchema,
   effort: TaskEffortSchema,
   taskArea: z.array(z.string()).optional(),
@@ -35,7 +29,7 @@ export const TaskDtoSchema = z.object({
 const taskRequestFields = {
   title: z.string().min(1),
   description: z.string().optional(),
-  recurrence: RecurrenceFrequencySchema,
+  recurrence: z.number().min(0).max(365),
   priority: TaskPrioritySchema,
   effort: TaskEffortSchema,
   taskArea: z.array(z.string()).optional(),

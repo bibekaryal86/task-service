@@ -1,11 +1,4 @@
-import type {
-  RecurrenceFrequency,
-  TaskCreateRequest,
-  TaskDto,
-  TaskEffort,
-  TaskPriority,
-  TaskUpdateRequest,
-} from 'task-service-common'
+import type { TaskCreateRequest, TaskDto, TaskEffort, TaskPriority, TaskUpdateRequest } from 'task-service-common'
 
 import { toNotificationConfigDTOs } from '@/api/notificationConfigs/notificationConfigs.mapper'
 import type { NotificationConfig } from '@/api/notificationConfigs/notificationConfigs.types'
@@ -71,7 +64,7 @@ export const toTaskDTO = (
   id: toString(entity.id),
   title: entity.title,
   description: entity.description ?? '',
-  recurrence: entity.recurrence as RecurrenceFrequency,
+  recurrence: entity.recurrence,
   priority: entity.priority as TaskPriority,
   effort: entity.effort as TaskEffort,
   taskArea: entity.taskArea,
