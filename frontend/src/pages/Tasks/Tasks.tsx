@@ -14,21 +14,44 @@ import {
   Typography,
 } from '@mui/material'
 import React, { useMemo, useState } from 'react'
+import {
+  PAGE_DEFAULT_LIMIT,
+  recurrenceFrequencyValues,
+  taskEffortValues,
+  taskPriorityValues,
+} from 'task-service-common'
 
 import { TaskDrawer } from './TaskDrawer'
 import type { DrawerTarget } from './TaskDrawer'
 import { TaskRow } from './TaskList'
-import { LIST_LIMIT, LIST_PARAMS, emptyForm } from './taskUtils'
 
 import { useTaskActions } from '@/actions/useTaskActions.ts'
+import { DEFAULT_LEAD_TIME, DEFAULT_SEND_TIME } from '@/constants'
 import { useCurrentUserId, useMembersList } from '@/contexts'
 import { useReadTasks } from '@/queries'
+import type { TaskFormValues } from '@/types'
+import { buildPaginationParams, toLocalInput } from '@/utils'
 
 type ActiveFilter = 'active' | 'inactive' | 'all'
 
+const emptyForm = (assignedTo: string): TaskFormValues => ({
+  title: '',
+  description: '',
+  recurrence: recurrenceFrequencyValues.once,
+  priority: taskPriorityValues.medium,
+  effort: taskEffortValues.medium,
+  taskArea: [],
+  assignedTo,
+  startDate: toLocalInput(new Date()),
+  endDate: '',
+  isActive: true,
+  items: [],
+  notificationConfigs: [{ leadTime: DEFAULT_LEAD_TIME, sendTime: DEFAULT_SEND_TIME }],
+})
+
 export const Tasks: React.FC = () => {
   // One request; search and filters are applied client-side.
-  const { data, isLoading, error } = useReadTasks(LIST_PARAMS)
+  const { data, isLoading, error } = useReadTasks(buildPaginationParams())
   const { data: membersData } = useMembersList()
   const me = useCurrentUserId()
   const members = membersData.map(({ member }) => member)
@@ -144,9 +167,9 @@ export const Tasks: React.FC = () => {
         </ToggleButtonGroup>
       </Stack>
 
-      {tasks.length >= LIST_LIMIT && (
+      {tasks.length >= PAGE_DEFAULT_LIMIT && (
         <Alert severity='info' sx={{ mb: 1.5 }}>
-          Showing the first {LIST_LIMIT} tasks. Some may be missing.
+          Showing the first {PAGE_DEFAULT_LIMIT} tasks. Some may be missing.
         </Alert>
       )}
 
@@ -169,7 +192,6 @@ export const Tasks: React.FC = () => {
         open={drawerOpen}
         target={target}
         listTask={editTask}
-        members={members}
         areaSuggestions={areaSuggestions}
         actions={actions}
         onClose={() => setDrawerOpen(false)}

@@ -2,17 +2,11 @@ import AddIcon from '@mui/icons-material/Add'
 import DeleteIcon from '@mui/icons-material/Delete'
 import { Box, Button, Chip, IconButton, MenuItem, Stack, TextField, Typography } from '@mui/material'
 import React from 'react'
-import type { TaskDto } from 'task-service-common'
+import { type LeadTime, leadTimeValues, type TaskDto } from 'task-service-common'
 
-import {
-  DEFAULT_LEAD_TIME,
-  DEFAULT_SEND_TIME,
-  LEAD_TIME_OPTIONS,
-  inputToSendTime,
-  leadTimeLabel,
-  sendTimeToInput,
-} from './taskUtils.ts'
-import type { FormErrors, LeadTime } from './taskUtils.ts'
+import { DEFAULT_LEAD_TIME, DEFAULT_SEND_TIME } from '@/constants'
+import type { FormErrors } from '@/types'
+import { inputToSendTime, leadTimeLabel, sendTimeToInput } from '@/utils'
 
 const MAX_CONFIGS = 10
 
@@ -44,7 +38,7 @@ export const NotificationConfigsEditor: React.FC<EditorProps> = ({ configs, erro
             onChange={(e) => update(i, { leadTime: e.target.value as LeadTime })}
             sx={{ flex: 1 }}
           >
-            {LEAD_TIME_OPTIONS.map((o) => (
+            {Object.keys(leadTimeValues).map((o) => (
               <MenuItem key={o} value={o}>
                 {leadTimeLabel(o)}
               </MenuItem>

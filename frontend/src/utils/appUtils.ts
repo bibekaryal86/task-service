@@ -7,6 +7,8 @@ import {
   type TaskQuery,
 } from 'task-service-common'
 
+import type { FormErrors } from '@/types'
+
 export const getNumber = (value: number | string | null | undefined): number =>
   value ? (isNaN(Number(value)) ? 0 : Number(value)) : 0
 
@@ -96,3 +98,23 @@ export const buildTaskInstanceDetailParams = (
   historyPage,
   historyLimit,
 })
+
+const friendly = (key: string, message: string): string => {
+  if (key === 'title') return 'Title is required'
+  if (/^items\.\d+\.title$/.test(key)) return 'Item title is required'
+  if (key === 'startDate') return 'Start date is required'
+  if (key === 'assignedTo') return 'Select an assignee'
+  return message
+}
+
+export const issuesToErrors = (issues: { path: PropertyKey[]; message: string }[]): FormErrors => {
+  const errors: FormErrors = {}
+  for (const issue of issues) {
+    let key = issue.path.map(String).join('.')
+    if (!key && issue.message.startsWith('endDate')) key = 'endDate'
+    if (!key && issue.message.startsWith('Duplicate notification')) key = 'notificationConfigs'
+    if (!key) key = '_form'
+    errors[key] ??= friendly(key, issue.message)
+  }
+  return errors
+}

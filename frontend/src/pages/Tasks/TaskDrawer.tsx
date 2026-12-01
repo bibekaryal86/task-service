@@ -18,20 +18,10 @@ import {
   Typography,
 } from '@mui/material'
 import React, { useMemo, useState } from 'react'
-import { TaskCreateSchema, TaskUpdateSchema } from 'task-service-common'
+import { type MemberDto, TaskCreateSchema, type TaskDtoClean, TaskUpdateSchema } from 'task-service-common'
 import type { TaskDto } from 'task-service-common'
 
 import { TaskForm } from './TaskForm'
-import {
-  TASK_DETAIL_PARAMS,
-  buildCreateInput,
-  buildUpdateInput,
-  formatDateTime,
-  issuesToErrors,
-  localInputToIso,
-  taskToForm,
-} from './taskUtils'
-import type { FormErrors, MemberOption, TaskFormValues } from './taskUtils'
 
 import type { TaskActions } from '@/actions/useTaskActions.ts'
 import { Heading } from '@/components'
@@ -40,11 +30,14 @@ import { useMembers } from '@/contexts'
 import { NotificationConfigsEditor, NotificationConfigsView } from '@/pages/Tasks/NotificationConfigs.tsx'
 import { TaskItemsEditor, TaskItemsManager } from '@/pages/Tasks/TaskItems.tsx'
 import { useReadTask } from '@/queries'
+import type { FormErrors, TaskFormValues } from '@/types'
+import { buildTaskDetailParams, formatDateTime, isoToLocalInput, issuesToErrors, localInputToIso } from '@/utils'
 
 export type DrawerTarget = { kind: 'create'; initial: TaskFormValues } | { kind: 'edit'; id: string }
 
 type Shared = {
   areaSuggestions: string[]
+  members: MemberDto[]
   actions: TaskActions
   onClose: () => void
 }
@@ -54,6 +47,56 @@ type Props = Shared & {
   target: DrawerTarget | null
   /** Row from the already-loaded list, shown instantly while the detail loads. */
   listTask: TaskDto | undefined
+}
+
+const taskToForm = (t: TaskDtoClean): TaskFormValues => ({
+  title: t.title,
+  description: t.description ?? '',
+  recurrence: t.recurrence,
+  priority: t.priority,
+  effort: t.effort,
+  taskArea: t.taskArea ?? [],
+  assignedTo: t.assignedTo,
+  startDate: isoToLocalInput(t.startDate),
+  endDate: isoToLocalInput(t.endDate),
+  isActive: t.isActive,
+  items: [],
+  notificationConfigs: [],
+})
+
+const buildCreateInput = (v: TaskFormValues) => ({
+  title: v.title.trim(),
+  description: v.description.trim() || undefined,
+  recurrence: v.recurrence,
+  priority: v.priority,
+  effort: v.effort,
+  taskArea: v.taskArea.length ? v.taskArea : undefined,
+  assignedTo: v.assignedTo,
+  startDate: localInputToIso(v.startDate),
+  endDate: localInputToIso(v.endDate) ?? null,
+  isActive: v.isActive,
+  items: v.items
+    .filter((i) => i.title.trim())
+    .map((i) => ({ title: i.title.trim(), description: i.description.trim() || undefined })),
+  notificationConfigs: v.notificationConfigs,
+})
+
+/** Sends only what changed (the update schema is partial and strict). */
+const buildUpdateInput = (initial: TaskFormValues, v: TaskFormValues) => {
+  const input: Record<string, unknown> = {}
+
+  if (v.title.trim() !== initial.title) input.title = v.title.trim()
+  if (v.description.trim() !== initial.description) input.description = v.description.trim()
+  if (v.recurrence !== initial.recurrence) input.recurrence = v.recurrence
+  if (v.priority !== initial.priority) input.priority = v.priority
+  if (v.effort !== initial.effort) input.effort = v.effort
+  if (JSON.stringify(v.taskArea) !== JSON.stringify(initial.taskArea)) input.taskArea = v.taskArea
+  if (v.assignedTo !== initial.assignedTo) input.assignedTo = v.assignedTo
+  if (v.startDate !== initial.startDate) input.startDate = localInputToIso(v.startDate)
+  if (v.endDate !== initial.endDate) input.endDate = localInputToIso(v.endDate) ?? null
+  if (v.isActive !== initial.isActive) input.isActive = v.isActive
+
+  return { input, changed: Object.keys(input).length > 0 }
 }
 
 export const TaskDrawer: React.FC<Props> = ({ open, target, listTask, ...shared }) => (
@@ -150,7 +193,7 @@ const CreatePanel: React.FC<Shared & { initial: TaskFormValues }> = ({
 
 const EditPanel: React.FC<Shared & { id: string; listTask: TaskDto | undefined }> = ({ id, listTask, ...shared }) => {
   // The hook has no `enabled` flag, so this panel only mounts while a task is open.
-  const { data, error } = useReadTask(id, TASK_DETAIL_PARAMS)
+  const { data, error } = useReadTask(id, buildTaskDetailParams())
   const task = data?.task ?? listTask
 
   if (!task) {
@@ -167,11 +210,14 @@ const EditPanel: React.FC<Shared & { id: string; listTask: TaskDto | undefined }
   return <EditForm key={task.id} task={task} {...shared} />
 }
 
-const EditForm: React.FC<Shared & { task: TaskDto }> = ({ task, members, areaSuggestions, actions, onClose }) => {
+const EditForm: React.FC<Shared & { task: TaskDto }> = ({ task, areaSuggestions, actions, onClose }) => {
   const initial = useMemo(() => taskToForm(task), [task])
   const [values, setValues] = useState(initial)
   const [errors, setErrors] = useState<FormErrors>({})
   const [confirmDelete, setConfirmDelete] = useState(false)
+
+  const { members: membersWithColor } = useMembers()
+  const members = membersWithColor.map(({ member }) => member)
 
   const { input, changed } = useMemo(() => buildUpdateInput(initial, values), [initial, values])
   const busy = actions.pending.update || actions.pending.delete
@@ -262,7 +308,11 @@ const EditForm: React.FC<Shared & { task: TaskDto }> = ({ task, members, areaSug
   )
 }
 
-const InstancesSection: React.FC<{ task: TaskDto; actions: TaskActions }> = ({ task, members, actions }) => {
+const InstancesSection: React.FC<{ task: TaskDto; members: MemberDto[]; actions: TaskActions }> = ({
+  task,
+  members,
+  actions,
+}) => {
   const [due, setDue] = useState('')
   const [assignee, setAssignee] = useState('')
 
@@ -290,6 +340,8 @@ const InstancesSection: React.FC<{ task: TaskDto; actions: TaskActions }> = ({ t
     )
   }
 
+  const member = (id: string) => members.find((m) => m.id === id)
+
   return (
     <Stack spacing={1}>
       {task.taskInstances.length > 0 ? (
@@ -299,7 +351,7 @@ const InstancesSection: React.FC<{ task: TaskDto; actions: TaskActions }> = ({ t
           </Typography>
           {upcoming.map((i) => (
             <Typography key={i.id} variant='body2'>
-              {formatDateTime(i.dueDate)} · {useMembers().get(i.assignedTo).member.name}
+              {formatDateTime(i.dueDate)} · {member(i.assignedTo)?.name ?? 'Unknown Member'}
             </Typography>
           ))}
         </>

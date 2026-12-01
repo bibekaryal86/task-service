@@ -4,19 +4,18 @@ import { Box, Button, IconButton, Stack, Switch, TextField, Typography } from '@
 import React, { useMemo, useState } from 'react'
 import { PAGE_DEFAULT_LIMIT, type TaskDto, type TaskItemUpdateRequest } from 'task-service-common'
 
-import type { DraftItem, FormErrors } from './taskUtils.ts'
-
 import type { TaskActions } from '@/actions/useTaskActions.ts'
+import type { DraftTaskItem, FormErrors } from '@/types'
 
 type DraftProps = {
-  items: DraftItem[]
+  items: DraftTaskItem[]
   errors: FormErrors
   disabled?: boolean
-  onChange: (items: DraftItem[]) => void
+  onChange: (items: DraftTaskItem[]) => void
 }
 
 export const TaskItemsEditor: React.FC<DraftProps> = ({ items, errors, disabled, onChange }) => {
-  const update = (index: number, patch: Partial<DraftItem>) =>
+  const update = (index: number, patch: Partial<DraftTaskItem>) =>
     onChange(items.map((it, i) => (i === index ? { ...it, ...patch } : it)))
 
   return (

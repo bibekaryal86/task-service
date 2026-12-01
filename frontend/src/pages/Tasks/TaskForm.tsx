@@ -3,7 +3,7 @@ import React from 'react'
 import type { MemberDto } from 'task-service-common'
 
 import { EnumSelect } from '@/components'
-import type { FormErrors, TaskFormValues } from '@/pages/Tasks/taskUtils.ts'
+import type { FormErrors, TaskFormValues } from '@/types'
 import { effortOptions, priorityOptions, recurrenceOptions } from '@/utils'
 
 type Props = {

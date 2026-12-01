@@ -2,10 +2,9 @@ import { Box, ButtonBase, Chip, Paper, Stack, Typography } from '@mui/material'
 import React from 'react'
 import type { TaskDto } from 'task-service-common'
 
-import { formatDate, humanize } from './taskUtils.ts'
-
 import { MemberAvatar, PriorityLabel } from '@/components'
 import { useMembers } from '@/contexts'
+import { capitalizeFirstLetter, formatDate } from '@/utils'
 
 type Props = {
   task: TaskDto
@@ -31,10 +30,10 @@ export const TaskRow: React.FC<Props> = ({ task, onOpen }) => {
             )}
           </Box>
 
-          <Chip size='small' variant='outlined' label={humanize(task.recurrence)} />
+          <Chip size='small' variant='outlined' label={capitalizeFirstLetter(task.recurrence)} />
           <PriorityLabel priority={task.priority} />
           <Typography variant='body2' color='text.secondary'>
-            {humanize(task.effort)} effort
+            {capitalizeFirstLetter(task.effort)} effort
           </Typography>
 
           <Stack direction='row' spacing={0.75} sx={{ alignItems: 'center' }}>
@@ -46,7 +45,7 @@ export const TaskRow: React.FC<Props> = ({ task, onOpen }) => {
 
           <Typography variant='body2' color='text.secondary'>
             {formatDate(task.startDate)}
-            {task.endDate ? ` → ${formatDate(task.endDate)}` : ' →'}
+            {task.endDate ? ` → ${capitalizeFirstLetter(formatDate(task.endDate))}` : ' →'}
           </Typography>
 
           {!task.isActive && <Chip size='small' label='Inactive' />}
