@@ -1,11 +1,4 @@
-import type {
-  LeadTime,
-  MemberDto,
-  RecurrenceFrequency,
-  TaskEffort,
-  TaskInstanceDto,
-  TaskPriority,
-} from 'task-service-common'
+import type { LeadTime, MemberDto, TaskEffort, TaskInstanceDto, TaskPriority } from 'task-service-common'
 
 export type FormErrors = Record<string, string>
 
@@ -27,7 +20,7 @@ export type DraftNotificationConfig = { leadTime: LeadTime; sendTime: string }
 export type TaskFormValues = {
   title: string
   description: string
-  recurrence: RecurrenceFrequency
+  recurrence: number
   priority: TaskPriority
   effort: TaskEffort
   taskArea: string[]

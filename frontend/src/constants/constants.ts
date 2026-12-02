@@ -97,6 +97,7 @@ export const HOME_TASK_GROUPS: { key: GroupKey; label: string; danger?: boolean;
 
 export const DEFAULT_LEAD_TIME: LeadTime = '00:00:00'
 export const DEFAULT_SEND_TIME: LeadTime = '06:00:00'
+export const MAX_RECURRENCE_DAYS = 365
 
 // Members
 export const MEMBER_PALETTE = ['#8e5cf7', '#e8590c', '#0b8f6a', '#2f6feb', '#c2255c', '#b26a00']

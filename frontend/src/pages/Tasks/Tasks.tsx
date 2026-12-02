@@ -14,12 +14,7 @@ import {
   Typography,
 } from '@mui/material'
 import React, { useMemo, useState } from 'react'
-import {
-  PAGE_DEFAULT_LIMIT,
-  recurrenceFrequencyValues,
-  taskEffortValues,
-  taskPriorityValues,
-} from 'task-service-common'
+import { PAGE_DEFAULT_LIMIT, taskEffortValues, taskPriorityValues } from 'task-service-common'
 
 import { TaskDrawer } from './TaskDrawer'
 import type { DrawerTarget } from './TaskDrawer'
@@ -37,7 +32,7 @@ type ActiveFilter = 'active' | 'inactive' | 'all'
 const emptyForm = (assignedTo: string): TaskFormValues => ({
   title: '',
   description: '',
-  recurrence: recurrenceFrequencyValues.once,
+  recurrence: 0,
   priority: taskPriorityValues.medium,
   effort: taskEffortValues.medium,
   taskArea: [],

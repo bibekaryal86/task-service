@@ -4,7 +4,7 @@ import type { TaskDto } from 'task-service-common'
 
 import { MemberAvatar, PriorityLabel } from '@/components'
 import { useMembers } from '@/contexts'
-import { capitalizeFirstLetter, formatDate } from '@/utils'
+import { capitalizeFirstLetter, describeRecurrence, formatDate } from '@/utils'
 
 type Props = {
   task: TaskDto
@@ -30,7 +30,8 @@ export const TaskRow: React.FC<Props> = ({ task, onOpen }) => {
             )}
           </Box>
 
-          <Chip size='small' variant='outlined' label={capitalizeFirstLetter(task.recurrence)} />
+          <Chip size='small' variant='outlined' label={describeRecurrence(task.recurrence)} />
+
           <PriorityLabel priority={task.priority} />
           <Typography variant='body2' color='text.secondary'>
             {capitalizeFirstLetter(task.effort)} effort

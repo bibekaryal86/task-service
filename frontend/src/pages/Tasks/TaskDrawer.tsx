@@ -104,7 +104,7 @@ export const TaskDrawer: React.FC<Props> = ({ open, target, listTask, ...shared 
     anchor='right'
     open={open}
     onClose={shared.onClose}
-    slotProps={{ paper: { sx: { width: 'min(520px, 100%)', p: 2 } } }}
+    slotProps={{ paper: { sx: { width: 'min(600px, 100%)', p: 2 } } }}
   >
     {target?.kind === 'create' && <CreatePanel initial={target.initial} {...shared} />}
     {target?.kind === 'edit' && <EditPanel key={target.id} id={target.id} listTask={listTask} {...shared} />}

@@ -118,3 +118,14 @@ export const issuesToErrors = (issues: { path: PropertyKey[]; message: string }[
   }
   return errors
 }
+
+export const parseDays = (s: string): number => (s.trim() === '' ? Number.NaN : Number(s))
+
+export const describeRecurrence = (input: string | number): string => {
+  const days = typeof input === 'string' ? parseDays(input) : input
+  if (!Number.isFinite(days)) return ''
+  if (days === 0) return 'Once'
+  if (days === 1) return 'Daily'
+  if (days === 7) return 'Weekly'
+  return `Every ${days} days`
+}

@@ -34,13 +34,13 @@ export const TaskItemsEditor: React.FC<DraftProps> = ({ items, errors, disabled,
               disabled={disabled}
               onChange={(e) => update(i, { title: e.target.value })}
             />
-            <TextField
-              size='small'
-              label='Description (optional)'
-              value={item.description}
-              disabled={disabled}
-              onChange={(e) => update(i, { description: e.target.value })}
-            />
+            {/*<TextField*/}
+            {/*  size='small'*/}
+            {/*  label='Description (optional)'*/}
+            {/*  value={item.description}*/}
+            {/*  disabled={disabled}*/}
+            {/*  onChange={(e) => update(i, { description: e.target.value })}*/}
+            {/*/>*/}
           </Stack>
           <IconButton
             aria-label='Remove item'

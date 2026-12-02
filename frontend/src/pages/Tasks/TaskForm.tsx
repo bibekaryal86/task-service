@@ -3,8 +3,14 @@ import React from 'react'
 import type { MemberDto } from 'task-service-common'
 
 import { EnumSelect } from '@/components'
+import { MAX_RECURRENCE_DAYS } from '@/constants'
 import type { FormErrors, TaskFormValues } from '@/types'
-import { effortOptions, priorityOptions, recurrenceOptions } from '@/utils'
+import { describeRecurrence, effortOptions, getNumber, priorityOptions } from '@/utils'
+
+const recurrenceHint = (value: string | number): string => {
+  const label = describeRecurrence(value)
+  return `${label ? `${label} · ` : ''}0 = once, max ${MAX_RECURRENCE_DAYS}`
+}
 
 type Props = {
   values: TaskFormValues
@@ -42,13 +48,17 @@ export const TaskForm: React.FC<Props> = ({ values, errors, members, areaSuggest
       sx={{ gridColumn: '1 / -1' }}
     />
 
-    <EnumSelect
-      fullWidth
-      label='Recurrence'
+    <TextField
+      required
+      size='small'
+      type='number'
+      label='Repeat every (days)'
       value={values.recurrence}
-      options={recurrenceOptions}
+      error={!!errors.recurrence}
+      helperText={errors.recurrence ?? recurrenceHint(values.recurrence)}
       disabled={disabled}
-      onChange={(recurrence) => onChange({ recurrence })}
+      onChange={(e) => onChange({ recurrence: getNumber(e.target.value) })}
+      slotProps={{ htmlInput: { min: 0, max: MAX_RECURRENCE_DAYS, step: 1, inputMode: 'numeric' } }}
     />
 
     <EnumSelect
