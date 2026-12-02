@@ -420,7 +420,7 @@ describe('jobs HTTP integration', () => {
   // =========================================================================================
 
   describe('generate-instances', () => {
-    it('creates the missing instances of an active task', async () => {
+    it('creates the missing instances of an active task with task start date', async () => {
       const member = await seedMember(1)
       const startDate = inDays(1.5)
       const task = await seedScheduledTask({ assignedTo: member, recurrence: 7, startDate })
@@ -436,6 +436,27 @@ describe('jobs HTTP integration', () => {
       expect(instances[0]?.dueDate.toISOString()).toBe(new Date(startDate).toISOString())
       expect(instances.every((i) => i.status === 'pending' && i.assignedTo === member)).toBe(true)
       expect(await countFor('task_instance_items', task)).toBe(1) // one active item per instance
+    })
+
+    it('creates the missing instances of an active task with task instance completed date', async () => {
+      const member = await seedMember(1)
+      const startDate = inDays(-10)
+      const completedDate = inDays(-7)
+      const task = await seedScheduledTask({ assignedTo: member, recurrence: 7, startDate })
+      const instance = await seedInstance(task, member, plusDays(startDate, 0))
+      await queryTestDatabase(
+        'UPDATE task_instances SET status=$1, completed_at = $2, completed_by = $3 WHERE id = $4',
+        ['completed', completedDate, member, instance],
+      )
+
+      const outcome = await runGenerate()
+
+      expect(outcome.result).toMatchObject({ tasks: 1, created: 1, failed: 0 })
+      const instances = await instancesOf(task)
+      expect(instances).toHaveLength(2)
+      expect(instances[1]?.dueDate.toISOString()).toBe(new Date(plusDays(completedDate, 7)).toISOString())
+      expect(instances[0]?.status).toBe('completed')
+      expect(instances[1]?.status).toBe('pending')
     })
 
     it('attributes everything it creates to the system actor', async () => {
