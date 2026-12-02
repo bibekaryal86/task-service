@@ -79,11 +79,6 @@ export const Tasks: React.FC = () => {
       .sort((a, b) => a.title.localeCompare(b.title))
   }, [tasks, search, activeFilter, assigneeFilter])
 
-  const areaSuggestions = useMemo(
-    () => [...new Set(tasks.flatMap((t) => t.taskArea ?? []))].sort((a, b) => a.localeCompare(b)),
-    [tasks],
-  )
-
   const editTask = target?.kind === 'edit' ? tasks.find((t) => t.id === target.id) : undefined
 
   const openCreate = () => {
@@ -190,7 +185,6 @@ export const Tasks: React.FC = () => {
         target={target}
         members={members}
         listTask={editTask}
-        areaSuggestions={areaSuggestions}
         actions={actions}
         onClose={() => setDrawerOpen(false)}
         taskAreas={taskAreas}
