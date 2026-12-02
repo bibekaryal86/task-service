@@ -48,6 +48,9 @@ const notificationConfigsController = new NotificationConfigsController(notifica
 
 export const tasksRouterV1 = Router()
 
+// others, keep on top so they don't conflict with the /:id route
+tasksRouterV1.get('/task-areas', requirePermission(permissions.tasks.read), handleRoute(tasksController.readTaskAreas))
+
 // tasks
 tasksRouterV1.post('/', requirePermission(permissions.tasks.create), handleRoute(tasksController.createTask))
 tasksRouterV1.get('/', requirePermission(permissions.tasks.read), handleRoute(tasksController.readTasks))

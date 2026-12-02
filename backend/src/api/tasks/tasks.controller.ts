@@ -77,6 +77,11 @@ export class TasksController {
     )
   }
 
+  readTaskAreas = async (_req: Request, _res: Response) => {
+    const areas = await this.tasksService.readTaskAreas()
+    return okResponse(areas, {})
+  }
+
   updateTask = async (req: AuthedRequest, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
     const dto = TaskUpdateSchema.parse(req.body)

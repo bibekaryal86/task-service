@@ -96,6 +96,7 @@ describe('tasks HTTP integration', () => {
   const api = () => authenticated(app, allToken)
   const readTasks = (query: Query = {}) => api().get(tasksUrl).query(query)
   const readTask = (id: string, query: Query = {}) => api().get(taskUrl(id)).query(query)
+  const readTaskAreas = () => api().get(`${tasksUrl}/task-areas`)
 
   const only = <T>(list: T[], index: number): T => {
     const value = list[index]
@@ -1223,6 +1224,7 @@ describe('tasks HTTP integration', () => {
       { method: 'post', url: tasksUrl, action: 'CREATE', body: {} },
       { method: 'get', url: tasksUrl, action: 'READ' },
       { method: 'get', url: taskUrl('1'), action: 'READ' },
+      { method: 'get', url: `${tasksUrl}/task-areas`, action: 'READ' },
       { method: 'patch', url: taskUrl('1'), action: 'UPDATE', body: { title: 'x' } },
       { method: 'delete', url: taskUrl('1'), action: 'DELETE' },
     ]
@@ -1259,6 +1261,31 @@ describe('tasks HTTP integration', () => {
       for (const table of ['tasks', 'task_items', 'task_instances', 'task_instance_items']) {
         expect(await countAll(table)).toBe(0)
       }
+    })
+  })
+
+  describe('task areas', () => {
+    it('returns empty task areas when there are no tasks', async () => {
+      const res = await readTaskAreas().expect(200)
+      expect(res.body.data).toEqual([])
+    })
+
+    it('returns empty task areas when there are no task areas', async () => {
+      const caller = await seedMember(1)
+      await seedTask(caller, 'Alpha')
+      await seedTask(caller, 'Bravo')
+      await seedTask(caller, 'Charlie')
+      const res = await readTaskAreas().expect(200)
+      expect(res.body.data).toEqual([])
+    })
+
+    it('returns the task areas in alphabetical order, without duplicates', async () => {
+      const caller = await seedMember(1)
+      await seedTask(caller, 'Alpha', ['Garden', 'Porch'])
+      await seedTask(caller, 'Bravo', ['Kitchen'])
+      await seedTask(caller, 'Charlie', ['Garden'])
+      const res = await readTaskAreas().expect(200)
+      expect(res.body.data).toEqual(['Garden', 'Kitchen', 'Porch'])
     })
   })
 })

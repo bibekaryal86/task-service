@@ -53,6 +53,10 @@ export class TasksService {
     return { task, instances, items, configs, history: content }
   }
 
+  async readTaskAreas(): Promise<string[]> {
+    return this.repo.readTaskAreas()
+  }
+
   async deleteTask(id: bigint, actorId: number): Promise<boolean> {
     return this.repo.delete(id, actorId)
   }

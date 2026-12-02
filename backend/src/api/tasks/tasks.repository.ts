@@ -1,4 +1,4 @@
-import { asc, eq, and, gt, inArray } from 'drizzle-orm'
+import { asc, eq, and, gt, inArray, sql } from 'drizzle-orm'
 
 import type { Task, TaskCreate, TaskUpdate } from '@/api/tasks/tasks.types'
 import { db } from '@/database/drizzle'
@@ -61,6 +61,16 @@ export class TasksRepository implements Repository<Task, TaskCreate, TaskUpdate,
       .where(and(eq(tasks.isActive, true), gt(tasks.recurrence, 0)))
       .orderBy(asc(tasks.id))
     return rows.map((r) => r.id)
+  }
+
+  async readTaskAreas(): Promise<string[]> {
+    const rows = await this.database
+      .selectDistinct({
+        taskArea: sql<string>`unnest(${tasks.taskArea})`,
+      })
+      .from(tasks)
+      .orderBy(asc(sql<string>`unnest(${tasks.taskArea})`))
+    return rows.map((row) => row.taskArea)
   }
 
   async update(id: bigint, changes: TaskUpdate, actorId: number, tx?: Tx): Promise<Task | null> {

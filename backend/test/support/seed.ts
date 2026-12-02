@@ -15,10 +15,10 @@ export const seedMember = (n = 1, email = `member${n}@example.test`) =>
     email,
   ])
 
-export const seedTask = (assignedTo: string, title = 'Task') =>
+export const seedTask = (assignedTo: string, title = 'Task', taskArea: string[] = []) =>
   insertReturningId(
-    `INSERT INTO tasks (title, assigned_to, start_date) VALUES ($1, $2, '2026-01-01T00:00:00Z') RETURNING id`,
-    [title, assignedTo],
+    `INSERT INTO tasks (title, assigned_to, start_date, task_area) VALUES ($1, $2, '2026-01-01T00:00:00Z', $3) RETURNING id`,
+    [title, assignedTo, taskArea],
   )
 
 export interface TaskSeed {
