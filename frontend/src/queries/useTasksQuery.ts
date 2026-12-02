@@ -8,6 +8,9 @@ import type {
   TaskUpdateRequest,
 } from 'task-service-common'
 
+import { refQueryKeys } from './useRefQuery.ts'
+import { taskInstancesQueryKeys } from './useTaskInstancesQuery.ts'
+
 import { tasksService } from '@/services'
 
 export const tasksQueryKeys = {
@@ -28,9 +31,13 @@ export const tasksMutationKeys = {
   deleteItem: () => [...tasksMutationKeys.all, 'delete-item'] as const,
 }
 
-const useInvalidateTasks = () => {
-  const qc = useQueryClient()
-  return () => qc.invalidateQueries({ queryKey: tasksQueryKeys.all })
+export const useInvalidateTasks = () => {
+  const queryClient = useQueryClient()
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: tasksQueryKeys.all })
+    void queryClient.invalidateQueries({ queryKey: taskInstancesQueryKeys.all })
+    void queryClient.invalidateQueries({ queryKey: refQueryKeys.all })
+  }
 }
 
 const tasksReadQueries = {

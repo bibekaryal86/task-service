@@ -62,7 +62,6 @@ export const Home: React.FC = () => {
   const { data, isLoading, error } = useReadTaskInstances(listParams)
   const { data: members } = useMembersList()
   const me = useCurrentUserId()
-  console.log(me)
 
   const [scope, setScope] = useState<'all' | 'mine'>('all')
   const [drawerId, setDrawerId] = useState<string | null>(null)

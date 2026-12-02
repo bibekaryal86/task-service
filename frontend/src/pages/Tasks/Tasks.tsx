@@ -23,7 +23,7 @@ import { TaskRow } from './TaskList'
 import { useTaskActions } from '@/actions'
 import { DEFAULT_LEAD_TIME, DEFAULT_SEND_TIME } from '@/constants'
 import { useCurrentUserId, useMembersList } from '@/contexts'
-import { useReadTasks } from '@/queries'
+import { useReadTaskAreas, useReadTasks } from '@/queries'
 import type { TaskFormValues } from '@/types'
 import { buildPaginationParams, toLocalInput } from '@/utils'
 
@@ -48,8 +48,10 @@ export const Tasks: React.FC = () => {
   // One request; search and filters are applied client-side.
   const { data, isLoading, error } = useReadTasks(buildPaginationParams())
   const { data: membersData } = useMembersList()
+  const { data: taskAreasData } = useReadTaskAreas()
   const me = useCurrentUserId()
   const members = membersData.map(({ member }) => member)
+  const taskAreas = useMemo(() => taskAreasData?.taskAreas ?? [], [taskAreasData])
 
   const [search, setSearch] = useState('')
   const [activeFilter, setActiveFilter] = useState<ActiveFilter>('active')
@@ -191,6 +193,7 @@ export const Tasks: React.FC = () => {
         areaSuggestions={areaSuggestions}
         actions={actions}
         onClose={() => setDrawerOpen(false)}
+        taskAreas={taskAreas}
       />
 
       <Snackbar

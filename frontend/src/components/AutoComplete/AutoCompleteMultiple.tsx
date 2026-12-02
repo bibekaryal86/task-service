@@ -1,5 +1,5 @@
 import ClearIcon from '@mui/icons-material/Clear'
-import { Autocomplete, TextField, Chip, type ChipProps } from '@mui/material'
+import { Autocomplete, TextField, Chip, type ChipProps, type SxProps, type Theme } from '@mui/material'
 import React from 'react'
 
 interface AutoCompleteMultipleProps {
@@ -23,6 +23,7 @@ interface AutoCompleteMultipleProps {
   filterSelectedOptions?: boolean
   autoHighlight?: boolean
   autoSelect?: boolean
+  sx?: SxProps<Theme>
 }
 
 export const AutoCompleteMultiple: React.FC<AutoCompleteMultipleProps> = ({
@@ -46,6 +47,7 @@ export const AutoCompleteMultiple: React.FC<AutoCompleteMultipleProps> = ({
   filterSelectedOptions = true,
   autoHighlight = false,
   autoSelect = false,
+  sx,
 }) => {
   return (
     <Autocomplete
@@ -80,12 +82,15 @@ export const AutoCompleteMultiple: React.FC<AutoCompleteMultipleProps> = ({
       filterSelectedOptions={filterSelectedOptions}
       autoHighlight={autoHighlight}
       autoSelect={autoSelect}
-      sx={{
-        '& .MuiOutlinedInput-root': {
-          p: size === 'small' ? 0.5 : 1,
-          gap: 0.5,
+      sx={[
+        {
+          '& .MuiOutlinedInput-root': {
+            p: size === 'small' ? 0.5 : 1,
+            gap: 0.5,
+          },
         },
-      }}
+        ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
+      ]}
       slotProps={{
         paper: {
           sx: {

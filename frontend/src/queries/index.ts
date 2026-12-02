@@ -1,5 +1,6 @@
 export { queryClient as query } from './queryClient.ts'
 export * from './useMembersQuery.ts'
 export * from './useNotificationLogsQuery.ts'
+export * from './useRefQuery.ts'
 export * from './useTaskInstancesQuery.ts'
 export * from './useTasksQuery.ts'

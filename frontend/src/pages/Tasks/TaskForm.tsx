@@ -1,8 +1,8 @@
-import { Autocomplete, Box, FormControlLabel, Switch, TextField } from '@mui/material'
+import { Box, FormControlLabel, Switch, TextField } from '@mui/material'
 import React from 'react'
 import type { MemberDto } from 'task-service-common'
 
-import { EnumSelect } from '@/components'
+import { AutoCompleteMultiple, EnumSelect } from '@/components'
 import { MAX_RECURRENCE_DAYS } from '@/constants'
 import type { FormErrors, TaskFormValues } from '@/types'
 import { describeRecurrence, effortOptions, getNumber, priorityOptions } from '@/utils'
@@ -16,12 +16,12 @@ type Props = {
   values: TaskFormValues
   errors: FormErrors
   members: MemberDto[]
-  areaSuggestions: string[]
+  taskAreas: string[]
   disabled: boolean
   onChange: (patch: Partial<TaskFormValues>) => void
 }
 
-export const TaskForm: React.FC<Props> = ({ values, errors, members, areaSuggestions, disabled, onChange }) => (
+export const TaskForm: React.FC<Props> = ({ values, errors, members, taskAreas, disabled, onChange }) => (
   <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.75 }}>
     <TextField
       required
@@ -103,6 +103,7 @@ export const TaskForm: React.FC<Props> = ({ values, errors, members, areaSuggest
       onChange={(e) => onChange({ startDate: e.target.value })}
       slotProps={{ inputLabel: { shrink: true } }}
     />
+
     <TextField
       size='small'
       type='datetime-local'
@@ -115,17 +116,17 @@ export const TaskForm: React.FC<Props> = ({ values, errors, members, areaSuggest
       slotProps={{ inputLabel: { shrink: true } }}
     />
 
-    <Autocomplete
-      multiple
-      freeSolo
-      size='small'
-      options={areaSuggestions}
+    <AutoCompleteMultiple
       value={values.taskArea}
-      disabled={disabled}
-      onChange={(_, next) => onChange({ taskArea: [...new Set(next.map((s) => s.trim()).filter(Boolean))] })}
-      renderInput={(params) => (
-        <TextField {...params} label='Areas' placeholder='Type and press Enter' error={!!errors.taskArea} />
-      )}
+      onChange={(next) =>
+        onChange({
+          taskArea: [...new Set(next.map((s) => s.trim()).filter(Boolean))],
+        })
+      }
+      options={taskAreas}
+      label='Task Areas'
+      placeholder='Type and press Enter'
+      size='small'
       sx={{ gridColumn: '1 / -1' }}
     />
 

@@ -36,7 +36,7 @@ import { buildTaskDetailParams, formatDateTime, isoToLocalInput, issuesToErrors,
 export type DrawerTarget = { kind: 'create'; initial: TaskFormValues } | { kind: 'edit'; id: string }
 
 type Shared = {
-  areaSuggestions: string[]
+  taskAreas: string[]
   members: MemberDto[]
   actions: TaskActions
   onClose: () => void
@@ -125,7 +125,7 @@ const PanelHeader: React.FC<{ title: string; onClose: () => void }> = ({ title, 
 const CreatePanel: React.FC<Shared & { initial: TaskFormValues }> = ({
   initial,
   members,
-  areaSuggestions,
+  taskAreas,
   actions,
   onClose,
 }) => {
@@ -159,7 +159,7 @@ const CreatePanel: React.FC<Shared & { initial: TaskFormValues }> = ({
         values={values}
         errors={errors}
         members={members}
-        areaSuggestions={areaSuggestions}
+        taskAreas={taskAreas}
         disabled={busy}
         onChange={patch}
       />
@@ -210,7 +210,7 @@ const EditPanel: React.FC<Shared & { id: string; listTask: TaskDto | undefined }
   return <EditForm key={task.id} task={task} {...shared} />
 }
 
-const EditForm: React.FC<Shared & { task: TaskDto }> = ({ task, areaSuggestions, actions, onClose }) => {
+const EditForm: React.FC<Shared & { task: TaskDto }> = ({ task, taskAreas, actions, onClose }) => {
   const initial = useMemo(() => taskToForm(task), [task])
   const [values, setValues] = useState(initial)
   const [errors, setErrors] = useState<FormErrors>({})
@@ -248,7 +248,7 @@ const EditForm: React.FC<Shared & { task: TaskDto }> = ({ task, areaSuggestions,
         values={values}
         errors={errors}
         members={members}
-        areaSuggestions={areaSuggestions}
+        taskAreas={taskAreas}
         disabled={busy}
         onChange={(p) => setValues((v) => ({ ...v, ...p }))}
       />

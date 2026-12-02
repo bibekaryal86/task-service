@@ -1,5 +1,6 @@
 export { authService } from './authService.ts'
 export { membersService } from './membersService.ts'
 export { notificationLogsService } from './notificationLogsService.ts'
+export { refService } from './refService.ts'
 export { taskInstancesService } from './taskInstancesService.ts'
 export { tasksService } from './tasksService.ts'

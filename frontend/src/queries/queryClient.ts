@@ -2,6 +2,7 @@ import { QueryClient, useQueryClient } from '@tanstack/react-query'
 
 import { membersQueryKeys } from './useMembersQuery.ts'
 import { notificationLogsQueryKeys } from './useNotificationLogsQuery.ts'
+import { refQueryKeys } from './useRefQuery.ts'
 import { taskInstancesQueryKeys } from './useTaskInstancesQuery.ts'
 import { tasksQueryKeys } from './useTasksQuery.ts'
 
@@ -28,5 +29,6 @@ export const useInvalidateQueryKeys = () => {
     void queryClient.invalidateQueries({ queryKey: ['configs'] })
     void queryClient.invalidateQueries({ queryKey: notificationLogsQueryKeys.all })
     void queryClient.invalidateQueries({ queryKey: membersQueryKeys.all })
+    void queryClient.invalidateQueries({ queryKey: refQueryKeys.all })
   }
 }
