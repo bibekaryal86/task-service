@@ -7,6 +7,7 @@ import {
   type TaskQuery,
 } from 'task-service-common'
 
+import { LEAD_TIME_REGEX } from '@/constants'
 import type { FormErrors } from '@/types'
 
 export const getNumber = (value: number | string | null | undefined): number =>
@@ -47,16 +48,26 @@ export const localInputToIso = (v: string): string | undefined => (v ? new Date(
 export const sendTimeToInput = (s: string): string => s.slice(0, 5)
 export const inputToSendTime = (s: string): string => (s.length === 5 ? `${s}:00` : s)
 
+const plural = (n: number, unit: string): string => `${n} ${unit}${n === 1 ? '' : 's'}`
+
 export const leadTimeLabel = (lt: string): string => {
-  const m = /^(\d+):(\d{2}):(\d{2})$/.exec(lt)
-  if (!m) return lt
-  const hours = Number(m[1]) + Number(m[2]) / 60
-  if (hours === 0) return 'Same day'
-  if (hours % 24 === 0) {
-    const d = hours / 24
-    return `${d} day${d > 1 ? 's' : ''} before`
-  }
-  return `${hours} hour${hours !== 1 ? 's' : ''} before`
+  const m = LEAD_TIME_REGEX.exec(lt.trim())
+  if (!m || (m[1] === undefined && m[2] === undefined)) return lt
+
+  const total = Number(m[1] ?? 0) * 86400 + Number(m[2] ?? 0) * 3600 + Number(m[3] ?? 0) * 60 + Number(m[4] ?? 0)
+  if (total === 0) return 'Same day'
+
+  const parts: string[] = []
+  const days = Math.floor(total / 86400)
+  const hours = Math.floor((total % 86400) / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const seconds = total % 60
+  if (days) parts.push(plural(days, 'day'))
+  if (hours) parts.push(plural(hours, 'hour'))
+  if (minutes) parts.push(plural(minutes, 'minute'))
+  if (seconds) parts.push(plural(seconds, 'second'))
+
+  return `${parts.join(' ')} before`
 }
 
 export const buildPaginationParams = (

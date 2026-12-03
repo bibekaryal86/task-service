@@ -97,6 +97,7 @@ export const HOME_TASK_GROUPS: { key: GroupKey; label: string; danger?: boolean;
 
 export const DEFAULT_LEAD_TIME: LeadTime = '00:00:00'
 export const DEFAULT_SEND_TIME: LeadTime = '06:00:00'
+export const LEAD_TIME_REGEX = /^(?:(\d+)\s*days?)?\s*(?:(\d+):(\d{2}):(\d{2}))?$/i
 export const MAX_RECURRENCE_DAYS = 365
 
 // Members
