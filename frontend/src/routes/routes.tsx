@@ -4,7 +4,7 @@ import PeopleIcon from '@mui/icons-material/People'
 import TaskIcon from '@mui/icons-material/Task'
 import React from 'react'
 
-import { Home, Login, Members, NotFound, NotificationConfigs, NotificationLogs, Tasks } from '@/pages'
+import { Home, Login, Members, NotFound, Calendars, NotificationLogs, Tasks } from '@/pages'
 
 interface RouteConfig {
   path: string
@@ -46,7 +46,7 @@ export const routes: RouteConfig[] = [
   },
   {
     path: '/calendar',
-    component: NotificationConfigs,
+    component: Calendars,
     isProtected: true,
     isNavigationItem: true,
     label: 'Calendar',
