@@ -99,6 +99,7 @@ export const DEFAULT_LEAD_TIME: LeadTime = '00:00:00'
 export const DEFAULT_SEND_TIME: LeadTime = '06:00:00'
 export const LEAD_TIME_REGEX = /^(?:(\d+)\s*days?)?\s*(?:(\d+):(\d{2}):(\d{2}))?$/i
 export const MAX_RECURRENCE_DAYS = 365
+export const CALENDAR_WEEK_START = 1 // 1 = Monday, 0 = Sunday
 
 // Members
 export const MEMBER_PALETTE = ['#8e5cf7', '#e8590c', '#0b8f6a', '#2f6feb', '#c2255c', '#b26a00']

@@ -1,7 +1,4 @@
-import { Brightness4, Brightness7, Receipt, Logout, Menu as MenuIcon, People } from '@mui/icons-material'
-import AddAlertIcon from '@mui/icons-material/AddAlert'
-import HistoryIcon from '@mui/icons-material/History'
-import TaskIcon from '@mui/icons-material/Task'
+import { Brightness4, Brightness7, Receipt, Logout, Menu as MenuIcon } from '@mui/icons-material'
 import {
   AppBar,
   Toolbar,
@@ -18,18 +15,17 @@ import {
 } from '@mui/material'
 import React, { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { permissions } from 'task-service-common'
 
 import { ANIMATION, COLORS, THEME_MODES } from '@/constants'
+import { routes } from '@/routes'
 import { useAlertStore, useAuthStore, useMobileStore, useThemeStore } from '@/stores'
-import { useHasPermission } from '@/utils'
 
 export const Header: React.FC = () => {
   const location = useLocation()
   const navigate = useNavigate()
   const { mode, toggleTheme } = useThemeStore()
   const { showAlert } = useAlertStore()
-  const { isAuthenticated, logout } = useAuthStore()
+  const { authToken, isAuthenticated, logout } = useAuthStore()
   const { isMobile } = useMobileStore()
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
 
@@ -51,28 +47,13 @@ export const Header: React.FC = () => {
     })()
   }
 
-  const canReadTasks = useHasPermission(permissions.tasks.read)
-  const canReadNotificationConfigs = useHasPermission(permissions.notificationConfigs.read)
-  const canReadNotificationLogs = useHasPermission(permissions.notificationLogs.read)
-  const canReadMembers = useHasPermission(permissions.members.read)
-
-  const navigationItems = [
-    { path: '/tasks', label: 'Tasks', icon: <TaskIcon sx={{ mr: 1 }} />, hasPermission: canReadTasks },
-    {
-      path: '/configs',
-      label: 'Configs',
-      icon: <AddAlertIcon sx={{ mr: 1 }} />,
-      hasPermission: canReadNotificationConfigs,
-    },
-    {
-      path: '/logs',
-      label: 'Logs',
-      icon: <HistoryIcon sx={{ mr: 1 }} />,
-      hasPermission: canReadNotificationLogs,
-    },
-    { path: '/members', label: 'Members', icon: <People sx={{ mr: 1 }} />, hasPermission: canReadMembers },
-  ]
-  const visibleNavigationItems = navigationItems.filter((item) => item.hasPermission)
+  // cannot use useHasPermission here because it is a hook and hooks cannot be used inside loops
+  const visibleNavigationItems = routes.filter(
+    (route) =>
+      route.isNavigationItem &&
+      (authToken?.isSuperUser ||
+        (authToken?.permissions ?? []).some((permission) => permission.permissionName === route.permissionName)),
+  )
 
   return (
     <AppBar position='static' elevation={2}>
