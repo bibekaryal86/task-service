@@ -22,7 +22,7 @@ import { TaskRow } from './TaskList'
 
 import { useTaskActions } from '@/actions'
 import { DEFAULT_LEAD_TIME, DEFAULT_SEND_TIME } from '@/constants'
-import { useCurrentUserId, useMembersList } from '@/contexts'
+import { makeMembersGetter, MembersContext, useCurrentUserId, useMembersList } from '@/contexts'
 import { useReadTaskAreas, useReadTasks } from '@/queries'
 import type { TaskFormValues } from '@/types'
 import { buildPaginationParams, toLocalInput } from '@/utils'
@@ -47,11 +47,16 @@ const emptyForm = (assignedTo: string): TaskFormValues => ({
 export const Tasks: React.FC = () => {
   // One request; search and filters are applied client-side.
   const { data, isLoading, error } = useReadTasks(buildPaginationParams())
-  const { data: membersData } = useMembersList()
   const { data: taskAreasData } = useReadTaskAreas()
-  const me = useCurrentUserId()
-  const members = membersData.map(({ member }) => member)
   const taskAreas = useMemo(() => taskAreasData?.taskAreas ?? [], [taskAreasData])
+
+  const { data: membersData } = useMembersList()
+  const me = useCurrentUserId()
+  const membersCtx = useMemo(
+    () => ({ me, members: membersData, get: makeMembersGetter(membersData) }),
+    [me, membersData],
+  )
+  const members = useMemo(() => membersData.map(({ member }) => member), [membersData])
 
   const [search, setSearch] = useState('')
   const [activeFilter, setActiveFilter] = useState<ActiveFilter>('active')
@@ -109,93 +114,97 @@ export const Tasks: React.FC = () => {
   }
 
   return (
-    <Container maxWidth={false} sx={{ maxWidth: 980, py: 2 }}>
-      <Stack direction='row' sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 1.75 }}>
-        <Typography variant='h5' component='h1' sx={{ flex: 1, fontWeight: 700, fontSize: 20 }}>
-          Tasks
-        </Typography>
-        <Button variant='contained' startIcon={<AddIcon />} onClick={openCreate}>
-          New task
-        </Button>
-      </Stack>
-
-      <Stack direction='row' sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
-        <TextField
-          size='small'
-          placeholder='Search title, description or area'
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          sx={{ flex: 1, minWidth: 220 }}
-        />
-        <TextField
-          select
-          size='small'
-          value={assigneeFilter}
-          onChange={(e) => setAssigneeFilter(e.target.value)}
-          sx={{ minWidth: 150 }}
-        >
-          <MenuItem value='all'>Everyone</MenuItem>
-          {members.map((m) => (
-            <MenuItem key={m.id} value={m.id}>
-              {m.name}
-            </MenuItem>
-          ))}
-        </TextField>
-        <ToggleButtonGroup
-          size='small'
-          exclusive
-          value={activeFilter}
-          onChange={(_, v: ActiveFilter | null) => v && setActiveFilter(v)}
-        >
-          <ToggleButton value='active' sx={{ textTransform: 'none', px: 1.5 }}>
-            Active
-          </ToggleButton>
-          <ToggleButton value='inactive' sx={{ textTransform: 'none', px: 1.5 }}>
-            Inactive
-          </ToggleButton>
-          <ToggleButton value='all' sx={{ textTransform: 'none', px: 1.5 }}>
-            All
-          </ToggleButton>
-        </ToggleButtonGroup>
-      </Stack>
-
-      {tasks.length >= PAGE_DEFAULT_LIMIT && (
-        <Alert severity='info' sx={{ mb: 1.5 }}>
-          Showing the first {PAGE_DEFAULT_LIMIT} tasks. Some may be missing.
-        </Alert>
-      )}
-
-      {visible.length === 0 ? (
-        <Typography color='text.secondary' sx={{ py: 3 }}>
-          {tasks.length === 0 ? 'No tasks yet. Create the first one with “New task”.' : 'No tasks match your filters.'}
-        </Typography>
-      ) : (
-        <>
-          <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>
-            {visible.length} task{visible.length === 1 ? '' : 's'}
+    <MembersContext.Provider value={membersCtx}>
+      <Container maxWidth={false} sx={{ maxWidth: 980, py: 2 }}>
+        <Stack direction='row' sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 1.75 }}>
+          <Typography variant='h5' component='h1' sx={{ flex: 1, fontWeight: 700, fontSize: 20 }}>
+            Tasks
           </Typography>
-          {visible.map((t) => (
-            <TaskRow key={t.id} task={t} onOpen={openEdit} />
-          ))}
-        </>
-      )}
+          <Button variant='contained' startIcon={<AddIcon />} onClick={openCreate}>
+            New task
+          </Button>
+        </Stack>
 
-      <TaskDrawer
-        open={drawerOpen}
-        target={target}
-        members={members}
-        listTask={editTask}
-        actions={actions}
-        onClose={() => setDrawerOpen(false)}
-        taskAreas={taskAreas}
-      />
+        <Stack direction='row' sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
+          <TextField
+            size='small'
+            placeholder='Search title, description or area'
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            sx={{ flex: 1, minWidth: 220 }}
+          />
+          <TextField
+            select
+            size='small'
+            value={assigneeFilter}
+            onChange={(e) => setAssigneeFilter(e.target.value)}
+            sx={{ minWidth: 150 }}
+          >
+            <MenuItem value='all'>Everyone</MenuItem>
+            {members.map((m) => (
+              <MenuItem key={m.id} value={m.id}>
+                {m.name}
+              </MenuItem>
+            ))}
+          </TextField>
+          <ToggleButtonGroup
+            size='small'
+            exclusive
+            value={activeFilter}
+            onChange={(_, v: ActiveFilter | null) => v && setActiveFilter(v)}
+          >
+            <ToggleButton value='active' sx={{ textTransform: 'none', px: 1.5 }}>
+              Active
+            </ToggleButton>
+            <ToggleButton value='inactive' sx={{ textTransform: 'none', px: 1.5 }}>
+              Inactive
+            </ToggleButton>
+            <ToggleButton value='all' sx={{ textTransform: 'none', px: 1.5 }}>
+              All
+            </ToggleButton>
+          </ToggleButtonGroup>
+        </Stack>
 
-      <Snackbar
-        open={!!toast}
-        autoHideDuration={4000}
-        onClose={(_, reason) => reason !== 'clickaway' && setToast(null)}
-        message={toast}
-      />
-    </Container>
+        {tasks.length >= PAGE_DEFAULT_LIMIT && (
+          <Alert severity='info' sx={{ mb: 1.5 }}>
+            Showing the first {PAGE_DEFAULT_LIMIT} tasks. Some may be missing.
+          </Alert>
+        )}
+
+        {visible.length === 0 ? (
+          <Typography color='text.secondary' sx={{ py: 3 }}>
+            {tasks.length === 0
+              ? 'No tasks yet. Create the first one with “New task”.'
+              : 'No tasks match your filters.'}
+          </Typography>
+        ) : (
+          <>
+            <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>
+              {visible.length} task{visible.length === 1 ? '' : 's'}
+            </Typography>
+            {visible.map((t) => (
+              <TaskRow key={t.id} task={t} onOpen={openEdit} />
+            ))}
+          </>
+        )}
+
+        <TaskDrawer
+          open={drawerOpen}
+          target={target}
+          members={members}
+          listTask={editTask}
+          actions={actions}
+          onClose={() => setDrawerOpen(false)}
+          taskAreas={taskAreas}
+        />
+
+        <Snackbar
+          open={!!toast}
+          autoHideDuration={4000}
+          onClose={(_, reason) => reason !== 'clickaway' && setToast(null)}
+          message={toast}
+        />
+      </Container>
+    </MembersContext.Provider>
   )
 }
