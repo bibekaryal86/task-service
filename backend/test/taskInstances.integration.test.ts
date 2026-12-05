@@ -1,5 +1,6 @@
 import type { Express } from 'express'
 import request from 'supertest'
+import { permissions } from 'task-service-common'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ACTOR_ID, BAD_IDS, CALLER_EMAIL, MISSING_ID } from './support/constants'
@@ -31,19 +32,19 @@ vi.mock('@/database/drizzle', async () => {
 const DUE = '2026-03-10T09:00:00Z'
 
 const PERMISSIONS = {
-  CREATE: 'TASKSVC_TASK_INSTANCE_CREATE',
-  READ: 'TASKSVC_TASK_INSTANCE_READ',
-  UPDATE: 'TASKSVC_TASK_INSTANCE_UPDATE',
-  DELETE: 'TASKSVC_TASK_INSTANCE_DELETE',
-  COMPLETE: 'TASKSVC_TASK_INSTANCE_COMPLETE',
-  REOPEN: 'TASKSVC_TASK_INSTANCE_REOPEN',
-  SKIP: 'TASKSVC_TASK_INSTANCE_SKIP',
-  NOTIFY: 'TASKSVC_TASK_INSTANCE_NOTIFY',
+  CREATE: permissions.taskInstances.create,
+  READ: permissions.taskInstances.read,
+  UPDATE: permissions.taskInstances.update,
+  DELETE: permissions.taskInstances.delete,
+  COMPLETE: permissions.taskInstances.complete,
+  REOPEN: permissions.taskInstances.reopen,
+  SKIP: permissions.taskInstances.skip,
+  NOTIFY: permissions.taskInstances.notify,
 } as const
 const OPTIONAL = {
-  ITEMS: 'TASKSVC_TASK_INSTANCE_ITEM_READ',
-  AUDIT: 'TASKSVC_TASK_INSTANCE_AUDIT_READ',
-  TASK: 'TASKSVC_TASK_READ',
+  ITEMS: permissions.taskInstanceItems.read,
+  AUDIT: permissions.taskInstances.audit,
+  TASK: permissions.tasks.read,
 } as const
 type Action = keyof typeof PERMISSIONS
 
@@ -455,7 +456,7 @@ describe('task instances HTTP integration', () => {
         totalItems: 4,
         totalPages: 1,
         pageNumber: 1,
-        perPage: 100,
+        perPage: 50,
       })
     })
 

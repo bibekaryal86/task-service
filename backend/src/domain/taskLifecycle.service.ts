@@ -10,13 +10,9 @@ import type { TaskItemsRepository } from '@/api/tasks/taskItems.repository'
 import type { TasksRepository } from '@/api/tasks/tasks.repository'
 import type { CreatedTask, Task, TaskCreateInput, TaskUpdate } from '@/api/tasks/tasks.types'
 import { SYSTEM_ACTOR_ID } from '@/config/constants'
-import { generateOccurrences } from '@/domain/recurrence'
 import { BadRequestError } from '@/errors'
 import { type Tx, withActor } from '@/lib/actor'
 import type { Caller } from '@/types'
-
-export const HORIZON_DAYS = 90
-export const SYSTEM: Caller = { actorId: SYSTEM_ACTOR_ID, email: null }
 
 export class TaskLifecycleService {
   constructor(
@@ -29,7 +25,7 @@ export class TaskLifecycleService {
   ) {}
 
   /** Task, checklist, notification configs and the first instances, all or nothing. */
-  async createTask(input: TaskCreateInput, caller: Caller, now = new Date()): Promise<CreatedTask> {
+  async createTask(input: TaskCreateInput, caller: Caller): Promise<CreatedTask> {
     return withActor(caller.actorId, async (tx) => {
       const assignee = await this.resolveAssignee(input.assignedTo, caller.email, tx)
       const { items, notificationConfigs, ...fields } = input
@@ -42,7 +38,6 @@ export class TaskLifecycleService {
         assignee.timezone,
         caller.actorId,
         tx,
-        now,
       )
 
       return {
@@ -88,38 +83,41 @@ export class TaskLifecycleService {
       const activated = !current.isActive && next.isActive
       const resync = next.isActive && (scheduleChanged || assigneeChanged || activated)
 
-      // Must run BEFORE the update: tasks_window_guard rejects a new window that strands instances.
-      if (resync && (scheduleChanged || assigneeChanged)) {
-        const { dates, to } = this.occurrenceDates(next, assignee.timezone, now)
-        await this.instancesRepo.deleteStaleFuture(id, dates, now, to, actorId, tx)
+      // Remove pending instances before updating the task.
+      // This prevents tasks_window_guard from rejecting the update.
+      // Completed instances are preserved.
+      const replacePending = next.isActive && (scheduleChanged || activated)
+
+      if (replacePending) {
+        await this.instancesRepo.deletePending(id, tx)
       }
 
       const updated = await this.tasksRepo.update(id, changes, actorId, tx)
+
       if (!updated) return null
 
-      if (assigneeChanged) {
+      // If only the assignee changed, preserve the pending instance
+      // and update its assignee instead of recreating it.
+      if (assigneeChanged && !replacePending) {
         await this.instancesRepo.reassignFuturePending(id, current.assignedTo, next.assignedTo, now, actorId, tx)
       }
-      if (resync) await this.generateInstances(updated, assignee.timezone, actorId, tx, now)
+
+      if (resync) {
+        await this.generateInstances(updated, assignee.timezone, actorId, tx)
+      }
 
       return updated
     })
   }
 
-  /** Occurrence dates a task should have between now and the horizon. Pure, no database access. */
-  occurrenceDates(task: Task, timeZone: string, now: Date, horizonDays = HORIZON_DAYS) {
-    const startOfToday = DateTime.fromJSDate(now, { zone: timeZone }).startOf('day').toJSDate()
-    const from = task.recurrence === 'once' || task.startDate > startOfToday ? task.startDate : startOfToday
-    const to = new Date(now.getTime() + horizonDays * 86_400_000)
-    const dates = generateOccurrences({
-      startDate: task.startDate,
-      endDate: task.endDate,
-      recurrence: task.recurrence,
-      timeZone,
-      from,
-      to,
-    })
-    return { dates, from, to }
+  /**
+   * Calculates the next occurrence date based on the last completed instance,
+   * or the task's start date if no instance has been completed.
+   * Pure, no database access.
+   */
+  occurrenceDate(task: Task, completedDate: Date | null, timeZone: string): Date {
+    if (!completedDate) return DateTime.fromJSDate(task.startDate, { zone: timeZone }).toJSDate()
+    return DateTime.fromJSDate(completedDate, { zone: timeZone }).plus({ days: task.recurrence }).toJSDate()
   }
 
   async generateInstances(
@@ -127,24 +125,34 @@ export class TaskLifecycleService {
     timeZone: string,
     actorId: number,
     tx: Tx,
-    now = new Date(),
-    horizonDays = HORIZON_DAYS,
   ): Promise<{ createdInstances: TaskInstance[]; createdInstanceItemsCount: number }> {
-    if (!task.isActive) return { createdInstances: [], createdInstanceItemsCount: 0 }
+    if (!task.isActive) {
+      return { createdInstances: [], createdInstanceItemsCount: 0 }
+    }
 
-    const { dates, from, to } = this.occurrenceDates(task, timeZone, now, horizonDays)
-    const existing = new Set(
-      (await this.instancesRepo.readOriginalDueDates(task.id, from, to, tx)).map((d) => d.getTime()),
-    )
-    const missing = dates.filter((d) => !existing.has(d.getTime()))
+    const lastCompleted = await this.instancesRepo.readLatestCompleted(task.id, tx)
 
-    const createdInstances = await this.instancesRepo.createMany(task.id, missing, task.assignedTo, actorId, tx)
+    const dueDate = this.occurrenceDate(task, lastCompleted?.completedAt ?? null, timeZone)
+
+    if (task.endDate && (dueDate > task.endDate || new Date() > task.endDate)) {
+      return { createdInstances: [], createdInstanceItemsCount: 0 }
+    }
+
+    const existing = await this.instancesRepo.readOriginalDueDates(task.id, dueDate, dueDate, tx)
+
+    if (existing.length > 0) {
+      return { createdInstances: [], createdInstanceItemsCount: 0 }
+    }
+
+    const createdInstances = await this.instancesRepo.createMany(task.id, [dueDate], task.assignedTo, actorId, tx)
+
     const createdInstanceItemsCount = await this.instanceItemsRepo.createForInstances(
       task.id,
       createdInstances.map((i) => i.id),
       actorId,
       tx,
     )
+
     return { createdInstances, createdInstanceItemsCount }
   }
 
@@ -165,13 +173,13 @@ export class TaskLifecycleService {
   }
 
   /** Worker entry: top up one task to the horizon. Returns the number of instances created. */
-  async materialize(taskId: bigint, now = new Date()): Promise<number> {
+  async materialize(taskId: bigint): Promise<number> {
     return withActor(SYSTEM_ACTOR_ID, async (tx) => {
       const task = await this.tasksRepo.lockOne(taskId, tx, true) // skip tasks being edited right now
       if (!task?.isActive) return 0
       const assignee = await this.membersRepo.readOne(task.assignedTo, tx)
       if (!assignee) return 0
-      const { createdInstances } = await this.generateInstances(task, assignee.timezone, SYSTEM_ACTOR_ID, tx, now)
+      const { createdInstances } = await this.generateInstances(task, assignee.timezone, SYSTEM_ACTOR_ID, tx)
       return createdInstances.length
     })
   }

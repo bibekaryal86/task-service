@@ -3,6 +3,9 @@ import { z } from 'zod'
 import { NotificationStatusSchema, NotificationTypeSchema, TaskInstanceStatusSchema } from './enums'
 
 const PG_BIGINT_MAX = 9223372036854775807n
+export const PAGE_MIN_DEFAULT = 1
+export const PAGE_DEFAULT_LIMIT = 50
+export const PAGE_MAX_LIMIT = 250
 
 export const SendTimeSchema = z
   .string()
@@ -11,8 +14,8 @@ export const SendTimeSchema = z
 export type SendTime = z.infer<typeof SendTimeSchema>
 
 export const PaginationQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(1000).default(100),
+  page: z.coerce.number().int().min(PAGE_MIN_DEFAULT).default(PAGE_MIN_DEFAULT),
+  limit: z.coerce.number().int().min(PAGE_MIN_DEFAULT).max(PAGE_MAX_LIMIT).default(PAGE_DEFAULT_LIMIT),
 })
 export type PaginationQuery = z.infer<typeof PaginationQuerySchema>
 
@@ -58,6 +61,8 @@ export const IncludeHistorySchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  historyPage: z.coerce.number().int().min(PAGE_MIN_DEFAULT).default(PAGE_MIN_DEFAULT),
+  historyLimit: z.coerce.number().int().min(PAGE_MIN_DEFAULT).max(PAGE_MAX_LIMIT).default(PAGE_DEFAULT_LIMIT),
 })
 export type IncludeHistory = z.infer<typeof IncludeHistorySchema>
 

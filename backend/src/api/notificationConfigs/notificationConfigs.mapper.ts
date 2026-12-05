@@ -8,13 +8,15 @@ import type { AuditLog } from '@/database/schema'
 import type { Profile } from '@/lib/authsvc'
 import { getProfileUser, toIsoString, toString } from '@/utils/common'
 
-export const toNotificationConfigDTOs = (entities: NotificationConfig[]): NotificationConfigDto[] =>
-  entities.map((entity) => toNotificationConfigDTO(entity))
+export const toNotificationConfigDTOs = (
+  entities: NotificationConfig[],
+  profiles: Profile[] = [],
+): NotificationConfigDto[] => entities.map((entity) => toNotificationConfigDTO(entity, profiles))
 
 export const toNotificationConfigDTO = (
   entity: NotificationConfig,
-  auditLogs: AuditLog[] = [],
   profiles: Profile[] = [],
+  auditLogs: AuditLog[] = [],
   taskEntity: Task | null = null,
 ): NotificationConfigDto => ({
   id: toString(entity.id),
@@ -29,5 +31,5 @@ export const toNotificationConfigDTO = (
   updatedBy: toString(entity.updatedBy),
   updatedByUser: entity.updatedBy && profiles.length > 0 ? getProfileUser(entity.updatedBy, profiles) : '',
   history: auditLogs.length > 0 && profiles.length > 0 ? toAuditLogsDTO(auditLogs, profiles) : [],
-  task: taskEntity ? toTaskDTO(taskEntity) : null,
+  task: taskEntity ? toTaskDTO(taskEntity, profiles) : null,
 })

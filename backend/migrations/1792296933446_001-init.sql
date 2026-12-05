@@ -75,7 +75,7 @@ CREATE TABLE tasks
     id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     title       TEXT                   NOT NULL CHECK (char_length(trim(title)) > 0),
     description TEXT,
-    recurrence  recurrence_frequencies NOT NULL DEFAULT 'once',
+    recurrence  INTEGER NOT NULL DEFAULT 0 CHECK (recurrence BETWEEN 0 AND 365),
     priority    task_priority          NOT NULL DEFAULT 'medium',
     effort      task_effort            NOT NULL DEFAULT 'medium',
     task_area   TEXT[] NOT NULL DEFAULT '{}',

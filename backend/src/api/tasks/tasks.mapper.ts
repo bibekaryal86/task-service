@@ -1,11 +1,4 @@
-import type {
-  RecurrenceFrequency,
-  TaskCreateRequest,
-  TaskDto,
-  TaskEffort,
-  TaskPriority,
-  TaskUpdateRequest,
-} from 'task-service-common'
+import type { TaskCreateRequest, TaskDto, TaskEffort, TaskPriority, TaskUpdateRequest } from 'task-service-common'
 
 import { toNotificationConfigDTOs } from '@/api/notificationConfigs/notificationConfigs.mapper'
 import type { NotificationConfig } from '@/api/notificationConfigs/notificationConfigs.types'
@@ -57,20 +50,21 @@ export const toTaskUpdate = (dto: TaskUpdateRequest): TaskUpdate => ({
   ...(dto.isActive !== undefined && { isActive: dto.isActive }),
 })
 
-export const toTaskDTOs = (entities: Task[]) => entities.map((entity) => toTaskDTO(entity))
+export const toTaskDTOs = (entities: Task[], profiles: Profile[] = []) =>
+  entities.map((entity) => toTaskDTO(entity, profiles))
 
 export const toTaskDTO = (
   entity: Task,
+  profiles: Profile[] = [],
   taskInstances: TaskInstance[] = [],
   taskItems: TaskItem[] = [],
   auditLogs: AuditLog[] = [],
-  profiles: Profile[] = [],
   notificationConfigs: NotificationConfig[] = [],
 ): TaskDto => ({
   id: toString(entity.id),
   title: entity.title,
   description: entity.description ?? '',
-  recurrence: entity.recurrence as RecurrenceFrequency,
+  recurrence: entity.recurrence,
   priority: entity.priority as TaskPriority,
   effort: entity.effort as TaskEffort,
   taskArea: entity.taskArea,
@@ -85,7 +79,7 @@ export const toTaskDTO = (
   updatedBy: toString(entity.updatedBy),
   updatedByUser: entity.updatedBy && profiles.length > 0 ? getProfileUser(entity.updatedBy, profiles) : '',
   history: auditLogs.length > 0 && profiles.length > 0 ? toAuditLogsDTO(auditLogs, profiles) : [],
-  taskItems: taskItems.length > 0 ? toTaskItemDTOs(taskItems) : [],
-  taskInstances: taskInstances.length > 0 ? toTaskInstanceDTOs(taskInstances) : [],
-  notificationConfigs: notificationConfigs.length > 0 ? toNotificationConfigDTOs(notificationConfigs) : [],
+  taskItems: taskItems.length > 0 ? toTaskItemDTOs(taskItems, profiles) : [],
+  taskInstances: taskInstances.length > 0 ? toTaskInstanceDTOs(taskInstances, profiles) : [],
+  notificationConfigs: notificationConfigs.length > 0 ? toNotificationConfigDTOs(notificationConfigs, profiles) : [],
 })

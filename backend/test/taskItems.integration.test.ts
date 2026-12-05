@@ -1,5 +1,6 @@
 import type { Express } from 'express'
 import request from 'supertest'
+import { permissions } from 'task-service-common'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ACTOR_ID, BAD_IDS, MISSING_ID } from './support/constants'
@@ -36,10 +37,10 @@ const FUTURE_C = '2099-03-01T09:00:00Z'
 const FUTURE_D = '2099-04-01T09:00:00Z'
 
 const PERMISSIONS = {
-  CREATE: 'TASKSVC_TASK_ITEM_CREATE',
-  READ: 'TASKSVC_TASK_ITEM_READ',
-  UPDATE: 'TASKSVC_TASK_ITEM_UPDATE',
-  DELETE: 'TASKSVC_TASK_ITEM_DELETE',
+  CREATE: permissions.taskItems.create,
+  READ: permissions.taskItems.read,
+  UPDATE: permissions.taskItems.update,
+  DELETE: permissions.taskItems.delete,
 } as const
 type Action = keyof typeof PERMISSIONS
 

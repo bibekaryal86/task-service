@@ -10,6 +10,7 @@ import { toTaskItemDTO, toTaskItemDTOs } from '@/api/tasks/taskItems.mapper'
 import type { TaskItemsService } from '@/api/tasks/taskItems.service'
 import { NotFoundError } from '@/errors'
 import { type AuthedRequest, getActorId } from '@/lib/actor'
+import { listProfiles } from '@/lib/authsvc'
 import { okResponse } from '@/lib/requestResponse'
 
 export class TaskItemsController {
@@ -36,9 +37,9 @@ export class TaskItemsController {
 
   readTaskItems = async (req: Request, _res: Response) => {
     const { taskId } = TaskIdParamSchema.parse(req.params)
-    const items = await this.taskItemsService.readItems(taskId)
+    const [items, profiles] = await Promise.all([this.taskItemsService.readItems(taskId), listProfiles()])
     if (!items) throw new NotFoundError(`Task not found for id ${taskId}`)
-    return okResponse(toTaskItemDTOs(items))
+    return okResponse(toTaskItemDTOs(items, profiles))
   }
 
   updateTaskItem = async (req: AuthedRequest, _res: Response) => {

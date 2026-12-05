@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { permissions } from 'task-service-common'
 
 import { MembersRepository } from '@/api/members/members.repository'
 import { MembersService } from '@/api/members/members.service'
@@ -47,68 +48,68 @@ export const taskInstancesRouterV1 = Router()
 // task instances
 taskInstancesRouterV1.post(
   '/',
-  requirePermission('TASKSVC_TASK_INSTANCE_CREATE'),
+  requirePermission(permissions.taskInstances.create),
   handleRoute(instancesController.createTaskInstance),
 )
 taskInstancesRouterV1.get(
   '/',
-  requirePermission('TASKSVC_TASK_INSTANCE_READ'),
+  requirePermission(permissions.taskInstances.read),
   handleRoute(instancesController.readTaskInstances),
 )
 taskInstancesRouterV1.get(
   '/:id',
-  requirePermission('TASKSVC_TASK_INSTANCE_READ'),
+  requirePermission(permissions.taskInstances.read),
   handleRoute(instancesController.readTaskInstance),
 )
 taskInstancesRouterV1.patch(
   '/:id',
-  requirePermission('TASKSVC_TASK_INSTANCE_UPDATE'),
+  requirePermission(permissions.taskInstances.update),
   handleRoute(instancesController.updateTaskInstance),
 )
 taskInstancesRouterV1.patch(
   '/:id/complete',
-  requirePermission('TASKSVC_TASK_INSTANCE_COMPLETE'),
+  requirePermission(permissions.taskInstances.complete),
   handleRoute(instancesController.completeTaskInstance),
 )
 taskInstancesRouterV1.patch(
   '/:id/skip',
-  requirePermission('TASKSVC_TASK_INSTANCE_SKIP'),
+  requirePermission(permissions.taskInstances.skip),
   handleRoute(instancesController.skipTaskInstance),
 )
 taskInstancesRouterV1.patch(
   '/:id/reopen',
-  requirePermission('TASKSVC_TASK_INSTANCE_REOPEN'),
+  requirePermission(permissions.taskInstances.reopen),
   handleRoute(instancesController.reopenTaskInstance),
 )
 taskInstancesRouterV1.delete(
   '/:id',
-  requirePermission('TASKSVC_TASK_INSTANCE_DELETE'),
+  requirePermission(permissions.taskInstances.delete),
   handleRoute(instancesController.deleteTaskInstance),
 )
 taskInstancesRouterV1.post(
   '/:id/notify',
-  requirePermission('TASKSVC_TASK_INSTANCE_NOTIFY'),
+  requirePermission(permissions.taskInstances.notify),
   handleRoute(instancesController.notifyInstance),
 )
 
 // checklist items (nested; params are :instanceId and :itemId)
 taskInstancesRouterV1.get(
   '/:instanceId/items',
-  requirePermission('TASKSVC_TASK_INSTANCE_ITEM_READ'),
+  requirePermission(permissions.taskInstanceItems.read),
   handleRoute(instanceItemsController.readTaskInstanceItems),
 )
 taskInstancesRouterV1.patch(
   '/:instanceId/items/:itemId',
-  requirePermission('TASKSVC_TASK_INSTANCE_ITEM_UPDATE'),
+  requirePermission(permissions.taskInstanceItems.update),
   handleRoute(instanceItemsController.updateTaskInstanceItemNotes),
 )
 taskInstancesRouterV1.patch(
   '/:instanceId/items/:itemId/complete',
-  requirePermission('TASKSVC_TASK_INSTANCE_ITEM_COMPLETE'),
+  requirePermission(permissions.taskInstanceItems.complete),
   handleRoute(instanceItemsController.completeTaskInstanceItem),
 )
 taskInstancesRouterV1.patch(
   '/:instanceId/items/:itemId/reopen',
-  requirePermission('TASKSVC_TASK_INSTANCE_ITEM_REOPEN'),
+  requirePermission(permissions.taskInstanceItems.reopen),
   handleRoute(instanceItemsController.reopenTaskInstanceItem),
 )

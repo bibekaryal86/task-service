@@ -1,4 +1,4 @@
-import type { MemberCreateRequest, MemberUpdateRequest } from 'task-service-common'
+import type { IncludeHistory, MemberCreateRequest, MemberUpdateRequest } from 'task-service-common'
 
 import { MembersRepository } from '@/api/members/members.repository'
 import type { Member } from '@/api/members/members.types'
@@ -44,11 +44,16 @@ export class MembersService {
     return this.loading
   }
 
-  async readMember(id: bigint, includeHistory: boolean): Promise<{ member: Member; history: AuditLog[] } | null> {
+  async readMember(
+    id: bigint,
+    historyQuery: IncludeHistory | null,
+  ): Promise<{ member: Member; history: AuditLog[] } | null> {
     const member = await this.repo.readOne(id)
     if (!member) return null
-    const history = includeHistory ? await this.auditRepo.readByRecord('members', id) : []
-    return { member, history }
+    const { content } = historyQuery
+      ? await this.auditRepo.readByRecord('members', id, historyQuery.historyPage, historyQuery.historyLimit)
+      : { content: [] }
+    return { member, history: content }
   }
 
   async updateMember(id: bigint, dto: MemberUpdateRequest, actorId: number): Promise<Member | null> {

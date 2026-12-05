@@ -15,6 +15,9 @@ export const recurrenceFrequencies = {
 } as const
 export type RecurrenceFrequency = keyof typeof recurrenceFrequencies
 export const RecurrenceFrequencySchema = z.enum(keysOf(recurrenceFrequencies))
+export const recurrenceFrequencyValues = Object.fromEntries(
+  Object.keys(recurrenceFrequencies).map((key) => [key, key]),
+) as { [K in RecurrenceFrequency]: K }
 
 export const taskInstanceStatuses = {
   pending: 'Not yet completed',
@@ -23,6 +26,9 @@ export const taskInstanceStatuses = {
 } as const
 export type TaskInstanceStatus = keyof typeof taskInstanceStatuses
 export const TaskInstanceStatusSchema = z.enum(keysOf(taskInstanceStatuses))
+export const taskInstanceStatusValues = Object.fromEntries(
+  Object.keys(taskInstanceStatuses).map((key) => [key, key]),
+) as { [K in TaskInstanceStatus]: K }
 
 export const notificationTypes = {
   manual: 'Manually sent notification',
@@ -30,6 +36,9 @@ export const notificationTypes = {
 } as const
 export type NotificationType = keyof typeof notificationTypes
 export const NotificationTypeSchema = z.enum(keysOf(notificationTypes))
+export const notificationTypeValues = Object.fromEntries(Object.keys(notificationTypes).map((key) => [key, key])) as {
+  [K in NotificationType]: K
+}
 
 export const notificationStatuses = {
   pending: 'Not yet sent',
@@ -39,6 +48,9 @@ export const notificationStatuses = {
 } as const
 export type NotificationStatus = keyof typeof notificationStatuses
 export const NotificationStatusSchema = z.enum(keysOf(notificationStatuses))
+export const notificationStatusValues = Object.fromEntries(
+  Object.keys(notificationStatuses).map((key) => [key, key]),
+) as { [K in NotificationStatus]: K }
 
 export const taskPriorities = {
   low: 'Low priority',
@@ -48,6 +60,9 @@ export const taskPriorities = {
 } as const
 export type TaskPriority = keyof typeof taskPriorities
 export const TaskPrioritySchema = z.enum(keysOf(taskPriorities))
+export const taskPriorityValues = Object.fromEntries(Object.keys(taskPriorities).map((key) => [key, key])) as {
+  [K in TaskPriority]: K
+}
 
 export const taskEfforts = {
   small: 'Small effort',
@@ -57,6 +72,9 @@ export const taskEfforts = {
 } as const
 export type TaskEffort = keyof typeof taskEfforts
 export const TaskEffortSchema = z.enum(keysOf(taskEfforts))
+export const taskEffortValues = Object.fromEntries(Object.keys(taskEfforts).map((key) => [key, key])) as {
+  [K in TaskEffort]: K
+}
 
 export const auditActions = {
   INSERT: 'Record created',
@@ -65,6 +83,9 @@ export const auditActions = {
 } as const
 export type AuditAction = keyof typeof auditActions
 export const AuditActionSchema = z.enum(keysOf(auditActions))
+export const auditActionValues = Object.fromEntries(Object.keys(auditActions).map((key) => [key, key])) as {
+  [K in AuditAction]: K
+}
 
 export const jobStatus = {
   running: 'Running',
@@ -73,6 +94,9 @@ export const jobStatus = {
 } as const
 export type JobStatus = keyof typeof jobStatus
 export const JobStatusSchema = z.enum(keysOf(jobStatus))
+export const jobStatusValues = Object.fromEntries(Object.keys(jobStatus).map((key) => [key, key])) as {
+  [K in JobStatus]: K
+}
 
 // The following are not in Database
 export const leadTimes = {
@@ -99,6 +123,8 @@ export const leadTimes = {
   '14 days': '2 weeks before',
   '30 days': '30 days before',
 } as const
-
 export type LeadTime = keyof typeof leadTimes
 export const LeadTimeSchema = z.enum(keysOf(leadTimes))
+export const leadTimeValues = Object.fromEntries(Object.keys(leadTimes).map((key) => [key, key])) as {
+  [K in LeadTime]: K
+}

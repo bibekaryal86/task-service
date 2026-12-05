@@ -1,3 +1,5 @@
+import type { IncludeHistory } from 'task-service-common'
+
 import type { TaskInstanceItemsRepository } from '@/api/taskInstances/taskInstanceItems.repository'
 import type { TaskInstanceItem } from '@/api/taskInstances/taskInstanceItems.types'
 import type { TaskInstancesRepository } from '@/api/taskInstances/taskInstances.repository'
@@ -49,25 +51,35 @@ export class TaskInstancesService {
     return this.repo.read(pageNumber, perPage, filter)
   }
 
-  // deprecated
+  // deprecated, use tasks.service.ts
   async readTask(taskId: bigint): Promise<Task | null> {
     return this.tasksRepo.readOne(taskId)
+  }
+
+  async readTasks(taskIds: bigint[]): Promise<Task[]> {
+    return this.tasksRepo.readMany(taskIds)
   }
 
   async readTaskInstance(
     id: bigint,
     includeItems: boolean,
-    includeHistory: boolean,
+    historyQuery: IncludeHistory | null,
   ): Promise<{ instance: TaskInstance; items: TaskInstanceItem[]; history: AuditLog[] } | null> {
     const instance = await this.repo.readOne(id)
     if (!instance) return null
 
-    const [items, history] = await Promise.all([
-      includeItems ? this.itemsRepo.readByInstance(id) : [],
-      includeHistory ? this.auditRepo.readByRecord('task_instances', id) : [],
+    const [items, { content }] = await Promise.all([
+      includeItems ? this.itemsRepo.readByInstances([id]) : [],
+      historyQuery
+        ? this.auditRepo.readByRecord('task_instances', id, historyQuery.historyPage, historyQuery.historyLimit)
+        : { content: [] },
     ])
 
-    return { instance, items, history }
+    return { instance, items, history: content }
+  }
+
+  async readTaskInstanceItems(instanceIds: bigint[]): Promise<TaskInstanceItem[]> {
+    return this.itemsRepo.readByInstances(instanceIds)
   }
 
   async updateInstance(id: bigint, changes: TaskInstanceEditable, actorId: number): Promise<TaskInstance | null> {

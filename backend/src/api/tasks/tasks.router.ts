@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { permissions } from 'task-service-common'
 
 import { MembersRepository } from '@/api/members/members.repository'
 import { NotificationConfigsController } from '@/api/notificationConfigs/notificationConfig.controller'
@@ -47,53 +48,56 @@ const notificationConfigsController = new NotificationConfigsController(notifica
 
 export const tasksRouterV1 = Router()
 
+// others, keep on top so they don't conflict with the /:id route
+tasksRouterV1.get('/task-areas', requirePermission(permissions.tasks.read), handleRoute(tasksController.readTaskAreas))
+
 // tasks
-tasksRouterV1.post('/', requirePermission('TASKSVC_TASK_CREATE'), handleRoute(tasksController.createTask))
-tasksRouterV1.get('/', requirePermission('TASKSVC_TASK_READ'), handleRoute(tasksController.readTasks))
-tasksRouterV1.get('/:id', requirePermission('TASKSVC_TASK_READ'), handleRoute(tasksController.readTask))
-tasksRouterV1.patch('/:id', requirePermission('TASKSVC_TASK_UPDATE'), handleRoute(tasksController.updateTask))
-tasksRouterV1.delete('/:id', requirePermission('TASKSVC_TASK_DELETE'), handleRoute(tasksController.deleteTask))
+tasksRouterV1.post('/', requirePermission(permissions.tasks.create), handleRoute(tasksController.createTask))
+tasksRouterV1.get('/', requirePermission(permissions.tasks.read), handleRoute(tasksController.readTasks))
+tasksRouterV1.get('/:id', requirePermission(permissions.tasks.read), handleRoute(tasksController.readTask))
+tasksRouterV1.patch('/:id', requirePermission(permissions.tasks.update), handleRoute(tasksController.updateTask))
+tasksRouterV1.delete('/:id', requirePermission(permissions.tasks.delete), handleRoute(tasksController.deleteTask))
 
 // task items (nested under a task; params are :taskId and :itemId)
 tasksRouterV1.post(
   '/:taskId/items',
-  requirePermission('TASKSVC_TASK_ITEM_CREATE'),
+  requirePermission(permissions.taskItems.create),
   handleRoute(taskItemsController.createTaskItem),
 )
 tasksRouterV1.get(
   '/:taskId/items',
-  requirePermission('TASKSVC_TASK_ITEM_READ'),
+  requirePermission(permissions.taskItems.read),
   handleRoute(taskItemsController.readTaskItems),
 )
 tasksRouterV1.patch(
   '/:taskId/items/:itemId',
-  requirePermission('TASKSVC_TASK_ITEM_UPDATE'),
+  requirePermission(permissions.taskItems.update),
   handleRoute(taskItemsController.updateTaskItem),
 )
 tasksRouterV1.delete(
   '/:taskId/items/:itemId',
-  requirePermission('TASKSVC_TASK_ITEM_DELETE'),
+  requirePermission(permissions.taskItems.delete),
   handleRoute(taskItemsController.deleteTaskItem),
 )
 
 // notification configs
 tasksRouterV1.post(
   '/:taskId/notification-configs',
-  requirePermission('TASKSVC_NOTIFICATION_CONFIG_CREATE'),
+  requirePermission(permissions.notificationConfigs.create),
   handleRoute(notificationConfigsController.createConfig),
 )
 tasksRouterV1.get(
   '/:taskId/notification-configs',
-  requirePermission('TASKSVC_NOTIFICATION_CONFIG_READ'),
+  requirePermission(permissions.notificationConfigs.read),
   handleRoute(notificationConfigsController.readConfigs),
 )
 tasksRouterV1.patch(
   '/:taskId/notification-configs/:configId',
-  requirePermission('TASKSVC_NOTIFICATION_CONFIG_UPDATE'),
+  requirePermission(permissions.notificationConfigs.update),
   handleRoute(notificationConfigsController.updateConfig),
 )
 tasksRouterV1.delete(
   '/:taskId/notification-configs/:configId',
-  requirePermission('TASKSVC_NOTIFICATION_CONFIG_DELETE'),
+  requirePermission(permissions.notificationConfigs.delete),
   handleRoute(notificationConfigsController.deleteConfig),
 )

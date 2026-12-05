@@ -6,6 +6,7 @@ import { toTaskInstanceItemDTO, toTaskInstanceItemDTOs } from '@/api/taskInstanc
 import type { TaskInstanceItemsService } from '@/api/taskInstances/taskInstanceItems.service'
 import { NotFoundError } from '@/errors'
 import { type AuthedRequest, getActorId, getMember } from '@/lib/actor'
+import { listProfiles } from '@/lib/authsvc'
 import { okResponse } from '@/lib/requestResponse'
 
 export class TaskInstanceItemsController {
@@ -16,9 +17,9 @@ export class TaskInstanceItemsController {
 
   readTaskInstanceItems = async (req: Request, _res: Response) => {
     const { instanceId } = TaskInstanceIdParamSchema.parse(req.params)
-    const items = await this.service.readItems(instanceId)
+    const [items, profiles] = await Promise.all([this.service.readItems(instanceId), listProfiles()])
     if (!items) throw new NotFoundError(`Task instance not found for id ${instanceId}`)
-    return okResponse(toTaskInstanceItemDTOs(items))
+    return okResponse(toTaskInstanceItemDTOs(items, profiles))
   }
 
   completeTaskInstanceItem = async (req: AuthedRequest, _res: Response) => {

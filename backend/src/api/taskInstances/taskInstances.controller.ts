@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express'
 import {
   IdParamSchema,
+  permissions,
   TaskInstanceCompleteSchema,
   TaskInstanceCreateSchema,
   TaskInstanceNotifySchema,
@@ -53,33 +54,44 @@ export class TaskInstancesController {
         : assignedTo !== undefined
           ? BigInt(assignedTo)
           : undefined
-    const { content, pagination } = await this.service.readTaskInstances(page, limit, {
-      ...toTaskInstanceFilter(rest),
-      ...(assignee !== undefined && { assignedTo: assignee }),
-    })
-    return okResponse(toTaskInstanceDTOs(content), { page: pagination })
+    const [{ content, pagination }, profiles] = await Promise.all([
+      this.service.readTaskInstances(page, limit, {
+        ...toTaskInstanceFilter(rest),
+        ...(assignee !== undefined && { assignedTo: assignee }),
+      }),
+      listProfiles(),
+    ])
+
+    if (content.length === 0) {
+      // return here, no need for further logic
+      return okResponse([], { page: pagination })
+    }
+
+    const taskInstanceIds = content.map((taskInstance) => taskInstance.id)
+    const canIncludeItems = checkPermission(req, false, permissions.taskInstanceItems.read)
+    const canIncludeTasks = checkPermission(req, false, permissions.tasks.read)
+
+    const items = canIncludeItems ? await this.service.readTaskInstanceItems(taskInstanceIds) : []
+    const tasks = canIncludeTasks ? await this.service.readTasks(taskInstanceIds) : []
+
+    return okResponse(toTaskInstanceDTOs(content, profiles, items, tasks), { page: pagination })
   }
 
   readTaskInstance = async (req: Request, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
-    const { includeItems, includeHistory } = TaskInstanceQuerySchema.parse(req.query)
-    let canIncludeItems = false
-    let canIncludeHistory = false
-    if (includeItems) {
-      canIncludeItems = checkPermission(req, false, 'TASKSVC_TASK_INSTANCE_ITEM_READ')
-    }
-    if (includeHistory) {
-      canIncludeHistory = checkPermission(req, false, 'TASKSVC_TASK_INSTANCE_AUDIT_READ')
-    }
+    const { includeItems, includeHistory, historyPage, historyLimit } = TaskInstanceQuerySchema.parse(req.query)
+    const canIncludeItems = includeItems ? checkPermission(req, false, permissions.taskInstanceItems.read) : false
+    const canIncludeHistory = includeHistory ? checkPermission(req, false, permissions.taskInstances.audit) : false
+    const historyQuery = canIncludeHistory ? { includeHistory, historyPage, historyLimit } : null
 
-    const result = await this.service.readTaskInstance(id, canIncludeItems, canIncludeHistory)
+    const result = await this.service.readTaskInstance(id, canIncludeItems, historyQuery)
     if (!result || !result.instance) throw new NotFoundError(`Task instance not found for id ${id}`)
     const profiles = await listProfiles()
 
-    const canIncludeTask = checkPermission(req, false, 'TASKSVC_TASK_READ')
+    const canIncludeTask = checkPermission(req, false, permissions.tasks.read)
     const task = canIncludeTask ? await this.service.readTask(result.instance.taskId) : null
 
-    return okResponse([toTaskInstanceDTO(result.instance, result.history, profiles, result.items, task)])
+    return okResponse([toTaskInstanceDTO(result.instance, profiles, result.history, result.items, task)])
   }
 
   updateTaskInstance = async (req: AuthedRequest, _res: Response) => {

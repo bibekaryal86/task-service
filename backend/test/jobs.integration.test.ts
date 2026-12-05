@@ -420,27 +420,48 @@ describe('jobs HTTP integration', () => {
   // =========================================================================================
 
   describe('generate-instances', () => {
-    it('creates the missing instances of an active task up to the horizon, with the active checklist', async () => {
+    it('creates the missing instances of an active task with task start date', async () => {
       const member = await seedMember(1)
       const startDate = inDays(1.5)
-      const task = await seedScheduledTask({ assignedTo: member, recurrence: 'weekly', startDate })
+      const task = await seedScheduledTask({ assignedTo: member, recurrence: 7, startDate })
       await seedTaskItem(task, 'Living room', 1)
       const retired = await seedTaskItem(task, 'Retired', 2)
       await queryTestDatabase('UPDATE task_items SET is_active = false WHERE id = $1', [retired])
 
       const outcome = await runGenerate()
 
-      expect(outcome.result).toMatchObject({ tasks: 1, created: 13, failed: 0 })
+      expect(outcome.result).toMatchObject({ tasks: 1, created: 1, failed: 0 })
       const instances = await instancesOf(task)
-      expect(instances).toHaveLength(13)
+      expect(instances).toHaveLength(1)
       expect(instances[0]?.dueDate.toISOString()).toBe(new Date(startDate).toISOString())
       expect(instances.every((i) => i.status === 'pending' && i.assignedTo === member)).toBe(true)
-      expect(await countFor('task_instance_items', task)).toBe(13) // one active item per instance
+      expect(await countFor('task_instance_items', task)).toBe(1) // one active item per instance
+    })
+
+    it('creates the missing instances of an active task with task instance completed date', async () => {
+      const member = await seedMember(1)
+      const startDate = inDays(-10)
+      const completedDate = inDays(-7)
+      const task = await seedScheduledTask({ assignedTo: member, recurrence: 7, startDate })
+      const instance = await seedInstance(task, member, plusDays(startDate, 0))
+      await queryTestDatabase(
+        'UPDATE task_instances SET status=$1, completed_at = $2, completed_by = $3 WHERE id = $4',
+        ['completed', completedDate, member, instance],
+      )
+
+      const outcome = await runGenerate()
+
+      expect(outcome.result).toMatchObject({ tasks: 1, created: 1, failed: 0 })
+      const instances = await instancesOf(task)
+      expect(instances).toHaveLength(2)
+      expect(instances[1]?.dueDate.toISOString()).toBe(new Date(plusDays(completedDate, 7)).toISOString())
+      expect(instances[0]?.status).toBe('completed')
+      expect(instances[1]?.status).toBe('pending')
     })
 
     it('attributes everything it creates to the system actor', async () => {
       const member = await seedMember(1)
-      const task = await seedScheduledTask({ assignedTo: member, recurrence: 'biweekly', startDate: inDays(1.5) })
+      const task = await seedScheduledTask({ assignedTo: member, recurrence: 14, startDate: inDays(1.5) })
       await seedTaskItem(task, 'Living room', 1)
 
       await runGenerate()
@@ -451,12 +472,12 @@ describe('jobs HTTP integration', () => {
         await count(
           `SELECT count(*)::int AS n FROM audit_logs WHERE table_name = 'task_instance_items' AND changed_by = 0`,
         ),
-      ).toBe(7)
+      ).toBe(1)
     })
 
     it('is idempotent: a second run creates nothing and keeps every instance', async () => {
       const member = await seedMember(1)
-      const task = await seedScheduledTask({ assignedTo: member, recurrence: 'weekly', startDate: inDays(1.5) })
+      const task = await seedScheduledTask({ assignedTo: member, recurrence: 7, startDate: inDays(1.5) })
       await runGenerate()
       const ids = await instanceIds(task)
 
@@ -466,56 +487,38 @@ describe('jobs HTTP integration', () => {
       expect(await instanceIds(task)).toEqual(ids)
     })
 
-    it('tops the schedule up again when instances are missing', async () => {
+    it('does not create again when next instance exists', async () => {
       const member = await seedMember(1)
-      const task = await seedScheduledTask({ assignedTo: member, recurrence: 'weekly', startDate: inDays(1.5) })
+      const task = await seedScheduledTask({ assignedTo: member, recurrence: 7, startDate: inDays(1.5) })
       await runGenerate()
       const ids = await instanceIds(task)
       await queryTestDatabase('DELETE FROM task_instances WHERE id = ANY($1::bigint[])', [ids.slice(-3)])
-      expect(await instanceIds(task)).toHaveLength(10)
+      expect(await instanceIds(task)).toHaveLength(0)
 
       const outcome = await runGenerate()
 
-      expect(outcome.result).toMatchObject({ created: 3 })
-      expect(await instanceIds(task)).toHaveLength(13)
-    })
-
-    it('does not recreate an occurrence that already exists as history', async () => {
-      const member = await seedMember(1)
-      const task = await seedScheduledTask({ assignedTo: member, recurrence: 'weekly', startDate: inDays(1.5) })
-      await runGenerate()
-      const ids = await instanceIds(task)
-      await setInstanceStatus(only(ids, 2), 'skipped', member)
-      await setInstanceStatus(only(ids, 4), 'completed', member)
-      await queryTestDatabase('DELETE FROM task_instances WHERE id = $1', [only(ids, 5)]) // a pending one is missing
-
-      const outcome = await runGenerate()
-
-      expect(outcome.result).toMatchObject({ created: 1 }) // only the deleted pending occurrence
-      const after = await instancesOf(task)
-      expect(after).toHaveLength(13)
-      expect(after.filter((i) => i.status === 'skipped')).toHaveLength(1)
-      expect(after.filter((i) => i.status === 'completed')).toHaveLength(1)
+      expect(outcome.result).toMatchObject({ created: 1 })
+      expect(await instanceIds(task)).toHaveLength(1)
     })
 
     it('handles several tasks in one run', async () => {
       const member = await seedMember(1)
       const startDate = inDays(1.5)
-      const first = await seedScheduledTask({ assignedTo: member, recurrence: 'weekly', startDate, title: 'First' })
-      const second = await seedScheduledTask({ assignedTo: member, recurrence: 'weekly', startDate, title: 'Second' })
+      const first = await seedScheduledTask({ assignedTo: member, recurrence: 7, startDate, title: 'First' })
+      const second = await seedScheduledTask({ assignedTo: member, recurrence: 7, startDate, title: 'Second' })
 
       const outcome = await runGenerate()
 
-      expect(outcome.result).toMatchObject({ tasks: 2, created: 26, failed: 0 })
-      expect(await instanceIds(first)).toHaveLength(13)
-      expect(await instanceIds(second)).toHaveLength(13)
+      expect(outcome.result).toMatchObject({ tasks: 2, created: 2, failed: 0 })
+      expect(await instanceIds(first)).toHaveLength(1)
+      expect(await instanceIds(second)).toHaveLength(1)
     })
 
     it('skips inactive tasks', async () => {
       const member = await seedMember(1)
       const task = await seedScheduledTask({
         assignedTo: member,
-        recurrence: 'weekly',
+        recurrence: 7,
         startDate: inDays(1.5),
         isActive: false,
       })
@@ -530,14 +533,14 @@ describe('jobs HTTP integration', () => {
       const member = await seedMember(1)
       const task = await seedScheduledTask({
         assignedTo: member,
-        recurrence: 'weekly',
+        recurrence: 7,
         startDate: '2026-01-01T00:00:00Z',
         endDate: '2026-02-01T00:00:00Z',
       })
 
       const outcome = await runGenerate()
 
-      expect(outcome.result).toMatchObject({ tasks: 0, created: 0 })
+      expect(outcome.result).toMatchObject({ tasks: 1, created: 0 })
       expect(await instanceIds(task)).toEqual([])
     })
 
@@ -546,27 +549,15 @@ describe('jobs HTTP integration', () => {
       const startDate = inDays(1.5)
       const task = await seedScheduledTask({
         assignedTo: member,
-        recurrence: 'daily',
+        recurrence: 1,
         startDate,
         endDate: plusDays(startDate, 5.04),
       })
 
       const outcome = await runGenerate()
 
-      expect(outcome.result).toMatchObject({ tasks: 1, created: 6 }) // +0 .. +5 days
-      expect(await instanceIds(task)).toHaveLength(6)
-    })
-
-    it('gives a one-off task in the past its instance, and leaves one beyond the horizon for later', async () => {
-      const member = await seedMember(1)
-      const past = await seedScheduledTask({ assignedTo: member, startDate: '2026-01-15T09:00:00Z', title: 'Past' })
-      const far = await seedScheduledTask({ assignedTo: member, startDate: inDays(200), title: 'Far' })
-
-      const outcome = await runGenerate()
-
-      expect(outcome.result).toMatchObject({ tasks: 2, created: 1 })
-      expect(await instanceIds(past)).toHaveLength(1)
-      expect(await instanceIds(far)).toEqual([])
+      expect(outcome.result).toMatchObject({ tasks: 1, created: 1 }) // +0 .. +5 days
+      expect(await instanceIds(task)).toHaveLength(1)
     })
 
     it('keeps going when one task fails, and reports the failure', async () => {
@@ -575,13 +566,13 @@ describe('jobs HTTP integration', () => {
       const startDate = inDays(1.5)
       const brokenTask = await seedScheduledTask({
         assignedTo: broken,
-        recurrence: 'weekly',
+        recurrence: 7,
         startDate,
         title: 'Broken',
       })
       const healthyTask = await seedScheduledTask({
         assignedTo: healthy,
-        recurrence: 'weekly',
+        recurrence: 7,
         startDate,
         title: 'Healthy',
       })
@@ -589,19 +580,19 @@ describe('jobs HTTP integration', () => {
 
       const res = await job(JOBS.generate.name).expect(200) // one bad task does not fail the job
 
-      expect(res.body.data[0].result).toMatchObject({ tasks: 2, created: 13, failed: 1 })
+      expect(res.body.data[0].result).toMatchObject({ tasks: 2, created: 1, failed: 1 })
       expect(await instanceIds(brokenTask)).toEqual([]) // its own transaction rolled back
-      expect(await instanceIds(healthyTask)).toHaveLength(13)
+      expect(await instanceIds(healthyTask)).toHaveLength(1)
       expect(await jobRow(JOBS.generate.name)).toMatchObject({ status: 'successful', failureCount: 0 })
     })
 
     it('leaves the result of a run in the job record', async () => {
       const member = await seedMember(1)
-      await seedScheduledTask({ assignedTo: member, recurrence: 'biweekly', startDate: inDays(1.5) })
+      await seedScheduledTask({ assignedTo: member, recurrence: 14, startDate: inDays(1.5) })
 
       await runGenerate()
 
-      expect((await jobRow(JOBS.generate.name))?.lastResult).toMatchObject({ tasks: 1, created: 7, failed: 0 })
+      expect((await jobRow(JOBS.generate.name))?.lastResult).toMatchObject({ tasks: 1, created: 1, failed: 0 })
     })
   })
 

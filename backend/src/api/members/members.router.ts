@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { permissions } from 'task-service-common'
 
 import { MembersController } from '@/api/members/members.controller'
 import { MembersRepository } from '@/api/members/members.repository'
@@ -18,8 +19,16 @@ export const membersRouterV1 = Router()
 // The industry convention is a plural collection name with the id as a sub-path,
 // and the HTTP method says what the action is
 // so no need to do /members/member, just use /members and /members/:id
-membersRouterV1.post('/', requirePermission('TASKSVC_MEMBER_CREATE'), handleRoute(membersController.createMember))
-membersRouterV1.get('/', requirePermission('TASKSVC_MEMBER_READ'), handleRoute(membersController.readMembers))
-membersRouterV1.get('/:id', requirePermission('TASKSVC_MEMBER_READ'), handleRoute(membersController.readMember))
-membersRouterV1.patch('/:id', requirePermission('TASKSVC_MEMBER_UPDATE'), handleRoute(membersController.updateMember))
-membersRouterV1.delete('/:id', requirePermission('TASKSVC_MEMBER_DELETE'), handleRoute(membersController.deleteMember))
+membersRouterV1.post('/', requirePermission(permissions.members.create), handleRoute(membersController.createMember))
+membersRouterV1.get('/', requirePermission(permissions.members.read), handleRoute(membersController.readMembers))
+membersRouterV1.get('/:id', requirePermission(permissions.members.read), handleRoute(membersController.readMember))
+membersRouterV1.patch(
+  '/:id',
+  requirePermission(permissions.members.update),
+  handleRoute(membersController.updateMember),
+)
+membersRouterV1.delete(
+  '/:id',
+  requirePermission(permissions.members.delete),
+  handleRoute(membersController.deleteMember),
+)

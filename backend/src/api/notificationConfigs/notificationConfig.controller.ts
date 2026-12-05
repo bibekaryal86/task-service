@@ -10,6 +10,7 @@ import { toNotificationConfigDTO, toNotificationConfigDTOs } from '@/api/notific
 import type { NotificationConfigsService } from '@/api/notificationConfigs/notificationConfigs.service'
 import { NotFoundError } from '@/errors'
 import { type AuthedRequest, getActorId } from '@/lib/actor'
+import { listProfiles } from '@/lib/authsvc'
 import { okResponse } from '@/lib/requestResponse'
 
 export class NotificationConfigsController {
@@ -31,9 +32,9 @@ export class NotificationConfigsController {
 
   readConfigs = async (req: Request, _res: Response) => {
     const { taskId } = TaskIdParamSchema.parse(req.params)
-    const configs = await this.service.readConfigs(taskId)
+    const [configs, profiles] = await Promise.all([this.service.readConfigs(taskId), listProfiles()])
     if (!configs) throw new NotFoundError(`Task not found with id ${taskId}`)
-    return okResponse(toNotificationConfigDTOs(configs))
+    return okResponse(toNotificationConfigDTOs(configs, profiles))
   }
 
   updateConfig = async (req: AuthedRequest, _res: Response) => {

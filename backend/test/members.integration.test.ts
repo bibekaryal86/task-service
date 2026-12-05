@@ -1,5 +1,6 @@
 import type { Express } from 'express'
 import request from 'supertest'
+import { permissions } from 'task-service-common'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ACTOR_ID } from './support/constants'
@@ -24,12 +25,12 @@ const memberUrl = '/api/v1/members'
 const MISSING_ID = '999999'
 
 const PERMISSIONS = {
-  READ: 'TASKSVC_MEMBER_READ',
-  CREATE: 'TASKSVC_MEMBER_CREATE',
-  UPDATE: 'TASKSVC_MEMBER_UPDATE',
-  DELETE: 'TASKSVC_MEMBER_DELETE',
+  READ: permissions.members.read,
+  CREATE: permissions.members.create,
+  UPDATE: permissions.members.update,
+  DELETE: permissions.members.delete,
 } as const
-const AUDIT_READ = 'TASKSVC_MEMBER_AUDIT_READ'
+const AUDIT_READ = permissions.members.audit
 type Action = keyof typeof PERMISSIONS
 const ALL_ACTIONS = Object.keys(PERMISSIONS) as Action[]
 
@@ -149,7 +150,7 @@ describe('members HTTP integration', () => {
         totalItems: 3,
         totalPages: 1,
         pageNumber: 1,
-        perPage: 100,
+        perPage: 50,
       })
     })
 

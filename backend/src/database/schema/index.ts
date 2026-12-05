@@ -91,7 +91,7 @@ export const tasks = appSchema.table(
     id: bigint('id', { mode: 'bigint' }).primaryKey().generatedAlwaysAsIdentity(),
     title: text('title').notNull(),
     description: text('description'),
-    recurrence: recurrenceFrequencies('recurrence').notNull().default('once'),
+    recurrence: integer('recurrence').notNull().default(0),
     priority: taskPriority('priority').notNull().default('medium'),
     effort: taskEffort('effort').notNull().default('medium'),
     taskArea: text('task_area')
@@ -109,7 +109,10 @@ export const tasks = appSchema.table(
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
     updatedBy: bigint('updated_by', { mode: 'number' }),
   },
-  (table) => [check('chk_tasks_end_date', sql`${table.endDate} IS NULL OR ${table.endDate} > ${table.startDate}`)],
+  (table) => [
+    check('chk_tasks_recurrence', sql`${table.recurrence} BETWEEN 0 AND 365`),
+    check('chk_tasks_end_date', sql`${table.endDate} IS NULL OR ${table.endDate} > ${table.startDate}`),
+  ],
 )
 
 export const taskInstances = appSchema.table(

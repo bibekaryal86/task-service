@@ -2,6 +2,7 @@ import type { Request, Response } from 'express'
 import {
   IdParamSchema,
   PaginationQuerySchema,
+  permissions,
   TaskCreateSchema,
   TaskQuerySchema,
   TaskUpdateSchema,
@@ -28,9 +29,10 @@ export class TasksController {
       actorId: getActorId(req),
       email: req.auth?.profile.email ?? null,
     })
+    const profiles = await listProfiles()
 
     return okResponse(
-      [toTaskDTO(result.task, result.instances, result.items, [], await listProfiles(), result.notificationConfigs)],
+      [toTaskDTO(result.task, profiles, result.instances, result.items, [], result.notificationConfigs)],
       {
         crud: {
           insertedRowsCount:
@@ -46,41 +48,38 @@ export class TasksController {
 
   readTasks = async (req: Request, _res: Response) => {
     const { page, limit } = PaginationQuerySchema.parse(req.query)
-    const { content, pagination } = await this.tasksService.readTasks(page, limit)
-    return okResponse(toTaskDTOs(content), { page: pagination })
+    const [{ content, pagination }, profiles] = await Promise.all([
+      this.tasksService.readTasks(page, limit),
+      listProfiles(),
+    ])
+    return okResponse(toTaskDTOs(content, profiles), { page: pagination })
   }
 
   readTask = async (req: Request, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
-    const { includeInstances, includeItems, includeHistory, includeConfigs } = TaskQuerySchema.parse(req.query)
+    const { includeInstances, includeItems, includeConfigs, includeHistory, historyPage, historyLimit } =
+      TaskQuerySchema.parse(req.query)
 
-    let canIncludeInstances = false
-    let canIncludeItems = false
-    let canIncludeHistory = false
-    let canIncludeConfigs = false
-
-    if (includeInstances) {
-      canIncludeInstances = checkPermission(req, false, 'TASKSVC_TASK_INSTANCE_READ')
-    }
-    if (includeItems) {
-      canIncludeItems = checkPermission(req, false, 'TASKSVC_TASK_ITEM_READ')
-    }
-    if (includeHistory) {
-      canIncludeHistory = checkPermission(req, false, 'TASKSVC_TASK_AUDIT_READ')
-    }
-    if (includeConfigs) {
-      canIncludeConfigs = checkPermission(req, false, 'TASKSVC_NOTIFICATION_CONFIG_READ')
-    }
+    const canIncludeInstances = includeInstances ? checkPermission(req, false, permissions.taskInstances.read) : false
+    const canIncludeItems = includeItems ? checkPermission(req, false, permissions.taskItems.read) : false
+    const canIncludeConfigs = includeConfigs ? checkPermission(req, false, permissions.notificationConfigs.read) : false
+    const canIncludeHistory = includeHistory ? checkPermission(req, false, permissions.tasks.audit) : false
+    const historyQuery = canIncludeHistory ? { includeHistory, historyPage, historyLimit } : null
 
     const [result, profiles] = await Promise.all([
-      this.tasksService.readTask(id, canIncludeInstances, canIncludeItems, canIncludeHistory, canIncludeConfigs),
+      this.tasksService.readTask(id, canIncludeInstances, canIncludeItems, canIncludeConfigs, historyQuery),
       listProfiles(),
     ])
     if (!result || !result.task) throw new NotFoundError(`Task not found for id ${id}`)
     return okResponse(
-      [toTaskDTO(result.task, result.instances, result.items, result.history, profiles, result.configs)],
+      [toTaskDTO(result.task, profiles, result.instances, result.items, result.history, result.configs)],
       {},
     )
+  }
+
+  readTaskAreas = async (_req: Request, _res: Response) => {
+    const areas = await this.tasksService.readTaskAreas()
+    return okResponse(areas, {})
   }
 
   updateTask = async (req: AuthedRequest, _res: Response) => {

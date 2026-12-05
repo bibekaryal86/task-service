@@ -7,6 +7,7 @@ import {
   PaginationQuerySchema,
   IdParamSchema,
   IncludeHistorySchema,
+  permissions,
 } from 'task-service-common'
 
 import { toMemberDTO, toMemberDTOs } from '@/api/members/members.mapper'
@@ -30,22 +31,24 @@ export class MembersController {
 
   readMembers = async (req: Request, _res: Response) => {
     const { page, limit } = PaginationQuerySchema.parse(req.query)
-    const { content, pagination } = await this.service.readMembers(page, limit)
-    return okResponse(toMemberDTOs(content), { page: pagination })
+    const [{ content, pagination }, profiles] = await Promise.all([
+      this.service.readMembers(page, limit),
+      listProfiles(),
+    ])
+    return okResponse(toMemberDTOs(content, profiles), { page: pagination })
   }
 
   readMember = async (req: Request, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
-    const { includeHistory } = IncludeHistorySchema.parse(req.query)
-    let canIncludeHistory = false
-    if (includeHistory) {
-      canIncludeHistory = checkPermission(req, false, 'TASKSVC_MEMBER_AUDIT_READ')
-    }
-    const [result, profiles] = await Promise.all([this.service.readMember(id, canIncludeHistory), listProfiles()])
+    const { includeHistory, historyPage, historyLimit } = IncludeHistorySchema.parse(req.query)
+    const canIncludeHistory = includeHistory ? checkPermission(req, false, permissions.members.audit) : false
+    const historyQuery = canIncludeHistory ? { includeHistory, historyPage, historyLimit } : null
+
+    const [result, profiles] = await Promise.all([this.service.readMember(id, historyQuery), listProfiles()])
 
     if (!result || !result.member) throw new NotFoundError(`Member not found with id ${id}`)
 
-    return okResponse([toMemberDTO(result.member, result.history, profiles)])
+    return okResponse([toMemberDTO(result.member, profiles, result.history)])
   }
 
   updateMember = async (req: AuthedRequest, _res: Response) => {

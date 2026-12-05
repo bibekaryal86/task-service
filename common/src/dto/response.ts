@@ -28,6 +28,11 @@ export const ResponseMetadataSchema = z.object({
 })
 export type ResponseMetadata = z.infer<typeof ResponseMetadataSchema>
 
+export const ResponseWithMetadataSchema = z.object({
+  responseMetadata: ResponseMetadataSchema,
+})
+export type ResponseWithMetadata = z.infer<typeof ResponseWithMetadataSchema>
+
 export type ApiResponse<T> = {
   data: T[]
   metadata: ResponseMetadata

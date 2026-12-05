@@ -1,10 +1,10 @@
 import { sql } from 'drizzle-orm'
 import type { Request } from 'express'
+import type { AuthToken } from 'task-service-common'
 
 import type { Member } from '@/api/members/members.types'
 import { db } from '@/database/drizzle'
 import { BadRequestError, UnauthorizedError } from '@/errors'
-import type { AuthToken } from '@/lib/authsvc'
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 export type Executor = typeof db | Tx
