@@ -20,7 +20,7 @@ export class MembersService {
   async createMember(dto: MemberCreateRequest, actorId: number): Promise<Member> {
     const member = await this.repo.create(
       {
-        name: dto.name.trim(),
+        name: dto.name.trim().toUpperCase(),
         email: dto.email.trim(),
         timezone: dto.timezone.trim(),
       },
@@ -60,7 +60,7 @@ export class MembersService {
     const member = await this.repo.update(
       id,
       {
-        name: dto.name?.trim(),
+        name: dto.name?.trim().toUpperCase(),
         email: dto.email?.trim(),
         timezone: dto.timezone?.trim(),
       },

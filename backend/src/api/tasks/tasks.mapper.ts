@@ -13,19 +13,19 @@ import type { Profile } from '@/lib/authsvc'
 import { getProfileUser, toIsoString, toString } from '@/utils/common'
 
 export const toTaskCreate = (dto: TaskCreateRequest): TaskCreateInput => ({
-  title: dto.title.trim(),
-  description: dto.description ? dto.description.trim() : '',
+  title: dto.title.trim().toUpperCase(),
+  description: dto.description ? dto.description.trim().toUpperCase() : '',
   recurrence: dto.recurrence,
   priority: dto.priority,
   effort: dto.effort,
-  taskArea: dto.taskArea && dto.taskArea.length > 0 ? dto.taskArea.map((ta) => ta.trim()) : [],
+  taskArea: dto.taskArea && dto.taskArea.length > 0 ? dto.taskArea.map((ta) => ta.trim().toUpperCase()) : [],
   assignedTo: BigInt(dto.assignedTo),
   startDate: new Date(dto.startDate),
   endDate: dto.endDate ? new Date(dto.endDate) : null,
   isActive: dto.isActive,
   items: dto.items.map((item) => ({
-    title: item.title.trim(),
-    description: item.description ? item.description.trim() : '',
+    title: item.title.trim().toUpperCase(),
+    description: item.description ? item.description.trim().toUpperCase() : '',
     isActive: true,
   })),
   notificationConfigs: dto.notificationConfigs.map((config) => ({
@@ -36,13 +36,13 @@ export const toTaskCreate = (dto: TaskCreateRequest): TaskCreateInput => ({
 })
 
 export const toTaskUpdate = (dto: TaskUpdateRequest): TaskUpdate => ({
-  ...(dto.title !== undefined && { title: dto.title.trim() }),
-  ...(dto.description !== undefined && { description: dto.description.trim() }),
+  ...(dto.title !== undefined && { title: dto.title.trim().toUpperCase() }),
+  ...(dto.description !== undefined && { description: dto.description.trim().toUpperCase() }),
   ...(dto.recurrence !== undefined && { recurrence: dto.recurrence }),
   ...(dto.priority !== undefined && { priority: dto.priority }),
   ...(dto.effort !== undefined && { effort: dto.effort }),
   ...(dto.taskArea !== undefined && {
-    taskArea: dto.taskArea && dto.taskArea.length > 0 ? dto.taskArea.map((ta) => ta.trim()) : [],
+    taskArea: dto.taskArea && dto.taskArea.length > 0 ? dto.taskArea.map((ta) => ta.trim().toUpperCase()) : [],
   }),
   ...(dto.assignedTo !== undefined && { assignedTo: BigInt(dto.assignedTo) }),
   ...(dto.startDate !== undefined && { startDate: new Date(dto.startDate) }),
