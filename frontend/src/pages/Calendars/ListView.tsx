@@ -1,0 +1,141 @@
+import { Box, Chip, Divider, Paper, Stack, Typography } from '@mui/material'
+import React from 'react'
+
+import { MemberAvatar, PriorityLabel, StatusDot } from '@/components'
+import { STATUS_META, STATUS_ORDER } from '@/constants'
+import { useMembersList } from '@/contexts'
+import type { CalendarItem, Cursor } from '@/types'
+import { calendarSummarize, findMember, formatTime, formatTimeDate, startOfDayMs, statusOf } from '@/utils'
+
+const formatDayHeader = (d: Date): string =>
+  d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+
+type RowProps = { item: CalendarItem; nowMs: number }
+
+const ListRow: React.FC<RowProps> = ({ item, nowMs }) => {
+  const status = statusOf(item, nowMs)
+  const meta = STATUS_META[status]
+  const doneItems = item.items.filter((x) => x.done).length
+  const muted = status === 'done' || status === 'skipped'
+  const { data: members } = useMembersList()
+
+  const details: string[] = []
+  if (status === 'done' && item.completedAt) {
+    const by = item.completedBy ? ` by ${findMember(members, item.completedBy)?.name}` : ''
+    details.push(`Completed${by} · ${formatTimeDate(item.completedAt)}`)
+  }
+  if (item.items.length > 0) details.push(`Checklist ${doneItems}/${item.items.length}`)
+  if (item.notes) details.push(item.notes)
+
+  return (
+    <Box sx={{ px: 1.5, py: 1 }}>
+      <Stack direction='row' sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.25 }}>
+        <StatusDot color={meta.color} />
+        <Typography
+          sx={{
+            flex: 1,
+            minWidth: 140,
+            fontWeight: 600,
+            color: muted ? 'text.secondary' : 'text.primary',
+            textDecoration: status === 'done' ? 'line-through' : 'none',
+          }}
+        >
+          {item.title}
+        </Typography>
+        <MemberAvatar id={item.assignee} />
+        <Typography variant='body2' color='text.secondary'>
+          Due {formatTime(item.due)}
+        </Typography>
+        <PriorityLabel priority={item.priority} />
+        <Typography variant='body2' sx={{ color: meta.color, fontWeight: 600, minWidth: 56, textAlign: 'right' }}>
+          {meta.label}
+        </Typography>
+      </Stack>
+
+      {details.length > 0 && (
+        <Typography variant='body2' color='text.secondary' sx={{ mt: 0.5, ml: 2 }}>
+          {details.join('  ·  ')}
+        </Typography>
+      )}
+    </Box>
+  )
+}
+
+type SectionProps = {
+  date: Date
+  items: CalendarItem[]
+  isToday: boolean
+  nowMs: number
+}
+
+const DaySection: React.FC<SectionProps> = ({ date, items, isToday, nowMs }) => {
+  const counts = calendarSummarize(items, nowMs)
+
+  return (
+    <Paper variant='outlined' sx={{ borderRadius: 2, overflow: 'hidden' }}>
+      <Stack
+        direction='row'
+        sx={{ gap: 1.5, px: 1.5, py: 0.75, bgcolor: 'action.hover', alignItems: 'center', flexWrap: 'wrap' }}
+      >
+        <Typography variant='subtitle2' component='h2' sx={{ fontWeight: 700 }}>
+          {formatDayHeader(date)}
+        </Typography>
+        {isToday && <Chip size='small' color='primary' label='Today' sx={{ height: 20, fontSize: 11 }} />}
+
+        <Box sx={{ flex: 1 }} />
+
+        {STATUS_ORDER.filter((s) => counts[s] > 0).map((s) => (
+          <Stack key={s} direction='row' spacing={0.5} sx={{ alignItems: 'center' }}>
+            <StatusDot color={STATUS_META[s].color} size={7} />
+            <Typography variant='caption' color='text.secondary'>
+              {counts[s]} {STATUS_META[s].label.toLowerCase()}
+            </Typography>
+          </Stack>
+        ))}
+      </Stack>
+
+      {items.map((item) => (
+        <React.Fragment key={item.id}>
+          <Divider />
+          <ListRow item={item} nowMs={nowMs} />
+        </React.Fragment>
+      ))}
+    </Paper>
+  )
+}
+
+type Props = {
+  cursor: Cursor
+  byDay: Map<number, CalendarItem[]>
+  todayMs: number
+  nowMs: number
+}
+
+export const ListView: React.FC<Props> = ({ cursor, byDay, todayMs, nowMs }) => {
+  const days = [...byDay.keys()].sort((a, b) => a - b)
+
+  if (days.length === 0) {
+    return (
+      <Typography color='text.secondary' sx={{ py: 3 }}>
+        Nothing scheduled this month.
+      </Typography>
+    )
+  }
+
+  return (
+    <Stack spacing={1.5}>
+      {days.map((day) => {
+        const date = new Date(cursor.year, cursor.month, day)
+        return (
+          <DaySection
+            key={day}
+            date={date}
+            items={byDay.get(day) ?? []}
+            isToday={startOfDayMs(date) === todayMs}
+            nowMs={nowMs}
+          />
+        )
+      })}
+    </Stack>
+  )
+}

@@ -52,7 +52,7 @@ export const TaskInstanceDrawer: React.FC<Props> = ({
     anchor='right'
     open={open}
     onClose={onClose}
-    slotProps={{ paper: { sx: { width: 'min(440px, 100%)', p: 2 } } }}
+    slotProps={{ paper: { sx: { width: 'min(600px, 100%)', p: 2 } } }}
   >
     {taskInstanceId && (
       <DrawerBody

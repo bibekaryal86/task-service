@@ -1,4 +1,5 @@
 import {
+  type MemberDto,
   PAGE_DEFAULT_LIMIT,
   PAGE_MIN_DEFAULT,
   type PaginationQuery,
@@ -8,8 +9,14 @@ import {
 } from 'task-service-common'
 
 import { LEAD_TIME_REGEX } from '@/constants'
-import type { FormErrors } from '@/types'
+import type { CalendarItem, CalSummary, Cursor, ItemStatus } from '@/types'
+import type { FormErrors, MemberDtoWithColor } from '@/types'
 
+export const findMember = (members: MemberDtoWithColor[], id: string): MemberDto | null => {
+  const m = members.find((x) => x.member.id === id)
+  if (!m) return null
+  return m.member
+}
 export const getNumber = (value: number | string | null | undefined): number =>
   value ? (isNaN(Number(value)) ? 0 : Number(value)) : 0
 
@@ -37,6 +44,28 @@ export const todayKey = (): number => {
   const n = new Date()
   return new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime()
 }
+
+export const currentMonth = (): Cursor => {
+  const n = new Date()
+  return { year: n.getFullYear(), month: n.getMonth() }
+}
+
+export const shiftMonth = (c: Cursor, delta: number): Cursor => {
+  const d = new Date(c.year, c.month + delta, 1)
+  return { year: d.getFullYear(), month: d.getMonth() }
+}
+
+export const monthTitle = (c: Cursor): string =>
+  new Date(c.year, c.month, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+
+export const monthParams = (year: number, month: number): TaskInstancesQuery => ({
+  dueFrom: new Date(year, month, 1).toISOString(),
+  dueTo: new Date(year, month + 1, 1).toISOString(),
+  limit: PAGE_DEFAULT_LIMIT,
+  page: PAGE_MIN_DEFAULT,
+})
+
+export const startOfDayMs = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -139,4 +168,16 @@ export const describeRecurrence = (input: string | number): string => {
   if (days === 1) return 'Daily'
   if (days === 7) return 'Weekly'
   return `Every ${days} days`
+}
+
+export const statusOf = (item: CalendarItem, nowMs: number): ItemStatus => {
+  if (item.rawStatus === 'completed') return 'done'
+  if (item.rawStatus === 'skipped') return 'skipped'
+  return +item.due < nowMs ? 'overdue' : 'pending'
+}
+
+export const calendarSummarize = (items: CalendarItem[], nowMs: number): CalSummary => {
+  const s: CalSummary = { done: 0, overdue: 0, pending: 0, skipped: 0, total: items.length }
+  for (const item of items) s[statusOf(item, nowMs)] += 1
+  return s
 }

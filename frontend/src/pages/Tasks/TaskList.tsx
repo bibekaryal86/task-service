@@ -3,7 +3,6 @@ import React from 'react'
 import type { TaskDto } from 'task-service-common'
 
 import { MemberAvatar, PriorityLabel } from '@/components'
-import { useMembers } from '@/contexts'
 import { capitalizeFirstLetter, describeRecurrence, formatDate } from '@/utils'
 
 type Props = {
@@ -12,8 +11,6 @@ type Props = {
 }
 
 export const TaskRow: React.FC<Props> = ({ task, onOpen }) => {
-  const assignee = useMembers().get(task.assignedTo).member
-
   return (
     <Paper variant='outlined' sx={{ mb: 0.75, borderRadius: 2, opacity: task.isActive ? 1 : 0.6 }}>
       <ButtonBase
@@ -39,9 +36,6 @@ export const TaskRow: React.FC<Props> = ({ task, onOpen }) => {
 
           <Stack direction='row' spacing={0.75} sx={{ alignItems: 'center' }}>
             <MemberAvatar id={task.assignedTo} />
-            <Typography variant='body2' color='text.secondary'>
-              {assignee.name}
-            </Typography>
           </Stack>
 
           <Typography variant='body2' color='text.secondary'>

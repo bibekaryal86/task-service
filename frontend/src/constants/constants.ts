@@ -1,6 +1,6 @@
 import type { LeadTime } from 'task-service-common'
 
-import type { GroupKey } from '@/types'
+import type { GroupKey, ItemStatus } from '@/types'
 
 export const INVALID_SESSION = 'Your session has expired. Please log in again.'
 export const ACCESS_TOKEN_KEY = 'access_token'
@@ -100,7 +100,22 @@ export const DEFAULT_SEND_TIME: LeadTime = '06:00:00'
 export const LEAD_TIME_REGEX = /^(?:(\d+)\s*days?)?\s*(?:(\d+):(\d{2}):(\d{2}))?$/i
 export const MAX_RECURRENCE_DAYS = 365
 export const CALENDAR_WEEK_START = 1 // 1 = Monday, 0 = Sunday
+export const MAX_TITLES = 3
+export const MAX_DOTS = 6
 
 // Members
 export const MEMBER_PALETTE = ['#8e5cf7', '#e8590c', '#0b8f6a', '#2f6feb', '#c2255c', '#b26a00']
 export const UNKNOWN_COLOR = '#98a2b3'
+
+export const STATUS_ORDER: ItemStatus[] = ['done', 'overdue', 'pending', 'skipped']
+
+export const STATUS_META: Record<ItemStatus, { label: string; color: string }> = {
+  done: { label: 'Done', color: 'success.main' },
+  overdue: { label: 'Overdue', color: 'error.main' },
+  pending: { label: 'Pending', color: 'info.main' },
+  skipped: { label: 'Skipped', color: 'text.disabled' },
+}
+
+export const WEEKDAYS: string[] = Array.from({ length: 7 }, (_, i) =>
+  new Date(2024, 0, 7 + CALENDAR_WEEK_START + i).toLocaleDateString('en-US', { weekday: 'short' }),
+)

@@ -62,3 +62,12 @@ export function formatDateTime(value: string | null | undefined, zone?: Zone): s
   const p = partsOf(date, zone)
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`
 }
+
+export const formatTime = (d: Date): string =>
+  d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })
+
+export const formatTimeDate = (d: Date): string =>
+  d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+
+export const formatDayTitle = (d: Date): string =>
+  d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })

@@ -74,7 +74,7 @@ export const TaskInstanceRow: React.FC<RowProps> = ({
   onMenu,
   onToggleItem,
 }) => {
-  const { me, get } = useMembers()
+  const { me } = useMembers()
   const done = taskInstance.status === TaskInstanceStatusSchema.enum.completed
   const late =
     taskInstance.status === TaskInstanceStatusSchema.enum.pending && getDate(taskInstance.dueDate) < new Date()
@@ -118,9 +118,6 @@ export const TaskInstanceRow: React.FC<RowProps> = ({
         </Link>
 
         <MemberAvatar id={taskInstance.assignedTo} />
-        <Typography variant='body2' color='text.secondary'>
-          {get(taskInstance.assignedTo).member.name}
-        </Typography>
 
         <Stack
           direction='row'
