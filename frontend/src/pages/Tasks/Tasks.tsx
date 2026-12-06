@@ -179,7 +179,7 @@ export const Tasks: React.FC = () => {
           count={totalItems}
           page={(pageInfo?.pageNumber ?? pageNumber) - 1}
           rowsPerPage={perPage}
-          rowsPerPageOptions={[10, 25, 50]}
+          rowsPerPageOptions={[50, 100, 150, 200, 250]}
           onPageChange={handlePageChange}
           onRowsPerPageChange={handlePerPageChange}
         />
