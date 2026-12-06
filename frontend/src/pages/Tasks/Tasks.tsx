@@ -87,7 +87,7 @@ export const Tasks: React.FC = () => {
 
   const handlePerPageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setPerPage(Number(e.target.value))
-    setPageNumber(1)
+    setPageNumber(PAGE_DEFAULT_LIMIT)
   }
 
   if (isLoading) {
