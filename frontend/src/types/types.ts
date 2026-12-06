@@ -20,7 +20,7 @@ export type DraftNotificationConfig = { leadTime: LeadTime; sendTime: string }
 export type TaskFormValues = {
   title: string
   description: string
-  recurrence: number
+  recurrence: number | string
   priority: TaskPriority
   effort: TaskEffort
   taskArea: string[]

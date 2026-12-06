@@ -145,6 +145,7 @@ const friendly = (key: string, message: string): string => {
   if (/^items\.\d+\.title$/.test(key)) return 'Item title is required'
   if (key === 'startDate') return 'Start date is required'
   if (key === 'assignedTo') return 'Select an assignee'
+  if (key === 'recurrence') return 'Valid recurrence is required'
   return message
 }
 

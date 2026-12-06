@@ -21,27 +21,26 @@ import type { DrawerTarget } from './TaskDrawer'
 import { TaskRow } from './TaskList'
 
 import { useTaskActions } from '@/actions'
-import { DEFAULT_LEAD_TIME, DEFAULT_SEND_TIME } from '@/constants'
 import { makeMembersGetter, MembersContext, useCurrentUserId, useMembersList } from '@/contexts'
 import { useReadTaskAreas, useReadTasks } from '@/queries'
 import type { TaskFormValues } from '@/types'
-import { buildPaginationParams, toLocalInput } from '@/utils'
+import { buildPaginationParams } from '@/utils'
 
 type ActiveFilter = 'active' | 'inactive' | 'all'
 
 const emptyForm = (assignedTo: string): TaskFormValues => ({
   title: '',
   description: '',
-  recurrence: 0,
+  recurrence: '',
   priority: taskPriorityValues.medium,
   effort: taskEffortValues.medium,
   taskArea: [],
   assignedTo,
-  startDate: toLocalInput(new Date()),
+  startDate: '',
   endDate: '',
   isActive: true,
   items: [],
-  notificationConfigs: [{ leadTime: DEFAULT_LEAD_TIME, sendTime: DEFAULT_SEND_TIME }],
+  notificationConfigs: [],
 })
 
 export const Tasks: React.FC = () => {
@@ -72,7 +71,7 @@ export const Tasks: React.FC = () => {
   const editTask = target?.kind === 'edit' ? tasks.find((t) => t.id === target.id) : undefined
 
   const openCreate = () => {
-    const assignee = members.some((m) => m.id === me) ? me : (members[0]?.id ?? '')
+    const assignee = members.some((m) => m.id === me) ? me : ''
     setTarget({ kind: 'create', initial: emptyForm(assignee) })
     setDrawerOpen(true)
   }
