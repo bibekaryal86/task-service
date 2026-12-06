@@ -23,7 +23,7 @@ import { MonthGrid } from './MonthGrid'
 
 import { EnumSelect, StatusDot } from '@/components'
 import { STATUS_META, STATUS_ORDER } from '@/constants'
-import { makeMembersGetter, MembersContext, useCurrentUserId, useMembersList } from '@/contexts'
+import { useMembers } from '@/contexts'
 import { useReadTaskInstances } from '@/queries'
 import type { CalendarItem, Cursor } from '@/types'
 import {
@@ -80,9 +80,7 @@ export const Calendars: React.FC = () => {
   const params = useMemo(() => monthParams(cursor.year, cursor.month), [cursor.year, cursor.month])
   const { data, isFetching, error } = useReadTaskInstances(params)
 
-  const { data: members } = useMembersList()
-  const me = useCurrentUserId()
-  const membersCtx = useMemo(() => ({ me, members, get: makeMembersGetter(members) }), [me, members])
+  const { members } = useMembers()
 
   const items = useMemo(() => (data?.taskInstances ?? []).map(toCalendarItem), [data])
 
@@ -111,109 +109,107 @@ export const Calendars: React.FC = () => {
   const goTo = (c: Cursor) => setCursor(c)
 
   return (
-    <MembersContext.Provider value={membersCtx}>
-      <Container maxWidth={false} sx={{ maxWidth: 980, py: 2 }}>
-        <Stack direction='row' sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 1 }}>
-          <Stack direction='row' spacing={0.5} sx={{ alignItems: 'center', flex: 1 }}>
-            <IconButton onClick={() => goTo(shiftMonth(cursor, -1))} aria-label='Previous month'>
-              <ChevronLeftIcon />
-            </IconButton>
-            <Typography
-              variant='h5'
-              component='h1'
-              sx={{ fontWeight: 700, fontSize: 20, minWidth: 150, textAlign: 'center' }}
-            >
-              {monthTitle(cursor)}
-            </Typography>
-            <IconButton onClick={() => goTo(shiftMonth(cursor, 1))} aria-label='Next month'>
-              <ChevronRightIcon />
-            </IconButton>
-            <Button size='small' color='inherit' variant='outlined' onClick={() => goTo(currentMonth())}>
-              Today
-            </Button>
-          </Stack>
-
-          <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center' }}>
-            <ToggleButtonGroup
-              size='small'
-              exclusive
-              value={view}
-              onChange={(_, v: View | null) => v && setView(v)}
-              aria-label='View'
-            >
-              <ToggleButton value='calendar' sx={{ textTransform: 'none', px: 1.5, gap: 0.5 }}>
-                <CalendarMonthIcon fontSize='small' /> Calendar
-              </ToggleButton>
-              <ToggleButton value='list' sx={{ textTransform: 'none', px: 1.5, gap: 0.5 }}>
-                <ViewListIcon fontSize='small' /> List
-              </ToggleButton>
-            </ToggleButtonGroup>
-
-            <EnumSelect
-              label='Show'
-              value={assignee}
-              options={assigneeOptions}
-              onChange={setAssignee}
-              sx={{ minWidth: 160 }}
-            />
-          </Stack>
+    <Container maxWidth={false} sx={{ maxWidth: 980, py: 2 }}>
+      <Stack direction='row' sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 1 }}>
+        <Stack direction='row' spacing={0.5} sx={{ alignItems: 'center', flex: 1 }}>
+          <IconButton onClick={() => goTo(shiftMonth(cursor, -1))} aria-label='Previous month'>
+            <ChevronLeftIcon />
+          </IconButton>
+          <Typography
+            variant='h5'
+            component='h1'
+            sx={{ fontWeight: 700, fontSize: 20, minWidth: 150, textAlign: 'center' }}
+          >
+            {monthTitle(cursor)}
+          </Typography>
+          <IconButton onClick={() => goTo(shiftMonth(cursor, 1))} aria-label='Next month'>
+            <ChevronRightIcon />
+          </IconButton>
+          <Button size='small' color='inherit' variant='outlined' onClick={() => goTo(currentMonth())}>
+            Today
+          </Button>
         </Stack>
 
-        <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>
-          {monthSummary.total === 0
-            ? 'Nothing scheduled this month'
-            : `${monthSummary.done} of ${monthSummary.total} done` +
-              (monthSummary.overdue ? ` · ${monthSummary.overdue} overdue` : '')}
-        </Typography>
+        <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center' }}>
+          <ToggleButtonGroup
+            size='small'
+            exclusive
+            value={view}
+            onChange={(_, v: View | null) => v && setView(v)}
+            aria-label='View'
+          >
+            <ToggleButton value='calendar' sx={{ textTransform: 'none', px: 1.5, gap: 0.5 }}>
+              <CalendarMonthIcon fontSize='small' /> Calendar
+            </ToggleButton>
+            <ToggleButton value='list' sx={{ textTransform: 'none', px: 1.5, gap: 0.5 }}>
+              <ViewListIcon fontSize='small' /> List
+            </ToggleButton>
+          </ToggleButtonGroup>
 
-        <Box sx={{ height: 3, mb: 0.5 }}>{isFetching && <LinearProgress />}</Box>
-
-        {error && (
-          <Alert severity='error' sx={{ mb: 1.5 }}>
-            Couldn’t load this month: {error.message}
-          </Alert>
-        )}
-
-        {items.length >= PAGE_DEFAULT_LIMIT && (
-          <Alert severity='info' sx={{ mb: 1.5 }}>
-            Showing the first {PAGE_DEFAULT_LIMIT} tasks of this month. Some may be missing.
-          </Alert>
-        )}
-
-        {view === 'calendar' ? (
-          <MonthGrid
-            cursor={cursor}
-            byDay={byDay}
-            todayMs={todayMs}
-            nowMs={nowMs}
-            onSelect={(date) => {
-              setSelected(date)
-              setDrawerOpen(true)
-            }}
+          <EnumSelect
+            label='Show'
+            value={assignee}
+            options={assigneeOptions}
+            onChange={setAssignee}
+            sx={{ minWidth: 160 }}
           />
-        ) : (
-          <ListView cursor={cursor} byDay={byDay} todayMs={todayMs} nowMs={nowMs} />
-        )}
-
-        <Stack direction='row' sx={{ gap: 2, mt: 1.5, flexWrap: 'wrap' }}>
-          {STATUS_ORDER.map((s) => (
-            <Stack key={s} direction='row' spacing={0.75} sx={{ alignItems: 'center' }}>
-              <StatusDot color={STATUS_META[s].color} />
-              <Typography variant='caption' color='text.secondary'>
-                {STATUS_META[s].label}
-              </Typography>
-            </Stack>
-          ))}
         </Stack>
+      </Stack>
 
-        <DayDrawer
-          open={drawerOpen}
-          date={selected}
-          items={selectedItems}
+      <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>
+        {monthSummary.total === 0
+          ? 'Nothing scheduled this month'
+          : `${monthSummary.done} of ${monthSummary.total} done` +
+            (monthSummary.overdue ? ` · ${monthSummary.overdue} overdue` : '')}
+      </Typography>
+
+      <Box sx={{ height: 3, mb: 0.5 }}>{isFetching && <LinearProgress />}</Box>
+
+      {error && (
+        <Alert severity='error' sx={{ mb: 1.5 }}>
+          Couldn’t load this month: {error.message}
+        </Alert>
+      )}
+
+      {items.length >= PAGE_DEFAULT_LIMIT && (
+        <Alert severity='info' sx={{ mb: 1.5 }}>
+          Showing the first {PAGE_DEFAULT_LIMIT} tasks of this month. Some may be missing.
+        </Alert>
+      )}
+
+      {view === 'calendar' ? (
+        <MonthGrid
+          cursor={cursor}
+          byDay={byDay}
+          todayMs={todayMs}
           nowMs={nowMs}
-          onClose={() => setDrawerOpen(false)}
+          onSelect={(date) => {
+            setSelected(date)
+            setDrawerOpen(true)
+          }}
         />
-      </Container>
-    </MembersContext.Provider>
+      ) : (
+        <ListView cursor={cursor} byDay={byDay} todayMs={todayMs} nowMs={nowMs} />
+      )}
+
+      <Stack direction='row' sx={{ gap: 2, mt: 1.5, flexWrap: 'wrap' }}>
+        {STATUS_ORDER.map((s) => (
+          <Stack key={s} direction='row' spacing={0.75} sx={{ alignItems: 'center' }}>
+            <StatusDot color={STATUS_META[s].color} />
+            <Typography variant='caption' color='text.secondary'>
+              {STATUS_META[s].label}
+            </Typography>
+          </Stack>
+        ))}
+      </Stack>
+
+      <DayDrawer
+        open={drawerOpen}
+        date={selected}
+        items={selectedItems}
+        nowMs={nowMs}
+        onClose={() => setDrawerOpen(false)}
+      />
+    </Container>
   )
 }

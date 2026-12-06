@@ -6,6 +6,7 @@ import React from 'react'
 import { BrowserRouter as Router } from 'react-router-dom'
 
 import { Header, Footer, Alert, Spinner, Routes } from '@/components'
+import { MembersContextProvider } from '@/contexts'
 import { query } from '@/queries'
 import { useMobileListener, useThemeStore } from '@/stores'
 import { createAppTheme } from '@/styles'
@@ -20,35 +21,37 @@ const App: React.FC = () => {
       <ThemeProvider theme={theme}>
         <CssBaseline />
         <Router>
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              minHeight: '100vh',
-              height: '100vh',
-              overflow: 'hidden',
-              width: '100%',
-              margin: 0,
-              padding: 0,
-            }}
-          >
-            <Header />
-            <Alert />
-            <Spinner />
-            <main
+          <MembersContextProvider>
+            <div
               style={{
-                flex: 1,
                 display: 'flex',
                 flexDirection: 'column',
-                overflow: 'auto',
+                minHeight: '100vh',
+                height: '100vh',
+                overflow: 'hidden',
                 width: '100%',
                 margin: 0,
+                padding: 0,
               }}
             >
-              <Routes />
-            </main>
-            <Footer />
-          </div>
+              <Header />
+              <Alert />
+              <Spinner />
+              <main
+                style={{
+                  flex: 1,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  overflow: 'auto',
+                  width: '100%',
+                  margin: 0,
+                }}
+              >
+                <Routes />
+              </main>
+              <Footer />
+            </div>
+          </MembersContextProvider>
         </Router>
         <ReactQueryDevtools initialIsOpen={false} />
       </ThemeProvider>

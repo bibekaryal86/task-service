@@ -9,9 +9,11 @@ export type Toast = { message: string; undo?: () => void }
 
 export type MemberDtoWithColor = { member: MemberDto; color: string }
 export type MembersContextValue = {
+  error: Error | null
+  isLoading: boolean
   me: string
   members: MemberDtoWithColor[]
-  get: (id: string) => MemberDtoWithColor
+  getMember: (id: string) => MemberDtoWithColor
 }
 
 export type DraftTaskItem = { title: string; description: string }

@@ -3,7 +3,7 @@ import React from 'react'
 
 import { MemberAvatar, PriorityLabel, StatusDot } from '@/components'
 import { STATUS_META, STATUS_ORDER } from '@/constants'
-import { useMembersList } from '@/contexts'
+import { useMembers } from '@/contexts'
 import type { CalendarItem, Cursor } from '@/types'
 import { calendarSummarize, findMember, formatTime, formatTimeDate, startOfDayMs, statusOf } from '@/utils'
 
@@ -17,7 +17,7 @@ const ListRow: React.FC<RowProps> = ({ item, nowMs }) => {
   const meta = STATUS_META[status]
   const doneItems = item.items.filter((x) => x.done).length
   const muted = status === 'done' || status === 'skipped'
-  const { data: members } = useMembersList()
+  const { members } = useMembers()
 
   const details: string[] = []
   if (status === 'done' && item.completedAt) {
