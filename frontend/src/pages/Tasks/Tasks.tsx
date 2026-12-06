@@ -8,13 +8,14 @@ import {
   MenuItem,
   Snackbar,
   Stack,
+  TablePagination,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
 } from '@mui/material'
 import React, { useMemo, useState } from 'react'
-import { taskEffortValues, taskPriorityValues } from 'task-service-common'
+import { PAGE_DEFAULT_LIMIT, PAGE_MIN_DEFAULT, taskEffortValues, taskPriorityValues } from 'task-service-common'
 
 import { TaskDrawer } from './TaskDrawer'
 import type { DrawerTarget } from './TaskDrawer'
@@ -44,14 +45,8 @@ const emptyForm = (assignedTo: string): TaskFormValues => ({
 })
 
 export const Tasks: React.FC = () => {
-  // One request; search and filters are applied client-side.
-  const { data, isLoading, error } = useReadTasks(buildPaginationParams())
-  const { data: taskAreasData } = useReadTaskAreas()
-  const taskAreas = useMemo(() => taskAreasData?.taskAreas ?? [], [taskAreasData])
-
-  const { members: membersData, me } = useMembers()
-  const members = useMemo(() => membersData.map(({ member }) => member), [membersData])
-
+  const [pageNumber, setPageNumber] = useState(PAGE_MIN_DEFAULT)
+  const [perPage, setPerPage] = useState(PAGE_DEFAULT_LIMIT)
   const [search, setSearch] = useState('')
   const [activeFilter, setActiveFilter] = useState<ActiveFilter>('active')
   const [assigneeFilter, setAssigneeFilter] = useState('all')
@@ -61,7 +56,19 @@ export const Tasks: React.FC = () => {
 
   const actions = useTaskActions(setToast)
 
+  const { data, isLoading, error } = useReadTasks(buildPaginationParams(pageNumber, perPage))
+  const { data: taskAreasData } = useReadTaskAreas()
+  const taskAreas = useMemo(() => taskAreasData?.taskAreas ?? [], [taskAreasData])
+  const { members: membersData, me } = useMembers()
+  const members = useMemo(() => membersData.map(({ member }) => member), [membersData])
+
   const tasks = useMemo(() => data?.tasks ?? [], [data])
+
+  const pageInfo = data?.pageInfo
+  const totalItems = pageInfo?.totalItems ?? tasks.length
+  const totalPages = pageInfo?.totalPages ?? 1
+  const firstItem = totalItems === 0 ? 0 : ((pageInfo?.pageNumber ?? pageNumber) - 1) * perPage + 1
+  const lastItem = firstItem === 0 ? 0 : firstItem + tasks.length - 1
 
   const editTask = target?.kind === 'edit' ? tasks.find((t) => t.id === target.id) : undefined
 
@@ -74,6 +81,13 @@ export const Tasks: React.FC = () => {
   const openEdit = (id: string) => {
     setTarget({ kind: 'edit', id })
     setDrawerOpen(true)
+  }
+
+  const handlePageChange = (_: unknown, zeroBasedPage: number) => setPageNumber(zeroBasedPage + 1)
+
+  const handlePerPageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setPerPage(Number(e.target.value))
+    setPageNumber(1)
   }
 
   if (isLoading) {
@@ -145,17 +159,30 @@ export const Tasks: React.FC = () => {
 
       {tasks.length === 0 ? (
         <Typography color='text.secondary' sx={{ py: 3 }}>
-          {tasks.length === 0 ? 'No tasks yet. Create the first one with “New task”.' : 'No tasks match your filters.'}
+          {totalItems === 0 ? 'No tasks yet. Create the first one with “New task”.' : 'No tasks on this page.'}
         </Typography>
       ) : (
         <>
           <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>
-            {tasks.length} task{tasks.length === 1 ? '' : 's'}
+            Showing {firstItem}–{lastItem} of {totalItems} task{totalItems === 1 ? '' : 's'} · Page{' '}
+            {pageInfo?.pageNumber ?? pageNumber} of {totalPages}
           </Typography>
           {tasks.map((t) => (
             <TaskRow key={t.id} task={t} onOpen={openEdit} />
           ))}
         </>
+      )}
+
+      {totalItems > 0 && (
+        <TablePagination
+          component='div'
+          count={totalItems}
+          page={(pageInfo?.pageNumber ?? pageNumber) - 1}
+          rowsPerPage={perPage}
+          rowsPerPageOptions={[10, 25, 50]}
+          onPageChange={handlePageChange}
+          onRowsPerPageChange={handlePerPageChange}
+        />
       )}
 
       <TaskDrawer
