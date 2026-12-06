@@ -1,6 +1,7 @@
 import {
   type MemberDto,
   PAGE_DEFAULT_LIMIT,
+  PAGE_MAX_LIMIT,
   PAGE_MIN_DEFAULT,
   type PaginationQuery,
   type TaskInstanceQuery,
@@ -122,7 +123,7 @@ export const buildTaskDetailParams = (
 export const buildTaskInstanceListParams = (
   dayKey: number,
   page: number = PAGE_MIN_DEFAULT,
-  limit: number = PAGE_DEFAULT_LIMIT,
+  limit: number = PAGE_MAX_LIMIT,
 ): TaskInstancesQuery => ({
   dueTo: dayBounds(dayKey).nextEnd.toISOString(),
   page,

@@ -68,11 +68,12 @@ export class TaskInstancesController {
     }
 
     const taskInstanceIds = content.map((taskInstance) => taskInstance.id)
+    const taskIds = content.map((taskInstance) => taskInstance.taskId)
     const canIncludeItems = checkPermission(req, false, permissions.taskInstanceItems.read)
     const canIncludeTasks = checkPermission(req, false, permissions.tasks.read)
 
     const items = canIncludeItems ? await this.service.readTaskInstanceItems(taskInstanceIds) : []
-    const tasks = canIncludeTasks ? await this.service.readTasks(taskInstanceIds) : []
+    const tasks = canIncludeTasks ? await this.service.readTasks(taskIds) : []
 
     return okResponse(toTaskInstanceDTOs(content, profiles, items, tasks), { page: pagination })
   }

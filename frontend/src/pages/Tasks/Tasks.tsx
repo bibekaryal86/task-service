@@ -14,7 +14,7 @@ import {
   Typography,
 } from '@mui/material'
 import React, { useMemo, useState } from 'react'
-import { PAGE_DEFAULT_LIMIT, taskEffortValues, taskPriorityValues } from 'task-service-common'
+import { taskEffortValues, taskPriorityValues } from 'task-service-common'
 
 import { TaskDrawer } from './TaskDrawer'
 import type { DrawerTarget } from './TaskDrawer'
@@ -68,21 +68,6 @@ export const Tasks: React.FC = () => {
   const actions = useTaskActions(setToast)
 
   const tasks = useMemo(() => data?.tasks ?? [], [data])
-
-  const visible = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return tasks
-      .filter((t) => activeFilter === 'all' || t.isActive === (activeFilter === 'active'))
-      .filter((t) => assigneeFilter === 'all' || t.assignedTo === assigneeFilter)
-      .filter(
-        (t) =>
-          !q ||
-          t.title.toLowerCase().includes(q) ||
-          (t.description ?? '').toLowerCase().includes(q) ||
-          (t.taskArea ?? []).some((a) => a.toLowerCase().includes(q)),
-      )
-      .sort((a, b) => a.title.localeCompare(b.title))
-  }, [tasks, search, activeFilter, assigneeFilter])
 
   const editTask = target?.kind === 'edit' ? tasks.find((t) => t.id === target.id) : undefined
 
@@ -165,13 +150,7 @@ export const Tasks: React.FC = () => {
           </ToggleButtonGroup>
         </Stack>
 
-        {tasks.length >= PAGE_DEFAULT_LIMIT && (
-          <Alert severity='info' sx={{ mb: 1.5 }}>
-            Showing the first {PAGE_DEFAULT_LIMIT} tasks. Some may be missing.
-          </Alert>
-        )}
-
-        {visible.length === 0 ? (
+        {tasks.length === 0 ? (
           <Typography color='text.secondary' sx={{ py: 3 }}>
             {tasks.length === 0
               ? 'No tasks yet. Create the first one with “New task”.'
@@ -180,9 +159,9 @@ export const Tasks: React.FC = () => {
         ) : (
           <>
             <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>
-              {visible.length} task{visible.length === 1 ? '' : 's'}
+              {tasks.length} task{tasks.length === 1 ? '' : 's'}
             </Typography>
-            {visible.map((t) => (
+            {tasks.map((t) => (
               <TaskRow key={t.id} task={t} onOpen={openEdit} />
             ))}
           </>
