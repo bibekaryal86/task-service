@@ -11,7 +11,7 @@ import {
   Typography,
 } from '@mui/material'
 import React, { useMemo, useState } from 'react'
-import { PAGE_DEFAULT_LIMIT, type TaskInstanceDto, TaskInstanceStatusSchema } from 'task-service-common'
+import { type TaskInstanceDto, TaskInstanceStatusSchema } from 'task-service-common'
 
 import { ConfirmCompleteDialog, RowMenu } from './Overlays.tsx'
 import { SummaryTiles } from './SummaryTiles.tsx'
@@ -63,7 +63,7 @@ export const Home: React.FC = () => {
   const { data: members } = useMembersList()
   const me = useCurrentUserId()
 
-  const [scope, setScope] = useState<'all' | 'mine'>('all')
+  const [scope, setScope] = useState<'all' | string>('all')
   const [drawerId, setDrawerId] = useState<string | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
@@ -82,8 +82,8 @@ export const Home: React.FC = () => {
 
   const taskInstances = useMemo(() => data?.taskInstances ?? [], [data])
   const groups = useMemo(
-    () => groupTaskInstances(taskInstances, dayKey, scope === 'mine' ? me : undefined),
-    [taskInstances, dayKey, scope, me],
+    () => groupTaskInstances(taskInstances, dayKey, scope === 'all' ? undefined : scope),
+    [taskInstances, dayKey, scope],
   )
   const drawerTask = useMemo(() => taskInstances.find((t) => t.id === drawerId), [taskInstances, drawerId])
 
@@ -130,22 +130,19 @@ export const Home: React.FC = () => {
             size='small'
             exclusive
             value={scope}
-            onChange={(_, v: 'all' | 'mine' | null) => v && setScope(v)}
+            onChange={(_, v: string | null) => v && setScope(v)}
+            sx={{ flexWrap: 'wrap' }}
           >
             <ToggleButton value='all' sx={{ textTransform: 'none', px: 1.5 }}>
               Everyone
             </ToggleButton>
-            <ToggleButton value='mine' disabled={!me} sx={{ textTransform: 'none', px: 1.5 }}>
-              My only
-            </ToggleButton>
+            {members?.map((m) => (
+              <ToggleButton key={m.member.id} value={m.member.id} sx={{ textTransform: 'none', px: 1.5 }}>
+                {m.member.name}
+              </ToggleButton>
+            ))}
           </ToggleButtonGroup>
         </Stack>
-
-        {taskInstances.length >= PAGE_DEFAULT_LIMIT && (
-          <Alert severity='info' sx={{ mb: 1.5 }}>
-            Showing the first {PAGE_DEFAULT_LIMIT} tasks. Some may be missing.
-          </Alert>
-        )}
 
         <SummaryTiles groups={groups} onJump={jump} />
 
