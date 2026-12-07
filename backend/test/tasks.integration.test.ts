@@ -95,6 +95,12 @@ describe('tasks HTTP integration', () => {
 
   const api = () => authenticated(app, allToken)
   const readTasks = (query: Query = {}) => api().get(tasksUrl).query(query)
+  const readTasksWithTaskAreas = (query: Query, areas: string[]) => {
+    const params = new URLSearchParams()
+    for (const [key, value] of Object.entries(query)) params.set(key, String(value))
+    for (const area of areas) params.append('taskArea', area)
+    return api().get(`${tasksUrl}?${params.toString()}`)
+  }
   const readTask = (id: string, query: Query = {}) => api().get(taskUrl(id)).query(query)
   const readTaskAreas = () => api().get(`${tasksUrl}/task-areas`)
 
@@ -593,6 +599,34 @@ describe('tasks HTTP integration', () => {
   })
 
   describe('list', () => {
+    async function seedFilterTasks() {
+      const firstMember = await seedMember(1)
+      const secondMember = await seedMember(2)
+      const entries = [
+        { title: 'ALPHA KITCHEN', assignedTo: firstMember, areas: ['KITCHEN'], recurrence: 0, isActive: true },
+        { title: 'ALPHA GARDEN', assignedTo: secondMember, areas: ['GARDEN'], recurrence: 7, isActive: false },
+        {
+          title: 'BETA GARDEN',
+          assignedTo: firstMember,
+          areas: ['GARDEN', 'OFFICE'],
+          recurrence: 3,
+          isActive: true,
+        },
+        { title: 'GAMMA EMPTY', assignedTo: secondMember, areas: [], recurrence: 0, isActive: false },
+      ]
+
+      for (const entry of entries) {
+        const id = await seedTask(entry.assignedTo, entry.title, entry.areas)
+        await queryTestDatabase('UPDATE tasks SET recurrence = $2, is_active = $3 WHERE id = $1', [
+          id,
+          entry.recurrence,
+          entry.isActive,
+        ])
+      }
+
+      return firstMember
+    }
+
     it('returns an empty page with zero totals when there are no tasks', async () => {
       const res = await readTasks().expect(200)
       expect(res.body.data).toEqual([])
@@ -662,6 +696,79 @@ describe('tasks HTTP integration', () => {
       const res = await readTasks({ page: 5, limit: 1 }).expect(200)
       expect(res.body.data).toEqual([])
       expect(res.body.metadata.responsePageInfo).toMatchObject({ totalItems: 1, totalPages: 1, pageNumber: 5 })
+    })
+
+    describe('filters', () => {
+      it('filters by assignee and supports the all assignees option', async () => {
+        const firstMember = await seedFilterTasks()
+
+        const filtered = await readTasks({ assignedTo: firstMember }).expect(200)
+        expect(namesOf(filtered)).toEqual(['ALPHA KITCHEN', 'BETA GARDEN'])
+
+        const all = await readTasks({ assignedTo: 'all' }).expect(200)
+        expect(namesOf(all)).toEqual(['ALPHA GARDEN', 'ALPHA KITCHEN', 'BETA GARDEN', 'GAMMA EMPTY'])
+      })
+
+      it.each([
+        ['active', ['ALPHA KITCHEN', 'BETA GARDEN']],
+        ['inactive', ['ALPHA GARDEN', 'GAMMA EMPTY']],
+        ['all', ['ALPHA GARDEN', 'ALPHA KITCHEN', 'BETA GARDEN', 'GAMMA EMPTY']],
+      ] as const)('filters by active state: %s', async (active, expected) => {
+        await seedFilterTasks()
+
+        const res = await readTasks({ active }).expect(200)
+        expect(namesOf(res)).toEqual(expected)
+      })
+
+      it.each([
+        ['once', ['ALPHA KITCHEN', 'GAMMA EMPTY']],
+        ['recurring', ['ALPHA GARDEN', 'BETA GARDEN']],
+        ['all', ['ALPHA GARDEN', 'ALPHA KITCHEN', 'BETA GARDEN', 'GAMMA EMPTY']],
+      ] as const)('filters by recurrence: %s', async (recurrence, expected) => {
+        await seedFilterTasks()
+
+        const res = await readTasks({ recurrence }).expect(200)
+        expect(namesOf(res)).toEqual(expected)
+      })
+
+      it('matches title patterns with SQL LIKE semantics', async () => {
+        await seedFilterTasks()
+
+        const res = await readTasks({ title: 'ALPHA' }).expect(200)
+        expect(namesOf(res)).toEqual(['ALPHA GARDEN', 'ALPHA KITCHEN'])
+        expect(res.body.metadata.responsePageInfo).toMatchObject({ totalItems: 2, totalPages: 1 })
+      })
+
+      it('matches tasks overlapping any requested task area', async () => {
+        await seedFilterTasks()
+
+        const singleArea = await readTasksWithTaskAreas({}, ['GARDEN']).expect(200)
+        expect(namesOf(singleArea)).toEqual(['ALPHA GARDEN', 'BETA GARDEN'])
+
+        const res = await readTasksWithTaskAreas({}, ['KITCHEN', 'GARDEN']).expect(200)
+        expect(namesOf(res)).toEqual(['ALPHA GARDEN', 'ALPHA KITCHEN', 'BETA GARDEN'])
+
+        const noMatch = await readTasksWithTaskAreas({}, ['GARAGE']).expect(200)
+        expect(noMatch.body.data).toEqual([])
+        expect(noMatch.body.metadata.responsePageInfo).toMatchObject({ totalItems: 0, totalPages: 0 })
+      })
+
+      it('combines all filters and reports pagination totals for the filtered result', async () => {
+        const firstMember = await seedFilterTasks()
+
+        const res = await readTasksWithTaskAreas(
+          {
+            assignedTo: firstMember,
+            active: 'active',
+            recurrence: 'recurring',
+            title: 'GARDEN',
+          },
+          ['GARDEN', 'OFFICE'],
+        ).expect(200)
+
+        expect(namesOf(res)).toEqual(['BETA GARDEN'])
+        expect(res.body.metadata.responsePageInfo).toMatchObject({ totalItems: 1, totalPages: 1 })
+      })
     })
 
     it.each<[string, Query]>([

@@ -82,7 +82,10 @@ export const TasksQuerySchema = PaginationQuerySchema.extend({
   active: z.enum(['all', 'active', 'inactive']).optional(),
   recurrence: z.enum(['all', 'once', 'recurring']).optional(),
   title: z.string().optional(),
-  taskArea: z.array(z.string()).optional(),
+  taskArea: z
+    .union([z.string(), z.array(z.string())])
+    .transform((areas) => (Array.isArray(areas) ? areas : [areas]))
+    .optional(),
 })
 export type TasksQuery = z.infer<typeof TasksQuerySchema>
 
