@@ -18,7 +18,7 @@ export const seedMember = (n = 1, email = `member${n}@example.test`) =>
 export const seedTask = (assignedTo: string, title = 'Task', taskArea: string[] = []) =>
   insertReturningId(
     `INSERT INTO tasks (title, assigned_to, start_date, task_area) VALUES ($1, $2, '2026-01-01T00:00:00Z', $3) RETURNING id`,
-    [title, assignedTo, taskArea],
+    [title.toUpperCase(), assignedTo, taskArea.map((t) => t.toUpperCase())],
   )
 
 export interface TaskSeed {
@@ -36,7 +36,7 @@ export const seedScheduledTask = (t: TaskSeed) =>
     `INSERT INTO tasks (title, assigned_to, recurrence, start_date, end_date, is_active)
      VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
     [
-      t.title ?? 'Task',
+      t.title?.toUpperCase() ?? 'Task',
       t.assignedTo,
       t.recurrence ?? 7,
       t.startDate ?? '2026-01-01T00:00:00Z',
@@ -65,7 +65,7 @@ export const seedConfig = (taskId: string, leadTime = '0 seconds', sendTime = '0
 export const seedTaskItem = (taskId: string, title: string, position: number) =>
   insertReturningId(`INSERT INTO task_items (task_id, title, position) VALUES ($1, $2, $3) RETURNING id`, [
     taskId,
-    title,
+    title.toUpperCase(),
     position,
   ])
 

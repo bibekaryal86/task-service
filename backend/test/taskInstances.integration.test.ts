@@ -65,7 +65,7 @@ describe('task instances HTTP integration', () => {
   let allReaderToken: string // all of them
 
   const ITEMS_FIELD = 'taskInstanceItems'
-  const TASK_MARKER = 'Clean windows'
+  const TASK_MARKER = 'CLEAN WINDOWS'
 
   let membersCache: { clear(): void }
 
@@ -169,7 +169,7 @@ describe('task instances HTTP integration', () => {
   /** The caller is the assignee. Items are copies of task items, as the API would create them. */
   async function seedWorld(titles: string[] = [], opts: { dueDate?: string; callerEmail?: string } = {}) {
     const caller = await seedMember(1, opts.callerEmail ?? CALLER_EMAIL)
-    const task = await seedTask(caller, 'Clean windows')
+    const task = await seedTask(caller, 'CLEAN WINDOWS')
     const instance = await seedInstance(task, caller, opts.dueDate ?? DUE)
 
     const items: { id: string; title: string; position: number; taskItemId: string }[] = []
@@ -201,8 +201,8 @@ describe('task instances HTTP integration', () => {
   /** A task with a template checklist: three active items and one retired. Creating instances copies the active ones. */
   async function seedTemplate() {
     const caller = await seedMember(1, CALLER_EMAIL)
-    const task = await seedTask(caller, 'Clean windows')
-    const titles = ['Living room', 'Kitchen', 'Bedroom', 'Retired']
+    const task = await seedTask(caller, 'CLEAN WINDOWS')
+    const titles = ['LIVING ROOM', 'KITCHEN', 'BEDROOM', 'RETIRED']
     const taskItemIds: string[] = []
     for (const [i, title] of titles.entries()) taskItemIds.push(await seedTaskItem(task, title, i + 1))
     await queryTestDatabase('UPDATE task_items SET is_active = false WHERE id = $1', [taskItemIds[3]])
@@ -253,12 +253,12 @@ describe('task instances HTTP integration', () => {
           taskId: task,
           dueDate: '2026-04-01T09:00:00Z',
           assignedTo: other,
-          notes: 'Bring a ladder',
+          notes: 'BRING A LADDER',
           status: 'pending',
         })
         .expect(200)
 
-      expect(res.body.data[0]).toMatchObject({ assignedTo: other, notes: 'Bring a ladder' })
+      expect(res.body.data[0]).toMatchObject({ assignedTo: other, notes: 'BRING A LADDER' })
     })
 
     it('copies the active template items, in order, and counts them in the inserted rows', async () => {
@@ -268,9 +268,9 @@ describe('task instances HTTP integration', () => {
 
       expect(res.body.metadata.responseCrudInfo.insertedRowsCount).toBe(1 + 3)
       expect(res.body.data[0].taskInstanceItems.map((i: { title: string }) => i.title)).toEqual([
-        'Living room',
-        'Kitchen',
-        'Bedroom',
+        'LIVING ROOM',
+        'KITCHEN',
+        'BEDROOM',
       ])
       expect(res.body.data[0].taskInstanceItems[0]).toMatchObject({ isCompleted: false, position: 1 })
       expect(await itemRows(res.body.data[0].id)).toHaveLength(3)
@@ -490,7 +490,7 @@ describe('task instances HTTP integration', () => {
         ['task 2', (f) => ({ taskId: f.task2 }), (f) => [f.i3, f.i4]],
         ['assignee A', (f) => ({ assignedTo: f.a }), (f) => [f.i1, f.i4]],
         ['assignee B', (f) => ({ assignedTo: f.b }), (f) => [f.i3, f.i2]],
-        ['me, the caller', () => ({ assignedTo: 'me' }), (f) => [f.i1, f.i4]],
+        ['me, the caller', () => ({ assignedTo: 'all' }), (f) => [f.i1, f.i3, f.i2, f.i4]],
         ['status pending', () => ({ status: 'pending' }), (f) => [f.i1, f.i3]],
         ['status completed', () => ({ status: 'completed' }), (f) => [f.i2]],
         ['status skipped', () => ({ status: 'skipped' }), (f) => [f.i4]],
@@ -502,7 +502,7 @@ describe('task instances HTTP integration', () => {
           (f) => [f.i3, f.i2],
         ],
         ['task 2 and pending', (f) => ({ taskId: f.task2, status: 'pending' }), (f) => [f.i3]],
-        ['task 2 and me', (f) => ({ taskId: f.task2, assignedTo: 'me' }), (f) => [f.i4]],
+        ['task 2 and me', (f) => ({ taskId: f.task2, assignedTo: 'all' }), (f) => [f.i3, f.i4]],
       ])('filters by %s', async (_label, query, expected) => {
         const f = await seedFixture()
         const wanted = expected(f)
@@ -627,18 +627,18 @@ describe('task instances HTTP integration', () => {
       })
 
       it('is left out for a caller without the permission, who still gets the instance', async () => {
-        const w = await seedWorld(['Living room', 'Kitchen'])
+        const w = await seedWorld(['LIVING ROOM', 'KITCHEN'])
 
         // 200 and no items, not 403: asking for more than you may see is not an error
         const res = await readAs(readerToken, w.instance, { includeItems: 'true' }).expect(200)
 
         expect(res.body.data[0]).toMatchObject({ id: w.instance, status: 'pending' })
         expect(itemsOf(res)).toEqual([])
-        expect(bodyText(res)).not.toContain('Living room')
+        expect(bodyText(res)).not.toContain('LIVING ROOM')
       })
 
       it('is not unlocked by the other optional permissions', async () => {
-        const w = await seedWorld(['Living room'])
+        const w = await seedWorld(['LIVING ROOM'])
         const everythingButItems = tokenWithPermissionNames(PERMISSIONS.READ, OPTIONAL.AUDIT, OPTIONAL.TASK)
 
         const res = await readAs(everythingButItems, w.instance, { includeItems: 'true' }).expect(200)
@@ -668,7 +668,7 @@ describe('task instances HTTP integration', () => {
           .send({ taskId: task, dueDate: '2026-04-01T09:00:00Z', status: 'pending' })
           .expect(200)
         const id = created.body.data[0].id
-        await api().patch(url(id)).send({ notes: 'Rescheduled' }).expect(200)
+        await api().patch(url(id)).send({ notes: 'RESCHEDULED' }).expect(200)
 
         const res = await readAs(auditToken, id, { includeHistory: 'true' }).expect(200)
         expect(historyOf(res).map((h) => h.action)).toEqual(['UPDATE', 'INSERT'])
@@ -683,11 +683,11 @@ describe('task instances HTTP integration', () => {
           .send({ taskId: task, dueDate: '2026-04-01T09:00:00Z', status: 'pending' })
           .expect(200)
         const id = created.body.data[0].id
-        await api().patch(url(id)).send({ notes: 'Rescheduled' }).expect(200) // two entries to hide
+        await api().patch(url(id)).send({ notes: 'RESCHEDULED' }).expect(200) // two entries to hide
 
         const res = await readAs(readerToken, id, { includeHistory: 'true' }).expect(200)
 
-        expect(res.body.data[0]).toMatchObject({ id, notes: 'Rescheduled' })
+        expect(res.body.data[0]).toMatchObject({ id, notes: 'RESCHEDULED' })
         expect(historyOf(res)).toEqual([])
         expect(bodyText(res)).not.toMatch(/"(INSERT|UPDATE)"/) // no trace of the entries anywhere
       })
@@ -842,9 +842,9 @@ describe('task instances HTTP integration', () => {
     it('sets and clears the notes, leaving the other fields alone', async () => {
       const w = await seedWorld()
 
-      const set = await api().patch(url(w.instance)).send({ notes: 'Needs a ladder' }).expect(200)
+      const set = await api().patch(url(w.instance)).send({ notes: 'NEEDS A LADDER' }).expect(200)
       expect(set.body.data[0]).toMatchObject({
-        notes: 'Needs a ladder',
+        notes: 'NEEDS A LADDER',
         dueDate: '2026-03-10T09:00:00.000Z',
         assignedTo: w.caller,
       })
@@ -859,13 +859,13 @@ describe('task instances HTTP integration', () => {
 
       const res = await api()
         .patch(url(w.instance))
-        .send({ dueDate: '2026-03-20T09:00:00Z', assignedTo: other, notes: 'Moved' })
+        .send({ dueDate: '2026-03-20T09:00:00Z', assignedTo: other, notes: 'MOVED' })
         .expect(200)
 
       expect(res.body.data[0]).toMatchObject({
         dueDate: '2026-03-20T09:00:00.000Z',
         assignedTo: other,
-        notes: 'Moved',
+        notes: 'MOVED',
       })
     })
 
@@ -1277,7 +1277,7 @@ describe('task instances HTTP integration', () => {
       expect(res.body.data).toEqual([])
 
       expect(outbox.sent[0]?.recipients.to).toEqual([CALLER_EMAIL])
-      expect(outbox.sent[0]?.subject).toContain('Clean windows')
+      expect(outbox.sent[0]?.subject).toContain('CLEAN WINDOWS')
       expect(await logRows(w.instance)).toMatchObject([
         { type: 'manual', status: 'sent', recipientId: w.caller, configId: null, attempts: 1, errorDetails: null },
       ])

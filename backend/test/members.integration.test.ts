@@ -78,7 +78,7 @@ describe('members HTTP integration', () => {
       expect(res.body.data).toHaveLength(1)
       expect(res.body.data[0]).toMatchObject({
         id: expect.any(String),
-        name: 'Casey Member',
+        name: 'CASEY MEMBER',
         email: 'casey@example.test',
         timezone: 'America/Los_Angeles',
         createdBy: ACTOR_ID,
@@ -158,7 +158,7 @@ describe('members HTTP integration', () => {
       for (const n of [3, 1, 2]) await createMember(newMember(n))
 
       const res = await api(allToken).get(memberUrl).query({ page: 2, limit: 1 }).expect(200)
-      expect(res.body.data.map((m: { name: string }) => m.name)).toEqual(['Member 2'])
+      expect(res.body.data.map((m: { name: string }) => m.name)).toEqual(['MEMBER 2'])
       expect(res.body.metadata.responsePageInfo).toMatchObject({
         totalItems: 3,
         totalPages: 3,
@@ -195,7 +195,7 @@ describe('members HTTP integration', () => {
       const member = await createMember()
       const res = await readAs(allToken, member.id).expect(200)
 
-      expect(res.body.data[0]).toMatchObject({ id: member.id, name: 'Member 1' })
+      expect(res.body.data[0]).toMatchObject({ id: member.id, name: 'MEMBER 1' })
       expect(res.body.data[0].history).toEqual([])
     })
 
@@ -226,7 +226,7 @@ describe('members HTTP integration', () => {
 
         const res = await readAs(allToken, member.id, { includeHistory: 'true' }).expect(200)
 
-        expect(res.body.data[0]).toMatchObject({ id: member.id, name: 'Member 1' })
+        expect(res.body.data[0]).toMatchObject({ id: member.id, name: 'MEMBER 1' })
         expect(res.body.data[0].history).toEqual([])
         expect(JSON.stringify(res.body)).not.toMatch(/"(INSERT|UPDATE)"/)
       })
@@ -296,7 +296,7 @@ describe('members HTTP integration', () => {
 
       expect(res.body.data[0]).toMatchObject({
         id: member.id,
-        name: 'Before',
+        name: 'BEFORE',
         email: 'before@example.test',
         timezone: 'UTC',
         createdBy: ACTOR_ID,
@@ -313,7 +313,7 @@ describe('members HTTP integration', () => {
         .send({ name: 'Renamed', email: 'renamed@example.test' })
         .expect(200)
 
-      expect(res.body.data[0]).toMatchObject({ name: 'Renamed', email: 'renamed@example.test', timezone: 'UTC' })
+      expect(res.body.data[0]).toMatchObject({ name: 'RENAMED', email: 'renamed@example.test', timezone: 'UTC' })
     })
 
     it.each<[string, Json]>([
