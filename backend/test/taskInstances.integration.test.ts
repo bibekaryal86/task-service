@@ -490,7 +490,7 @@ describe('task instances HTTP integration', () => {
         ['task 2', (f) => ({ taskId: f.task2 }), (f) => [f.i3, f.i4]],
         ['assignee A', (f) => ({ assignedTo: f.a }), (f) => [f.i1, f.i4]],
         ['assignee B', (f) => ({ assignedTo: f.b }), (f) => [f.i3, f.i2]],
-        ['me, the caller', () => ({ assignedTo: 'all' }), (f) => [f.i1, f.i3, f.i2, f.i4]],
+        ['all assignees', () => ({ assignedTo: 'all' }), (f) => [f.i1, f.i3, f.i2, f.i4]],
         ['status pending', () => ({ status: 'pending' }), (f) => [f.i1, f.i3]],
         ['status completed', () => ({ status: 'completed' }), (f) => [f.i2]],
         ['status skipped', () => ({ status: 'skipped' }), (f) => [f.i4]],
@@ -502,7 +502,7 @@ describe('task instances HTTP integration', () => {
           (f) => [f.i3, f.i2],
         ],
         ['task 2 and pending', (f) => ({ taskId: f.task2, status: 'pending' }), (f) => [f.i3]],
-        ['task 2 and me', (f) => ({ taskId: f.task2, assignedTo: 'all' }), (f) => [f.i3, f.i4]],
+        ['task 2 and all assignees', (f) => ({ taskId: f.task2, assignedTo: 'all' }), (f) => [f.i3, f.i4]],
       ])('filters by %s', async (_label, query, expected) => {
         const f = await seedFixture()
         const wanted = expected(f)
@@ -510,6 +510,26 @@ describe('task instances HTTP integration', () => {
         const res = await readInstances(query(f)).expect(200)
         expect(idsOf(res)).toEqual(wanted)
         expect(res.body.metadata.responsePageInfo.totalItems).toBe(wanted.length) // totals follow the filter
+      })
+
+      it('combines all filters and includes both due-date boundaries', async () => {
+        const f = await seedFixture()
+
+        const res = await readInstances({
+          taskId: f.task2,
+          assignedTo: f.b,
+          status: 'pending',
+          dueFrom: '2026-03-12T09:00:00Z',
+          dueTo: '2026-03-12T09:00:00Z',
+        }).expect(200)
+
+        expect(idsOf(res)).toEqual([f.i3])
+        expect(res.body.metadata.responsePageInfo).toMatchObject({
+          totalItems: 1,
+          totalPages: 1,
+          pageNumber: 1,
+          perPage: 50,
+        })
       })
 
       it('returns an empty page, not an error, when nothing matches', async () => {
