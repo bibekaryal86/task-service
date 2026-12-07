@@ -33,7 +33,7 @@ export class TasksRepository implements Repository<Task, TaskCreate, TaskUpdate,
     if (filter.recurrence !== undefined) {
       conditions.push(filter.recurrence === 0 ? eq(tasks.recurrence, 0) : gt(tasks.recurrence, 0))
     }
-    if (filter.title !== undefined) conditions.push(like(tasks.title, filter.title))
+    if (filter.title !== undefined) conditions.push(like(tasks.title, `%${filter.title}%`))
     if (filter.taskArea !== undefined && filter.taskArea.length > 0) {
       conditions.push(arrayOverlaps(tasks.taskArea, filter.taskArea))
     }

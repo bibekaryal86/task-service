@@ -86,7 +86,7 @@ export const toTaskDTO = (
 
 export const toTaskFilter = (q: {
   assignedTo?: string | undefined
-  isActive?: 'all' | 'active' | 'inactive' | undefined
+  active?: 'all' | 'active' | 'inactive' | undefined
   recurrence?: 'all' | 'once' | 'recurring' | undefined
   title?: string | undefined
   taskArea?: string[] | undefined
@@ -95,8 +95,8 @@ export const toTaskFilter = (q: {
     q.assignedTo.trim() !== 'all' && {
       assignedTo: BigInt(q.assignedTo.trim()),
     }),
-  ...(q.isActive === 'active' && { isActive: true }),
-  ...(q.isActive === 'inactive' && { isActive: false }),
+  ...(q.active === 'active' && { isActive: true }),
+  ...(q.active === 'inactive' && { isActive: false }),
   ...(q.recurrence === 'once' && { recurrence: 0 }),
   ...(q.recurrence === 'recurring' && { recurrence: 1 }),
   ...(q.title?.trim() && { title: q.title.trim() }),
