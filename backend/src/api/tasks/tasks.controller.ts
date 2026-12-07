@@ -1,14 +1,14 @@
 import type { Request, Response } from 'express'
 import {
   IdParamSchema,
-  PaginationQuerySchema,
   permissions,
   TaskCreateSchema,
   TaskQuerySchema,
+  TasksQuerySchema,
   TaskUpdateSchema,
 } from 'task-service-common'
 
-import { toTaskCreate, toTaskDTO, toTaskDTOs, toTaskUpdate } from '@/api/tasks/tasks.mapper'
+import { toTaskCreate, toTaskDTO, toTaskDTOs, toTaskFilter, toTaskUpdate } from '@/api/tasks/tasks.mapper'
 import type { TasksService } from '@/api/tasks/tasks.service'
 import type { TaskLifecycleService } from '@/domain/taskLifecycle.service'
 import { NotFoundError } from '@/errors'
@@ -47,9 +47,10 @@ export class TasksController {
   }
 
   readTasks = async (req: Request, _res: Response) => {
-    const { page, limit } = PaginationQuerySchema.parse(req.query)
+    const { page, limit, ...filters } = TasksQuerySchema.parse(req.query)
+
     const [{ content, pagination }, profiles] = await Promise.all([
-      this.tasksService.readTasks(page, limit),
+      this.tasksService.readTasks(page, limit, { ...toTaskFilter(filters) }),
       listProfiles(),
     ])
     return okResponse(toTaskDTOs(content, profiles), { page: pagination })

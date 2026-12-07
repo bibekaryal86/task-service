@@ -1,6 +1,6 @@
-import { asc, eq, and, gt, inArray, sql } from 'drizzle-orm'
+import { asc, eq, and, gt, inArray, sql, type SQL, like, arrayOverlaps } from 'drizzle-orm'
 
-import type { Task, TaskCreate, TaskUpdate } from '@/api/tasks/tasks.types'
+import type { Task, TaskCreate, TaskFilter, TaskUpdate } from '@/api/tasks/tasks.types'
 import { db } from '@/database/drizzle'
 import type { Repository } from '@/database/repository'
 import { tasks } from '@/database/schema'
@@ -23,15 +23,28 @@ export class TasksRepository implements Repository<Task, TaskCreate, TaskUpdate,
     throw new NotImplementedError()
   }
 
-  async read(pageNumber: number, perPage: number): Promise<PaginatedResult<Task>> {
+  async read(pageNumber: number, perPage: number, filter: TaskFilter = {}): Promise<PaginatedResult<Task>> {
     pageNumber = Math.max(1, pageNumber)
     perPage = Math.max(1, perPage)
 
+    const conditions: SQL[] = []
+    if (filter.assignedTo !== undefined) conditions.push(eq(tasks.assignedTo, filter.assignedTo))
+    if (filter.isActive !== undefined) conditions.push(eq(tasks.isActive, filter.isActive))
+    if (filter.recurrence !== undefined) {
+      conditions.push(filter.recurrence === 0 ? eq(tasks.recurrence, 0) : gt(tasks.recurrence, 0))
+    }
+    if (filter.title !== undefined) conditions.push(like(tasks.title, filter.title))
+    if (filter.taskArea !== undefined && filter.taskArea.length > 0) {
+      conditions.push(arrayOverlaps(tasks.taskArea, filter.taskArea))
+    }
+    const where = conditions.length > 0 ? and(...conditions) : undefined
+
     const [totalItems, data] = await Promise.all([
-      this.database.$count(tasks),
+      this.database.$count(tasks, where),
       this.database
         .select()
         .from(tasks)
+        .where(where)
         .orderBy(asc(tasks.title), asc(tasks.id)) // id as tiebreaker keeps pages stable
         .limit(perPage)
         .offset((pageNumber - 1) * perPage),

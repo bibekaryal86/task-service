@@ -64,7 +64,10 @@ export const toTaskInstanceFilter = (q: {
   dueTo?: string | undefined
 }): TaskInstanceFilter => ({
   ...(q.taskId !== undefined && { taskId: BigInt(q.taskId) }),
-  ...(q.assignedTo !== undefined && { assignedTo: BigInt(q.assignedTo) }),
+  ...(q.assignedTo?.trim() &&
+    q.assignedTo.trim() !== 'all' && {
+      assignedTo: BigInt(q.assignedTo.trim()),
+    }),
   ...(q.status !== undefined && { status: q.status }),
   ...(q.dueFrom !== undefined && { dueFrom: new Date(q.dueFrom) }),
   ...(q.dueTo !== undefined && { dueTo: new Date(q.dueTo) }),

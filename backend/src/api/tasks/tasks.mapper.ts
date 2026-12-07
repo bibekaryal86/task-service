@@ -6,7 +6,7 @@ import { toTaskInstanceDTOs } from '@/api/taskInstances/taskInstances.mapper'
 import type { TaskInstance } from '@/api/taskInstances/taskInstances.types'
 import { toTaskItemDTOs } from '@/api/tasks/taskItems.mapper'
 import type { TaskItem } from '@/api/tasks/taskItems.types'
-import type { Task, TaskCreateInput, TaskUpdate } from '@/api/tasks/tasks.types'
+import type { Task, TaskCreateInput, TaskFilter, TaskUpdate } from '@/api/tasks/tasks.types'
 import { toAuditLogsDTO } from '@/database/mapper/audit.mapper'
 import type { AuditLog } from '@/database/schema'
 import type { Profile } from '@/lib/authsvc'
@@ -82,4 +82,25 @@ export const toTaskDTO = (
   taskItems: taskItems.length > 0 ? toTaskItemDTOs(taskItems, profiles) : [],
   taskInstances: taskInstances.length > 0 ? toTaskInstanceDTOs(taskInstances, profiles) : [],
   notificationConfigs: notificationConfigs.length > 0 ? toNotificationConfigDTOs(notificationConfigs, profiles) : [],
+})
+
+export const toTaskFilter = (q: {
+  assignedTo?: string | undefined
+  isActive?: 'all' | 'active' | 'inactive' | undefined
+  recurrence?: 'all' | 'once' | 'recurring' | undefined
+  title?: string | undefined
+  taskArea?: string[] | undefined
+}): TaskFilter => ({
+  ...(q.assignedTo?.trim() &&
+    q.assignedTo.trim() !== 'all' && {
+      assignedTo: BigInt(q.assignedTo.trim()),
+    }),
+  ...(q.isActive === 'active' && { isActive: true }),
+  ...(q.isActive === 'inactive' && { isActive: false }),
+  ...(q.recurrence === 'once' && { recurrence: 0 }),
+  ...(q.recurrence === 'recurring' && { recurrence: 1 }),
+  ...(q.title?.trim() && { title: q.title.trim() }),
+  ...(q.taskArea !== undefined && {
+    taskArea: q.taskArea.map((area) => area.trim()).filter(Boolean),
+  }),
 })

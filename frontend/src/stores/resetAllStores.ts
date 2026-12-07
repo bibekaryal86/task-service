@@ -1,12 +1,15 @@
-// import { query } from '@queries'
-
 import { useAlertStore } from './useAlertStore.ts'
+import { useMemberStore } from './useMemberStore.ts'
 import { useSpinnerStore } from './useSpinnerStore.ts'
+import { useTaskStore } from './useTaskStore.ts'
+
+import { query } from '@/queries'
 
 export const resetAllStores = () => {
-  // also clear Tanstack query cache TODO
-  // query.clear()
-
   useAlertStore.getState().resetAlertState()
   useSpinnerStore.getState().resetSpinnerState()
+  useMemberStore.getState().resetMemberState()
+  useTaskStore.getState().resetTaskState()
+
+  query.clear()
 }

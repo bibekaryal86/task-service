@@ -47,17 +47,11 @@ export class TaskInstancesController {
   }
 
   readTaskInstances = async (req: Request, _res: Response) => {
-    const { page, limit, assignedTo, ...rest } = TaskInstancesQuerySchema.parse(req.query)
-    const assignee =
-      assignedTo === 'me'
-        ? getMember(req, await this.membersService.readAllMembers()).id
-        : assignedTo !== undefined
-          ? BigInt(assignedTo)
-          : undefined
+    const { page, limit, ...filters } = TaskInstancesQuerySchema.parse(req.query)
+
     const [{ content, pagination }, profiles] = await Promise.all([
       this.service.readTaskInstances(page, limit, {
-        ...toTaskInstanceFilter(rest),
-        ...(assignee !== undefined && { assignedTo: assignee }),
+        ...toTaskInstanceFilter(filters),
       }),
       listProfiles(),
     ])

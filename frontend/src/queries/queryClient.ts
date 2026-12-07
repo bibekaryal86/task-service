@@ -26,7 +26,6 @@ export const useInvalidateQueryKeys = () => {
   return () => {
     void queryClient.invalidateQueries({ queryKey: tasksQueryKeys.all })
     void queryClient.invalidateQueries({ queryKey: taskInstancesQueryKeys.all })
-    void queryClient.invalidateQueries({ queryKey: ['configs'] })
     void queryClient.invalidateQueries({ queryKey: notificationLogsQueryKeys.all })
     void queryClient.invalidateQueries({ queryKey: membersQueryKeys.all })
     void queryClient.invalidateQueries({ queryKey: refQueryKeys.all })

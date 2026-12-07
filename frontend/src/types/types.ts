@@ -52,3 +52,6 @@ export type CalendarItem = {
   notes: string
   items: { id: string; title: string; done: boolean }[]
 }
+
+export type ActiveFilter = 'active' | 'inactive' | 'all'
+export type RecurrenceFilter = 'all' | 'once' | 'repeatable'
