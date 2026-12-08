@@ -3,11 +3,16 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
   CircularProgress,
   Container,
+  MenuItem,
   Snackbar,
   Stack,
   TablePagination,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from '@mui/material'
 import React, { useMemo, useState } from 'react'
@@ -24,9 +29,11 @@ import type { DrawerTarget } from './TaskDrawer'
 import { TaskRow } from './TaskList'
 
 import { useTaskActions } from '@/actions'
+import { AutoCompleteMultiple, AutoCompleteSingle } from '@/components'
 import { useMembers } from '@/contexts'
 import { useReadTaskAreas, useReadTasks } from '@/queries'
-import type { TaskFormValues } from '@/types'
+import { useTaskStore } from '@/stores'
+import type { ActiveFilter, RecurrenceFilter, TaskFormValues } from '@/types'
 import { buildPaginationParams } from '@/utils'
 
 const emptyForm = (assignedTo: string): TaskFormValues => ({
@@ -85,6 +92,57 @@ export const Tasks: React.FC = () => {
     pageInfo.totalItems === 0 ? 0 : ((pageInfo.pageNumber ?? pagination.pageNumber) - 1) * pagination.perPage + 1
   const lastItem = firstItem === 0 ? 0 : firstItem + tasks.length - 1
 
+  const {
+    taskFilterAssignedTo,
+    taskFilterActive,
+    taskFilterRecurrence,
+    taskFilterTitle,
+    taskFilterTaskArea,
+    setTaskFilterAssignedTo,
+    setTaskFilterActive,
+    setTaskFilterRecurrence,
+    setTaskFilterTitle,
+    setTaskFilterTaskArea,
+    resetTaskState,
+  } = useTaskStore()
+
+  const isFilterActive =
+    (taskFilterAssignedTo && taskFilterActive !== 'all') ||
+    (taskFilterActive && taskFilterActive !== 'all') ||
+    (taskFilterRecurrence && taskFilterRecurrence !== 'all') ||
+    taskFilterTitle?.trim() !== '' ||
+    (taskFilterTaskArea && taskFilterTaskArea.length > 0)
+
+  const filterActiveChips = () => (
+    <>
+      <Chip
+        label='Filters Active'
+        size='small'
+        color='primary'
+        variant='outlined'
+        sx={{ height: 25, fontSize: '0.875rem' }}
+      />
+      <Button
+        size='small'
+        color='primary'
+        variant='outlined'
+        disabled={!isFilterActive}
+        onClick={resetTaskState}
+        sx={{
+          height: 25,
+          minWidth: 0,
+          px: 1.5,
+          fontSize: '0.875rem',
+          fontWeight: 'normal',
+          lineHeight: 1,
+          borderRadius: 10,
+        }}
+      >
+        Clear filters
+      </Button>
+    </>
+  )
+
   const editTask = target?.kind === 'edit' ? tasks.find((t) => t.id === target.id) : undefined
 
   const openCreate = () => {
@@ -131,17 +189,92 @@ export const Tasks: React.FC = () => {
           New task
         </Button>
       </Stack>
+      <Stack direction='row' sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
+        <TextField
+          select
+          size='small'
+          value={taskFilterAssignedTo}
+          onChange={(e) => setTaskFilterAssignedTo(e.target.value)}
+          sx={{ minWidth: 150 }}
+          label='Assigned to'
+        >
+          <MenuItem value='all'>Everyone</MenuItem>
+          {members.map((m) => (
+            <MenuItem key={m.id} value={m.id}>
+              {m.name}
+            </MenuItem>
+          ))}
+        </TextField>
+        <ToggleButtonGroup
+          size='small'
+          exclusive
+          value={taskFilterActive}
+          onChange={(_, v: ActiveFilter | null) => v && setTaskFilterActive(v)}
+        >
+          <ToggleButton value='all' sx={{ textTransform: 'none', px: 1.5 }}>
+            All
+          </ToggleButton>
+          <ToggleButton value='active' sx={{ textTransform: 'none', px: 1.5 }}>
+            Active
+          </ToggleButton>
+          <ToggleButton value='inactive' sx={{ textTransform: 'none', px: 1.5 }}>
+            Inactive
+          </ToggleButton>
+        </ToggleButtonGroup>
+        <ToggleButtonGroup
+          size='small'
+          exclusive
+          value={taskFilterRecurrence}
+          onChange={(_, v: RecurrenceFilter | null) => v && setTaskFilterRecurrence(v)}
+        >
+          <ToggleButton value='all' sx={{ textTransform: 'none', px: 1.5 }}>
+            All
+          </ToggleButton>
+          <ToggleButton value='once' sx={{ textTransform: 'none', px: 1.5 }}>
+            Once
+          </ToggleButton>
+          <ToggleButton value='recurring' sx={{ textTransform: 'none', px: 1.5 }}>
+            Recurring
+          </ToggleButton>
+        </ToggleButtonGroup>
+        <AutoCompleteMultiple
+          value={taskFilterTaskArea || []}
+          onChange={(tags: string[]) => setTaskFilterTaskArea(tags)}
+          options={taskAreas || []}
+          label='Task Areas'
+          placeholder='Type and press Enter'
+          size='small'
+        />
+        <AutoCompleteSingle
+          value={taskFilterTitle || ''}
+          onChange={(next) => setTaskFilterTitle(next)}
+          label='Title'
+          placeholder='Type and press Enter'
+          size='small'
+          sx={{ gridColumn: '1 / -1' }}
+        />
+      </Stack>
 
       {tasks.length === 0 ? (
-        <Typography color='text.secondary' sx={{ py: 3 }}>
-          {pageInfo.totalItems === 0 ? 'No tasks yet. Create the first one with “New task”.' : 'No tasks on this page.'}
-        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+          <Typography color='text.secondary' sx={{ py: 3 }}>
+            {isFilterActive
+              ? 'No tasks match your filters.'
+              : pageInfo.totalItems === 0
+                ? 'No tasks yet. Create the first one with “New task”.'
+                : 'No tasks on this page.'}
+          </Typography>
+          {isFilterActive && filterActiveChips()}
+        </Box>
       ) : (
         <>
-          <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>
-            Showing {firstItem}–{lastItem} of {pageInfo.totalItems} task{pageInfo.totalItems === 1 ? '' : 's'} · Page{' '}
-            {pageInfo.pageNumber ?? pagination.pageNumber} of {pageInfo.totalPages}
-          </Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+            <Typography variant='body2' color='text.secondary'>
+              Showing {firstItem}–{lastItem} of {pageInfo.totalItems} task{pageInfo.totalItems === 1 ? '' : 's'} · Page{' '}
+              {pageInfo.pageNumber ?? pagination.pageNumber} of {pageInfo.totalPages}
+            </Typography>
+            {isFilterActive && filterActiveChips()}
+          </Box>
           {tasks.map((t) => (
             <TaskRow key={t.id} task={t} onOpen={openEdit} />
           ))}
@@ -159,7 +292,6 @@ export const Tasks: React.FC = () => {
           onRowsPerPageChange={handlePerPageChange}
         />
       )}
-
       <TaskDrawer
         open={drawerOpen}
         target={target}
@@ -169,7 +301,6 @@ export const Tasks: React.FC = () => {
         onClose={() => setDrawerOpen(false)}
         taskAreas={taskAreas}
       />
-
       <Snackbar
         open={!!toast}
         autoHideDuration={4000}

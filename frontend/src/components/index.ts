@@ -1,6 +1,7 @@
 export { Alert } from './Alert/Alert.tsx'
 export { AutoComplete } from './AutoComplete/AutoComplete.tsx'
 export { AutoCompleteMultiple } from './AutoComplete/AutoCompleteMultiple.tsx'
+export { AutoCompleteSingle } from './AutoComplete/AutoCompleteSingle.tsx'
 export { TaskCheckList } from './CheckList/TaskCheckList.tsx'
 export { DateText } from './DateText/DateText.tsx'
 export { Heading } from './Drawer/Heading.tsx'

@@ -1,8 +1,7 @@
 import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
 
-export type ActiveFilter = 'active' | 'inactive' | 'all'
-export type RecurrenceFilter = 'all' | 'once' | 'repeatable'
+import type { ActiveFilter, RecurrenceFilter } from '@/types'
 
 interface TaskState {
   taskFilterAssignedTo: string | null

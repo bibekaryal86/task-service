@@ -73,7 +73,6 @@ export const AutoCompleteMultiple: React.FC<AutoCompleteMultipleProps> = ({
           disabled={disabled}
         />
       )}
-      size={size}
       fullWidth={fullWidth}
       disabled={disabled}
       loading={loading}
@@ -87,6 +86,22 @@ export const AutoCompleteMultiple: React.FC<AutoCompleteMultipleProps> = ({
           '& .MuiOutlinedInput-root': {
             p: size === 'small' ? 0.5 : 1,
             gap: 0.5,
+            minHeight: size === 'small' ? 40 : 56,
+            boxSizing: 'border-box',
+            alignItems: 'center',
+          },
+          '& .MuiAutocomplete-inputRoot': {
+            p: size === 'small' ? 0.5 : 1,
+            minHeight: size === 'small' ? 40 : 56,
+            boxSizing: 'border-box',
+          },
+          '& .MuiInputBase-input': {
+            padding: 0,
+            height: 'auto',
+          },
+          '& .MuiChip-root': {
+            height: size === 'small' ? 24 : 32,
+            margin: 0,
           },
         },
         ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
