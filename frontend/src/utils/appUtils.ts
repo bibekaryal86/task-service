@@ -7,10 +7,11 @@ import {
   type TaskInstanceQuery,
   type TaskInstancesQuery,
   type TaskQuery,
+  type TasksQuery,
 } from 'task-service-common'
 
 import { LEAD_TIME_REGEX } from '@/constants'
-import type { CalendarItem, CalSummary, Cursor, ItemStatus } from '@/types'
+import type { ActiveFilter, CalendarItem, CalSummary, Cursor, ItemStatus, RecurrenceFilter } from '@/types'
 import type { FormErrors, MemberDtoWithColor } from '@/types'
 
 export const findMember = (members: MemberDtoWithColor[], id: string): MemberDto | null => {
@@ -106,6 +107,24 @@ export const buildPaginationParams = (
 ): PaginationQuery => ({
   page: page,
   limit: limit,
+})
+
+export const buildTaskListParams = (
+  page: number = PAGE_MIN_DEFAULT,
+  limit: number = PAGE_DEFAULT_LIMIT,
+  assignedTo: string | null = null,
+  active: ActiveFilter | null = null,
+  recurrence: RecurrenceFilter | null = null,
+  title: string | null = null,
+  taskArea: string[] | null = null,
+): TasksQuery => ({
+  assignedTo: assignedTo ?? undefined,
+  active: active ?? undefined,
+  recurrence: recurrence ?? undefined,
+  title: title ?? undefined,
+  taskArea: taskArea ?? undefined,
+  page,
+  limit,
 })
 
 export const buildTaskDetailParams = (

@@ -34,7 +34,7 @@ import { useMembers } from '@/contexts'
 import { useReadTaskAreas, useReadTasks } from '@/queries'
 import { useTaskStore } from '@/stores'
 import type { ActiveFilter, RecurrenceFilter, TaskFormValues } from '@/types'
-import { buildPaginationParams } from '@/utils'
+import { buildTaskListParams } from '@/utils'
 
 const emptyForm = (assignedTo: string): TaskFormValues => ({
   title: '',
@@ -56,13 +56,38 @@ export const Tasks: React.FC = () => {
     pageNumber: PAGE_MIN_DEFAULT,
     perPage: PAGE_DEFAULT_LIMIT,
   })
+
+  const {
+    taskFilterAssignedTo,
+    taskFilterActive,
+    taskFilterRecurrence,
+    taskFilterTitle,
+    taskFilterTaskArea,
+    setTaskFilterAssignedTo,
+    setTaskFilterActive,
+    setTaskFilterRecurrence,
+    setTaskFilterTitle,
+    setTaskFilterTaskArea,
+    resetTaskState,
+  } = useTaskStore()
+
   const [target, setTarget] = useState<DrawerTarget | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
   const actions = useTaskActions(setToast)
 
-  const { data, isLoading, error } = useReadTasks(buildPaginationParams(pagination.pageNumber, pagination.perPage))
+  const { data, isLoading, error } = useReadTasks(
+    buildTaskListParams(
+      pagination.pageNumber,
+      pagination.perPage,
+      taskFilterAssignedTo,
+      taskFilterActive,
+      taskFilterRecurrence,
+      taskFilterTitle,
+      taskFilterTaskArea,
+    ),
+  )
   const { data: taskAreasData } = useReadTaskAreas()
   const taskAreas = useMemo(() => taskAreasData?.taskAreas ?? [], [taskAreasData])
   const { members: membersData, me } = useMembers()
@@ -92,26 +117,12 @@ export const Tasks: React.FC = () => {
     pageInfo.totalItems === 0 ? 0 : ((pageInfo.pageNumber ?? pagination.pageNumber) - 1) * pagination.perPage + 1
   const lastItem = firstItem === 0 ? 0 : firstItem + tasks.length - 1
 
-  const {
-    taskFilterAssignedTo,
-    taskFilterActive,
-    taskFilterRecurrence,
-    taskFilterTitle,
-    taskFilterTaskArea,
-    setTaskFilterAssignedTo,
-    setTaskFilterActive,
-    setTaskFilterRecurrence,
-    setTaskFilterTitle,
-    setTaskFilterTaskArea,
-    resetTaskState,
-  } = useTaskStore()
-
   const isFilterActive =
-    (taskFilterAssignedTo && taskFilterActive !== 'all') ||
-    (taskFilterActive && taskFilterActive !== 'all') ||
-    (taskFilterRecurrence && taskFilterRecurrence !== 'all') ||
-    taskFilterTitle?.trim() !== '' ||
-    (taskFilterTaskArea && taskFilterTaskArea.length > 0)
+    (Boolean(taskFilterAssignedTo) && taskFilterAssignedTo !== 'all') ||
+    (Boolean(taskFilterActive) && taskFilterActive !== 'all') ||
+    (Boolean(taskFilterRecurrence) && taskFilterRecurrence !== 'all') ||
+    Boolean(taskFilterTitle?.trim()) ||
+    Boolean(taskFilterTaskArea?.length)
 
   const filterActiveChips = () => (
     <>
