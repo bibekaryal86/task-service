@@ -9,11 +9,23 @@ export const ToggleGroupLabel = ({
   label: string
   children: React.ReactNode
 } & ToggleButtonGroupProps) => (
-  <FormControl component='fieldset'>
+  <FormControl component='fieldset' sx={{ minWidth: 0, width: '100%' }}>
     <FormLabel component='legend' sx={{ mb: 0.5, fontSize: 12 }}>
       {label}
     </FormLabel>
-    <ToggleButtonGroup size='small' exclusive {...props}>
+    <ToggleButtonGroup
+      size='small'
+      exclusive
+      {...props}
+      sx={{
+        width: '100%',
+        flexWrap: 'wrap',
+        '& .MuiToggleButton-root': {
+          flex: 1,
+          whiteSpace: 'nowrap',
+        },
+      }}
+    >
       {children}
     </ToggleButtonGroup>
   </FormControl>
