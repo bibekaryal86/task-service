@@ -35,6 +35,7 @@ const same = (a: string, b: string) => timingSafeEqual(digest(a), digest(b))
 const extractBearer = (header: string | undefined) => header?.match(/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/i)?.[1]
 
 function extractBasic(header: string | undefined): { user: string; pass: string } | null {
+  console.log(header)
   const encoded = header?.match(/^Basic ([A-Za-z0-9+/=]+)$/i)?.[1]
   if (!encoded) return null
   const decoded = Buffer.from(encoded, 'base64').toString('utf8')
@@ -74,6 +75,8 @@ export const requireBasicAuth: RequestHandler = (req, res, next) => {
 
   const basic = extractBasic(req.header('authorization'))
   const header = req.header(headerName)
+
+  console.log(basic, header)
 
   const checks = [
     basic !== null && same(basic.user, basicUser),

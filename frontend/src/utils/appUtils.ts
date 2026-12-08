@@ -63,7 +63,7 @@ export const monthTitle = (c: Cursor): string =>
 export const monthParams = (year: number, month: number): TaskInstancesQuery => ({
   dueFrom: new Date(year, month, 1).toISOString(),
   dueTo: new Date(year, month + 1, 1).toISOString(),
-  limit: PAGE_DEFAULT_LIMIT,
+  limit: PAGE_MAX_LIMIT,
   page: PAGE_MIN_DEFAULT,
 })
 

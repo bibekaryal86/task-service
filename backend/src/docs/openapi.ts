@@ -37,6 +37,8 @@ import {
 } from 'task-service-common'
 import { z } from 'zod'
 
+import { env } from '@/config/env'
+
 extendZodWithOpenApi(z)
 
 const serverRegistry = new OpenAPIRegistry()
@@ -51,6 +53,12 @@ serverRegistry.registerComponent('securitySchemes', 'bearerAuth', {
 workerRegistry.registerComponent('securitySchemes', 'basicAuth', {
   type: 'http',
   scheme: 'basic',
+})
+
+workerRegistry.registerComponent('securitySchemes', 'workerHeaderAuth', {
+  type: 'apiKey',
+  in: 'header',
+  name: env.jobs.headerName,
 })
 
 const Metadata = z.object(ResponseMetadataSchema.shape).openapi('Metadata')
@@ -580,6 +588,7 @@ serverRegistry.registerPath({
 workerRegistry.registerPath({
   method: 'get',
   path: '/job/v1/generate-instances',
+  security: [{ basicAuth: [], workerHeaderAuth: [] }],
   tags: ['Jobs'],
   responses: {
     200: { description: 'Generate Instances', content: json(apiResponse(JobRunOutcome)) },
@@ -590,6 +599,7 @@ workerRegistry.registerPath({
 workerRegistry.registerPath({
   method: 'get',
   path: '/job/v1/send-notifications',
+  security: [{ basicAuth: [], workerHeaderAuth: [] }],
   tags: ['Jobs'],
   responses: {
     200: { description: 'Send Notifications', content: json(apiResponse(JobRunOutcome)) },
@@ -600,6 +610,7 @@ workerRegistry.registerPath({
 workerRegistry.registerPath({
   method: 'get',
   path: '/job/v1/status',
+  security: [{ basicAuth: [], workerHeaderAuth: [] }],
   tags: ['Jobs'],
   responses: {
     200: { description: 'Job Runs', content: json(apiResponse(JobRunStatus)) },
@@ -610,6 +621,7 @@ workerRegistry.registerPath({
 workerRegistry.registerPath({
   method: 'get',
   path: '/job/v1/cleanup',
+  security: [{ basicAuth: [], workerHeaderAuth: [] }],
   tags: ['Jobs'],
   responses: {
     200: { description: 'Cleanup', content: json(apiCrudResponse(z.unknown(), 'deletedRowsCount')) },
