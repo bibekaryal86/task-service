@@ -6,13 +6,10 @@ import {
   Chip,
   CircularProgress,
   Container,
-  MenuItem,
   Snackbar,
   Stack,
   TablePagination,
-  TextField,
   ToggleButton,
-  ToggleButtonGroup,
   Typography,
 } from '@mui/material'
 import React, { useMemo, useState } from 'react'
@@ -29,7 +26,7 @@ import type { DrawerTarget } from './TaskDrawer'
 import { TaskRow } from './TaskList'
 
 import { useTaskActions } from '@/actions'
-import { AutoCompleteMultiple, AutoCompleteSingle } from '@/components'
+import { AutoCompleteMultiple, AutoCompleteSingle, ToggleGroupLabel } from '@/components'
 import { useMembers } from '@/contexts'
 import { useReadTaskAreas, useReadTasks } from '@/queries'
 import { useTaskStore } from '@/stores'
@@ -201,24 +198,24 @@ export const Tasks: React.FC = () => {
         </Button>
       </Stack>
       <Stack direction='row' sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
-        <TextField
-          select
-          size='small'
-          value={taskFilterAssignedTo}
-          onChange={(e) => setTaskFilterAssignedTo(e.target.value)}
-          sx={{ minWidth: 150 }}
+        <ToggleGroupLabel
           label='Assigned to'
+          aria-label='Assigned to filter'
+          value={taskFilterAssignedTo}
+          onChange={(_, v: string | null) => v && setTaskFilterAssignedTo(v)}
         >
-          <MenuItem value='all'>Everyone</MenuItem>
+          <ToggleButton value='all' sx={{ textTransform: 'none', px: 1.5 }}>
+            All
+          </ToggleButton>
           {members.map((m) => (
-            <MenuItem key={m.id} value={m.id}>
+            <ToggleButton key={m.id} value={m.id} sx={{ textTransform: 'none', px: 1.5 }}>
               {m.name}
-            </MenuItem>
+            </ToggleButton>
           ))}
-        </TextField>
-        <ToggleButtonGroup
-          size='small'
-          exclusive
+        </ToggleGroupLabel>
+        <ToggleGroupLabel
+          label='Active'
+          aria-label='Active filter'
           value={taskFilterActive}
           onChange={(_, v: ActiveFilter | null) => v && setTaskFilterActive(v)}
         >
@@ -231,10 +228,10 @@ export const Tasks: React.FC = () => {
           <ToggleButton value='inactive' sx={{ textTransform: 'none', px: 1.5 }}>
             Inactive
           </ToggleButton>
-        </ToggleButtonGroup>
-        <ToggleButtonGroup
-          size='small'
-          exclusive
+        </ToggleGroupLabel>
+        <ToggleGroupLabel
+          label='Recurrence'
+          aria-label='Recurrence filter'
           value={taskFilterRecurrence}
           onChange={(_, v: RecurrenceFilter | null) => v && setTaskFilterRecurrence(v)}
         >
@@ -247,7 +244,7 @@ export const Tasks: React.FC = () => {
           <ToggleButton value='recurring' sx={{ textTransform: 'none', px: 1.5 }}>
             Recurring
           </ToggleButton>
-        </ToggleButtonGroup>
+        </ToggleGroupLabel>
         <AutoCompleteMultiple
           value={taskFilterTaskArea || []}
           onChange={(tags: string[]) => setTaskFilterTaskArea(tags)}
