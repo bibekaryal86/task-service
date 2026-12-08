@@ -86,7 +86,7 @@ export const Z_INDEX = {
 
 // Displays
 export const DAY_MS = 864e5
-export const UPCOMING_INSTANCES = 5
+export const UPCOMING_INSTANCES = 25
 
 export const HOME_TASK_GROUPS: { key: GroupKey; label: string; danger?: boolean; empty: string }[] = [
   { key: 'over', label: 'Overdue', danger: true, empty: 'Nothing overdue' },

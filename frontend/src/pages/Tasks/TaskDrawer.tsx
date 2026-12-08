@@ -316,13 +316,17 @@ const InstancesSection: React.FC<{ task: TaskDto; members: MemberDto[]; actions:
   const [due, setDue] = useState('')
   const [assignee, setAssignee] = useState('')
 
-  const { pending, done, upcoming } = useMemo(() => {
+  const { pending, done, upcoming, completed } = useMemo(() => {
     const list = task.taskInstances
     return {
       pending: list.filter((i) => i.status === 'pending').length,
       done: list.filter((i) => i.status === 'completed').length,
       upcoming: list
         .filter((i) => i.status === 'pending')
+        .sort((a, b) => +new Date(a.dueDate) - +new Date(b.dueDate))
+        .slice(0, UPCOMING_INSTANCES),
+      completed: list
+        .filter((i) => i.status === 'completed')
         .sort((a, b) => +new Date(a.dueDate) - +new Date(b.dueDate))
         .slice(0, UPCOMING_INSTANCES),
     }
@@ -351,7 +355,16 @@ const InstancesSection: React.FC<{ task: TaskDto; members: MemberDto[]; actions:
           </Typography>
           {upcoming.map((i) => (
             <Typography key={i.id} variant='body2'>
-              {formatDateTime(i.dueDate, undefined, true)} · {member(i.assignedTo)?.name ?? 'Unknown Member'}
+              {' '}
+              {i.status.toUpperCase()} · {member(i.assignedTo)?.name ?? 'Unknown Member'} ·{' '}
+              {formatDateTime(i.dueDate, undefined, true)}
+            </Typography>
+          ))}
+          {completed.map((i) => (
+            <Typography key={i.id} variant='body2'>
+              {' '}
+              {i.status.toUpperCase()} · {member(i.completedBy ?? i.assignedTo)?.name ?? 'Unknown Member'} ·{' '}
+              {formatDateTime(i.dueDate, undefined, true)} · {formatDateTime(i.completedAt, undefined, true)}
             </Typography>
           ))}
         </>

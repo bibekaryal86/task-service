@@ -15,7 +15,7 @@ import {
   Typography,
 } from '@mui/material'
 import React, { useMemo, useState } from 'react'
-import { PAGE_DEFAULT_LIMIT, type TaskInstanceDto } from 'task-service-common'
+import { type TaskInstanceDto } from 'task-service-common'
 
 import { DayDrawer } from './DayDrawer'
 import { ListView } from './ListView'
@@ -168,12 +168,6 @@ export const Calendars: React.FC = () => {
       {error && (
         <Alert severity='error' sx={{ mb: 1.5 }}>
           Couldn’t load this month: {error.message}
-        </Alert>
-      )}
-
-      {items.length >= PAGE_DEFAULT_LIMIT && (
-        <Alert severity='info' sx={{ mb: 1.5 }}>
-          Showing the first {PAGE_DEFAULT_LIMIT} tasks of this month. Some may be missing.
         </Alert>
       )}
 
