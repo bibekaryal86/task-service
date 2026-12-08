@@ -351,7 +351,7 @@ const InstancesSection: React.FC<{ task: TaskDto; members: MemberDto[]; actions:
           </Typography>
           {upcoming.map((i) => (
             <Typography key={i.id} variant='body2'>
-              {formatDateTime(i.dueDate)} · {member(i.assignedTo)?.name ?? 'Unknown Member'}
+              {formatDateTime(i.dueDate, undefined, true)} · {member(i.assignedTo)?.name ?? 'Unknown Member'}
             </Typography>
           ))}
         </>

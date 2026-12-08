@@ -56,10 +56,14 @@ export function formatDate(value: Date | string | null | undefined, zone?: Zone)
   return `${p.year}-${p.month}-${p.day}`
 }
 
-export function formatDateTime(value: string | null | undefined, zone?: Zone): string {
+export function formatDateTime(value: string | null | undefined, zone?: Zone, dateOnly = false): string {
   const date = parseApiDate(value)
   if (!date) return EMPTY
+
   const p = partsOf(date, zone)
+
+  if (dateOnly) return `${p.year}-${p.month}-${p.day}`
+
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`
 }
 
