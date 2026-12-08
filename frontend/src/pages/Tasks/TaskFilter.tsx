@@ -176,21 +176,6 @@ export const TaskFilter: React.FC<Props> = (props: Props) => {
               size='small'
             />
           </Grid>
-          <Grid
-            size={{ xs: 12, md: 12 }}
-            sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', alignSelf: 'center' }}
-          >
-            <Typography variant='body2' color='text.secondary'>
-              {tasksLength === 0
-                ? isFilterActive
-                  ? 'No tasks match your filters.'
-                  : pageInfo.totalItems === 0
-                    ? 'No tasks yet. Create the first one with “New task”.'
-                    : 'No tasks on this page.'
-                : `Showing ${firstItem}–${lastItem} of ${pageInfo.totalItems} task${pageInfo.totalItems === 1 ? '' : 's'} · Page ${pageInfo.pageNumber ?? pagination.pageNumber} of ${pageInfo.totalPages}`}
-            </Typography>
-            {isFilterActive && filterActiveButton()}
-          </Grid>
         </Grid>
       ) : (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -198,6 +183,16 @@ export const TaskFilter: React.FC<Props> = (props: Props) => {
           <Typography variant='body2'>Show Filters</Typography>
         </Box>
       )}
+      <Typography variant='body2' color='text.secondary'>
+        {tasksLength === 0
+          ? isFilterActive
+            ? 'No tasks match your filters.'
+            : pageInfo.totalItems === 0
+              ? 'No tasks yet. Create the first one with “New task”.'
+              : 'No tasks on this page.'
+          : `Showing ${firstItem}–${lastItem} of ${pageInfo.totalItems} task${pageInfo.totalItems === 1 ? '' : 's'} · Page ${pageInfo.pageNumber ?? pagination.pageNumber} of ${pageInfo.totalPages}`}
+      </Typography>
+      {isFilterActive && filterActiveButton()}
     </Paper>
   )
 }
