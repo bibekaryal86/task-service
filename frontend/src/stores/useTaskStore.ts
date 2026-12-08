@@ -16,6 +16,9 @@ interface TaskState {
   setTaskFilterTitle: (v: string | null) => void
   setTaskFilterTaskArea: (v: string[] | null) => void
 
+  showFilters: boolean
+  setShowFilters: (show: boolean) => void
+
   resetTaskState: () => void
 }
 
@@ -34,6 +37,9 @@ export const useTaskStore = create<TaskState>()(
       setTaskFilterTitle: (v) => set({ taskFilterTitle: v }, false, 'task/setTaskFilterTitle'),
       setTaskFilterTaskArea: (v) => set({ taskFilterTaskArea: v }, false, 'task/setTaskFilterTaskArea'),
 
+      showFilters: false,
+      setShowFilters: (show) => set({ showFilters: show }, false, 'task/setShowFilters'),
+
       resetTaskState: () =>
         set(
           {
@@ -42,6 +48,7 @@ export const useTaskStore = create<TaskState>()(
             taskFilterRecurrence: null,
             taskFilterTitle: null,
             taskFilterTaskArea: null,
+            showFilters: false,
           },
           false,
           'task/resetTaskState',
