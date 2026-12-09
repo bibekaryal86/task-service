@@ -51,6 +51,14 @@ export class TaskInstancesService {
     return this.repo.read(pageNumber, perPage, filter)
   }
 
+  async readByTask(
+    taskId: bigint,
+    isPendingOnly: boolean,
+    isCompletedAndSkippedOnly: boolean,
+  ): Promise<TaskInstance[]> {
+    return this.repo.readByTask(taskId, isPendingOnly, isCompletedAndSkippedOnly)
+  }
+
   // deprecated, use tasks.service.ts
   async readTask(taskId: bigint): Promise<Task | null> {
     return this.tasksRepo.readOne(taskId)

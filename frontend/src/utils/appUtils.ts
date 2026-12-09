@@ -155,6 +155,7 @@ export const buildTaskInstanceDetailParams = (
 ): TaskInstanceQuery => ({
   includeItems: true,
   includeHistory: true,
+  includePrevInstances: true,
   historyPage,
   historyLimit,
 })

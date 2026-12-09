@@ -27,7 +27,7 @@ import type { TaskInstanceActions } from '@/actions'
 import { Heading, LogLine, PriorityLabel, TaskCheckList } from '@/components'
 import { useMembers } from '@/contexts'
 import { useReadTaskInstance } from '@/queries'
-import { buildTaskInstanceDetailParams, formatDate, getDate, useHasPermission } from '@/utils'
+import { buildTaskInstanceDetailParams, formatDate, formatDateTime, getDate, useHasPermission } from '@/utils'
 
 type Handlers = Pick<TaskInstanceActions, 'assign' | 'saveNotes' | 'skip' | 'reopen' | 'reschedule' | 'remind'> & {
   onComplete: (taskInstance: TaskInstanceDto) => void
@@ -123,6 +123,8 @@ const DrawerBody: React.FC<BodyProps> = ({
     : [getMember(t.assignedTo).member, ...memberItems]
 
   const getRecurrenceLabel = (recurrence: number) => `Every ${recurrence} day(s)`
+
+  const member = (id: string) => members.find((m) => m.member.id === id)?.member
 
   return (
     <>
@@ -221,6 +223,23 @@ const DrawerBody: React.FC<BodyProps> = ({
           </Button>
         )}
         {readOnly && <Typography color='text.secondary'>Read-only</Typography>}
+      </Stack>
+
+      <Heading>Previous Instances</Heading>
+      <Stack spacing={1}>
+        {t.previousInstances.length > 0 ? (
+          <>
+            {t.previousInstances.map((i) => (
+              <Typography key={i.id} variant='body2'>
+                {' '}
+                {i.status.toUpperCase()} · {member(i.completedBy ?? i.assignedTo)?.name ?? 'Unknown Member'} ·{' '}
+                {formatDateTime(i.dueDate, undefined, true)} · {formatDateTime(i.completedAt, undefined, true)}
+              </Typography>
+            ))}
+          </>
+        ) : (
+          <Typography color='text.secondary'>No previous instances</Typography>
+        )}
       </Stack>
 
       {canAudit && (

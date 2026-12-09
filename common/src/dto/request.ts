@@ -110,6 +110,10 @@ export const TaskInstanceQuerySchema = IncludeHistorySchema.extend({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  includePrevInstances: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
 })
 export type TaskInstanceQuery = z.infer<typeof TaskInstanceQuerySchema>
 

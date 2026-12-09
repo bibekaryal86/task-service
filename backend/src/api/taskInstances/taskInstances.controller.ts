@@ -41,7 +41,7 @@ export class TaskInstancesController {
     )
     if (!result) throw new NotFoundError(`Task not found for id ${dto.taskId}`)
 
-    return okResponse([toTaskInstanceDTO(result.instance, [], [], result.items, null)], {
+    return okResponse([toTaskInstanceDTO(result.instance, [], [], result.items)], {
       crud: { insertedRowsCount: 1 + result.items.length },
     })
   }
@@ -74,7 +74,8 @@ export class TaskInstancesController {
 
   readTaskInstance = async (req: Request, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
-    const { includeItems, includeHistory, historyPage, historyLimit } = TaskInstanceQuerySchema.parse(req.query)
+    const { includeItems, includeHistory, historyPage, historyLimit, includePrevInstances } =
+      TaskInstanceQuerySchema.parse(req.query)
     const canIncludeItems = includeItems ? checkPermission(req, false, permissions.taskInstanceItems.read) : false
     const canIncludeHistory = includeHistory ? checkPermission(req, false, permissions.taskInstances.audit) : false
     const historyQuery = canIncludeHistory ? { includeHistory, historyPage, historyLimit } : null
@@ -85,8 +86,12 @@ export class TaskInstancesController {
 
     const canIncludeTask = checkPermission(req, false, permissions.tasks.read)
     const task = canIncludeTask ? await this.service.readTask(result.instance.taskId) : null
+    const prevInstances = includePrevInstances ? await this.service.readByTask(result.instance.taskId, false, true) : []
+    const prevInstancesDto = toTaskInstanceDTOs(prevInstances, profiles)
 
-    return okResponse([toTaskInstanceDTO(result.instance, profiles, result.history, result.items, task)])
+    return okResponse([
+      toTaskInstanceDTO(result.instance, profiles, result.history, result.items, task, prevInstancesDto),
+    ])
   }
 
   updateTaskInstance = async (req: AuthedRequest, _res: Response) => {

@@ -616,6 +616,8 @@ describe('task instances HTTP integration', () => {
     const readAs = (token: string, id: string, query: Query = {}) => authenticated(app, token).get(url(id)).query(query)
     const itemsOf = (res: { body: { data: Json[] } }) => (res.body.data[0]?.[ITEMS_FIELD] ?? []) as { title: string }[]
     const historyOf = (res: { body: { data: Json[] } }) => (res.body.data[0]?.history ?? []) as { action: string }[]
+    const previousInstancesOf = (res: { body: { data: Json[] } }) =>
+      (res.body.data[0]?.previousInstances ?? []) as { id: string; status: string }[]
     const bodyText = (res: { body: unknown }) => JSON.stringify(res.body)
 
     it('returns an instance without items or history by default', async () => {
@@ -635,6 +637,45 @@ describe('task instances HTTP integration', () => {
       const res = await readInstance(w.instance).expect(200)
       expect(res.body.data[0]).toMatchObject({ status: 'completed', completedBy: w.caller })
       expect(res.body.data[0].completedAt).toEqual(expect.any(String))
+    })
+
+    describe('previous instances (includePrevInstances)', () => {
+      async function seedPreviousInstances() {
+        const w = await seedWorld()
+        const completed = await seedInstance(w.task, w.caller, '2026-03-01T09:00:00Z')
+        const skipped = await seedInstance(w.task, w.caller, '2026-03-05T09:00:00Z')
+        const pending = await seedInstance(w.task, w.caller, '2026-03-07T09:00:00Z')
+
+        await queryTestDatabase(
+          `UPDATE task_instances
+           SET status = 'completed', completed_by = $2, completed_at = now()
+           WHERE id = $1`,
+          [completed, w.caller],
+        )
+        await forceStatus(skipped, 'skipped')
+
+        return { ...w, completed, skipped, pending }
+      }
+
+      it('includes earlier completed and skipped instances for the task', async () => {
+        const w = await seedPreviousInstances()
+
+        const res = await readInstance(w.instance, { includePrevInstances: 'true' }).expect(200)
+        expect(previousInstancesOf(res)).toEqual([
+          expect.objectContaining({ id: w.completed, status: 'completed' }),
+          expect.objectContaining({ id: w.skipped, status: 'skipped' }),
+        ])
+      })
+
+      it('does not include pending instances among previous instances', async () => {
+        const w = await seedPreviousInstances()
+
+        const res = await readInstance(w.instance, { includePrevInstances: 'true' }).expect(200)
+        const previousInstances = previousInstancesOf(res)
+
+        expect(previousInstances.map((instance) => instance.id)).not.toContain(w.pending)
+        expect(previousInstances.every((instance) => instance.status !== 'pending')).toBe(true)
+      })
     })
 
     describe('the checklist (includeItems)', () => {
