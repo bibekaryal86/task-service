@@ -112,7 +112,7 @@ const DrawerBody: React.FC<BodyProps> = ({
 
   const late = t.status === TaskInstanceStatusSchema.enum.pending && dueDate < new Date()
   const markers: string[] = []
-  if (+dueDate !== +originalDueDate) markers.push(`Rescheduled from ${formatDate(originalDueDate)}`)
+  if (+dueDate !== +originalDueDate) markers.push(`Rescheduled from ${formatDate(originalDueDate, undefined, false)}`)
   if (t.assignedTo !== t.originalAssignedTo)
     markers.push(`Reassigned from ${getMember(t.originalAssignedTo).member.name}`)
 

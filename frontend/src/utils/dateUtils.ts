@@ -39,15 +39,11 @@ export function parseApiDate(value: string | null | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-export function formatDate(value: Date | string | null | undefined, zone?: Zone): string {
+export function formatDate(value: Date | string | null | undefined, zone?: Zone, includeTime = true): string {
   if (value instanceof Date) {
-    return value.toLocaleString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    })
+    const p = partsOf(value, zone)
+    const date = `${p.year}-${p.month}-${p.day}`
+    return includeTime ? `${date} ${p.hour}:${p.minute}` : date
   }
   if (value && DATE_ONLY.test(value)) return value
   const date = parseApiDate(value)
