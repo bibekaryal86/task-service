@@ -87,7 +87,7 @@ const DrawerBody: React.FC<BodyProps> = ({
 }) => {
   // The hook has no `enabled` flag, so this component only mounts while a task is open.
   const { data, isLoading, error } = useReadTaskInstance(id, buildTaskInstanceDetailParams())
-  const { members, get } = useMembers()
+  const { members, getMember } = useMembers()
 
   const detail = useMemo(() => (data ? data.taskInstance : undefined), [data])
   const t = detail ?? fallback
@@ -113,13 +113,16 @@ const DrawerBody: React.FC<BodyProps> = ({
   const late = t.status === TaskInstanceStatusSchema.enum.pending && dueDate < new Date()
   const markers: string[] = []
   if (+dueDate !== +originalDueDate) markers.push(`Rescheduled from ${formatDate(originalDueDate)}`)
-  if (t.assignedTo !== t.originalAssignedTo) markers.push(`Reassigned from ${get(t.originalAssignedTo).member.name}`)
+  if (t.assignedTo !== t.originalAssignedTo)
+    markers.push(`Reassigned from ${getMember(t.originalAssignedTo).member.name}`)
 
   const readOnly = !canComplete && !canUpdate && !canNotify
   const memberItems = members.map(({ member }) => member)
   const assigneeOptions = memberItems.some((m) => m.id === t.assignedTo)
     ? memberItems
-    : [get(t.assignedTo).member, ...memberItems]
+    : [getMember(t.assignedTo).member, ...memberItems]
+
+  const getRecurrenceLabel = (recurrence: number) => `Every ${recurrence} day(s)`
 
   return (
     <>
@@ -141,6 +144,9 @@ const DrawerBody: React.FC<BodyProps> = ({
             {formatDate(t.dueDate)}
           </Box>
         </Typography>
+        {t.task?.recurrence && t.task.recurrence > 0 && (
+          <Chip size='small' variant='outlined' label={getRecurrenceLabel(t.task?.recurrence)} />
+        )}
       </Stack>
 
       {markers.map((m) => (
