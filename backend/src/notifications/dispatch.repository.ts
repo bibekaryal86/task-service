@@ -37,6 +37,7 @@ export class NotificationDispatchRepository {
         sendTime: notificationConfigs.sendTime,
         recipientId: members.id,
         recipientEmail: members.email,
+        recipientNotificationEmail: members.notificationEmail,
         recipientTimezone: members.timezone,
         logId: notificationLogs.id,
         logStatus: notificationLogs.status,
@@ -85,7 +86,7 @@ export class NotificationDispatchRepository {
       leadTime: r.leadTime,
       sendTime: r.sendTime,
       recipientId: r.recipientId,
-      recipientEmail: r.recipientEmail,
+      recipientEmail: r.recipientNotificationEmail ?? r.recipientEmail,
       recipientTimezone: r.recipientTimezone,
       log:
         r.logId !== null && r.logStatus !== null && r.logAttempts !== null && r.logSentAt !== null

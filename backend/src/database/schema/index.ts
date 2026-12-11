@@ -66,6 +66,7 @@ export const members = appSchema.table(
     id: bigint('id', { mode: 'bigint' }).primaryKey().generatedAlwaysAsIdentity(),
     name: varchar('name', { length: 255 }).notNull().unique(),
     email: citext('email').notNull().unique(),
+    notificationEmail: citext('notification_email'),
     timezone: varchar('timezone', { length: 100 }).notNull().default('UTC'),
     createdAt: timestamp('created_at', {
       withTimezone: true,
