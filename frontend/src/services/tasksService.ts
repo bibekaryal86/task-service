@@ -42,7 +42,7 @@ export const tasksService = {
     itemId: string,
     request: TaskItemUpdateRequest,
   ): Promise<ApiResponse<TaskItemDto>> => {
-    return await apiHelperCore.patch<ApiResponse<TaskItemDto>>(`/v1/task-instances/${taskId}/items/${itemId}`, request)
+    return await apiHelperCore.patch<ApiResponse<TaskItemDto>>(`/v1/tasks/${taskId}/items/${itemId}`, request)
   },
 
   deleteTaskItem: async (taskId: string, itemId: string): Promise<ApiResponse<TaskItemDto>> => {
