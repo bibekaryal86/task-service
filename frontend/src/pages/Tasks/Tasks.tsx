@@ -5,84 +5,109 @@ import {
   Button,
   CircularProgress,
   Container,
-  MenuItem,
   Snackbar,
   Stack,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
+  TablePagination,
   Typography,
 } from '@mui/material'
 import React, { useMemo, useState } from 'react'
-import { PAGE_DEFAULT_LIMIT, taskEffortValues, taskPriorityValues } from 'task-service-common'
+import {
+  PAGE_DEFAULT_LIMIT,
+  PAGE_MIN_DEFAULT,
+  type ResponsePageInfo,
+  taskEffortValues,
+  taskPriorityValues,
+} from 'task-service-common'
 
 import { TaskDrawer } from './TaskDrawer'
 import type { DrawerTarget } from './TaskDrawer'
+import { TaskFilter } from './TaskFilter.tsx'
 import { TaskRow } from './TaskList'
 
 import { useTaskActions } from '@/actions'
-import { DEFAULT_LEAD_TIME, DEFAULT_SEND_TIME } from '@/constants'
-import { useCurrentUserId, useMembersList } from '@/contexts'
+import { useMembers } from '@/contexts'
 import { useReadTaskAreas, useReadTasks } from '@/queries'
+import { useTaskStore } from '@/stores'
 import type { TaskFormValues } from '@/types'
-import { buildPaginationParams, toLocalInput } from '@/utils'
-
-type ActiveFilter = 'active' | 'inactive' | 'all'
+import { buildTaskListParams } from '@/utils'
 
 const emptyForm = (assignedTo: string): TaskFormValues => ({
   title: '',
   description: '',
-  recurrence: 0,
+  recurrence: '',
   priority: taskPriorityValues.medium,
   effort: taskEffortValues.medium,
   taskArea: [],
   assignedTo,
-  startDate: toLocalInput(new Date()),
+  startDate: '',
   endDate: '',
   isActive: true,
   items: [],
-  notificationConfigs: [{ leadTime: DEFAULT_LEAD_TIME, sendTime: DEFAULT_SEND_TIME }],
+  notificationConfigs: [],
 })
 
 export const Tasks: React.FC = () => {
-  // One request; search and filters are applied client-side.
-  const { data, isLoading, error } = useReadTasks(buildPaginationParams())
-  const { data: membersData } = useMembersList()
-  const { data: taskAreasData } = useReadTaskAreas()
-  const me = useCurrentUserId()
-  const members = membersData.map(({ member }) => member)
-  const taskAreas = useMemo(() => taskAreasData?.taskAreas ?? [], [taskAreasData])
+  const [pagination, setPagination] = useState({
+    pageNumber: PAGE_MIN_DEFAULT,
+    perPage: PAGE_DEFAULT_LIMIT,
+  })
 
-  const [search, setSearch] = useState('')
-  const [activeFilter, setActiveFilter] = useState<ActiveFilter>('active')
-  const [assigneeFilter, setAssigneeFilter] = useState('all')
+  const { taskFilterAssignedTo, taskFilterActive, taskFilterRecurrence, taskFilterTitle, taskFilterTaskArea } =
+    useTaskStore()
+
   const [target, setTarget] = useState<DrawerTarget | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
   const actions = useTaskActions(setToast)
 
+  const { data, isLoading, error } = useReadTasks(
+    buildTaskListParams(
+      pagination.pageNumber,
+      pagination.perPage,
+      taskFilterAssignedTo,
+      taskFilterActive,
+      taskFilterRecurrence,
+      taskFilterTitle,
+      taskFilterTaskArea,
+    ),
+  )
+  const { data: taskAreasData } = useReadTaskAreas()
+  const taskAreas = useMemo(() => taskAreasData?.taskAreas ?? [], [taskAreasData])
+  const { members: membersData, me } = useMembers()
+  const members = useMemo(() => membersData.map(({ member }) => member), [membersData])
+
   const tasks = useMemo(() => data?.tasks ?? [], [data])
 
-  const visible = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return tasks
-      .filter((t) => activeFilter === 'all' || t.isActive === (activeFilter === 'active'))
-      .filter((t) => assigneeFilter === 'all' || t.assignedTo === assigneeFilter)
-      .filter(
-        (t) =>
-          !q ||
-          t.title.toLowerCase().includes(q) ||
-          (t.description ?? '').toLowerCase().includes(q) ||
-          (t.taskArea ?? []).some((a) => a.toLowerCase().includes(q)),
-      )
-      .sort((a, b) => a.title.localeCompare(b.title))
-  }, [tasks, search, activeFilter, assigneeFilter])
+  const pageInfo = useMemo((): ResponsePageInfo => {
+    if (!data) {
+      return {
+        totalItems: 0,
+        totalPages: 0,
+        pageNumber: pagination.pageNumber,
+        perPage: pagination.perPage,
+      }
+    }
+
+    return {
+      totalItems: data.pageInfo.totalItems || 0,
+      totalPages: data.pageInfo.totalPages || 0,
+      pageNumber: pagination.pageNumber || PAGE_MIN_DEFAULT,
+      perPage: pagination.perPage || PAGE_DEFAULT_LIMIT,
+    }
+  }, [data, pagination])
+
+  const isFilterActive =
+    (Boolean(taskFilterAssignedTo) && taskFilterAssignedTo !== 'all') ||
+    (Boolean(taskFilterActive) && taskFilterActive !== 'all') ||
+    (Boolean(taskFilterRecurrence) && taskFilterRecurrence !== 'all') ||
+    Boolean(taskFilterTitle?.trim()) ||
+    Boolean(taskFilterTaskArea?.length)
 
   const editTask = target?.kind === 'edit' ? tasks.find((t) => t.id === target.id) : undefined
 
   const openCreate = () => {
-    const assignee = members.some((m) => m.id === me) ? me : (members[0]?.id ?? '')
+    const assignee = members.some((m) => m.id === me) ? me : ''
     setTarget({ kind: 'create', initial: emptyForm(assignee) })
     setDrawerOpen(true)
   }
@@ -90,6 +115,13 @@ export const Tasks: React.FC = () => {
   const openEdit = (id: string) => {
     setTarget({ kind: 'edit', id })
     setDrawerOpen(true)
+  }
+
+  const handlePageChange = (_: unknown, zeroBasedPage: number) =>
+    setPagination((prev) => ({ ...prev, pageNumber: zeroBasedPage + 1 }))
+
+  const handlePerPageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setPagination(() => ({ perPage: Number(e.target.value), pageNumber: PAGE_MIN_DEFAULT }))
   }
 
   if (isLoading) {
@@ -119,67 +151,33 @@ export const Tasks: React.FC = () => {
         </Button>
       </Stack>
 
-      <Stack direction='row' sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
-        <TextField
-          size='small'
-          placeholder='Search title, description or area'
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          sx={{ flex: 1, minWidth: 220 }}
-        />
-        <TextField
-          select
-          size='small'
-          value={assigneeFilter}
-          onChange={(e) => setAssigneeFilter(e.target.value)}
-          sx={{ minWidth: 150 }}
-        >
-          <MenuItem value='all'>Everyone</MenuItem>
-          {members.map((m) => (
-            <MenuItem key={m.id} value={m.id}>
-              {m.name}
-            </MenuItem>
-          ))}
-        </TextField>
-        <ToggleButtonGroup
-          size='small'
-          exclusive
-          value={activeFilter}
-          onChange={(_, v: ActiveFilter | null) => v && setActiveFilter(v)}
-        >
-          <ToggleButton value='active' sx={{ textTransform: 'none', px: 1.5 }}>
-            Active
-          </ToggleButton>
-          <ToggleButton value='inactive' sx={{ textTransform: 'none', px: 1.5 }}>
-            Inactive
-          </ToggleButton>
-          <ToggleButton value='all' sx={{ textTransform: 'none', px: 1.5 }}>
-            All
-          </ToggleButton>
-        </ToggleButtonGroup>
-      </Stack>
+      <TaskFilter
+        members={members}
+        taskAreas={taskAreas}
+        tasksLength={tasks.length}
+        pageInfo={pageInfo}
+        pagination={pagination}
+      />
 
-      {tasks.length >= PAGE_DEFAULT_LIMIT && (
-        <Alert severity='info' sx={{ mb: 1.5 }}>
-          Showing the first {PAGE_DEFAULT_LIMIT} tasks. Some may be missing.
-        </Alert>
-      )}
-
-      {visible.length === 0 ? (
+      {tasks.length === 0 ? (
         <Typography color='text.secondary' sx={{ py: 3 }}>
-          {tasks.length === 0 ? 'No tasks yet. Create the first one with “New task”.' : 'No tasks match your filters.'}
+          {isFilterActive ? 'No tasks match your filters.' : 'No tasks to show.'}
         </Typography>
       ) : (
-        <>
-          <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>
-            {visible.length} task{visible.length === 1 ? '' : 's'}
-          </Typography>
-          {visible.map((t) => (
-            <TaskRow key={t.id} task={t} onOpen={openEdit} />
-          ))}
-        </>
+        tasks.map((t) => <TaskRow key={t.id} task={t} onOpen={openEdit} />)
       )}
 
+      {pageInfo.totalItems > 0 && (
+        <TablePagination
+          component='div'
+          count={pageInfo.totalItems}
+          page={(pageInfo.pageNumber ?? pagination.pageNumber) - 1}
+          rowsPerPage={pagination.perPage}
+          rowsPerPageOptions={[50, 100, 150, 200, 250]}
+          onPageChange={handlePageChange}
+          onRowsPerPageChange={handlePerPageChange}
+        />
+      )}
       <TaskDrawer
         open={drawerOpen}
         target={target}
@@ -189,7 +187,6 @@ export const Tasks: React.FC = () => {
         onClose={() => setDrawerOpen(false)}
         taskAreas={taskAreas}
       />
-
       <Snackbar
         open={!!toast}
         autoHideDuration={4000}

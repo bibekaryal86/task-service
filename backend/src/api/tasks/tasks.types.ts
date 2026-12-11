@@ -32,3 +32,11 @@ export interface CreatedTask {
   instances: TaskInstance[]
   instanceItemsCount: number
 }
+
+export interface TaskFilter {
+  assignedTo?: bigint | undefined
+  isActive?: boolean | undefined
+  recurrence?: number | undefined
+  title?: string | undefined
+  taskArea?: string[] | undefined
+}

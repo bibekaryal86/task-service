@@ -5,6 +5,7 @@ import type {
   TaskItemCreateRequest,
   TaskItemUpdateRequest,
   TaskQuery,
+  TasksQuery,
   TaskUpdateRequest,
 } from 'task-service-common'
 
@@ -127,7 +128,7 @@ export const useCreateTask = () => {
   })
 }
 
-export const useReadTasks = (params: PaginationQuery) =>
+export const useReadTasks = (params: TasksQuery) =>
   useQuery({
     ...tasksReadQueries.list(params),
     select: (data) => ({

@@ -212,6 +212,7 @@ export type TaskUpdateRequest = z.infer<typeof TaskUpdateSchema>
 export type TaskInstanceDto = z.infer<typeof TaskInstanceDtoSchema> & {
   task: TaskDtoClean | null
   taskInstanceItems: TaskInstanceItemDtoClean[]
+  previousInstances: TaskInstanceDtoClean[]
 }
 export type TaskInstanceDtoClean = Omit<z.infer<typeof TaskInstanceDtoSchema>, 'history'>
 export type TaskInstanceCreateRequest = z.infer<typeof TaskInstanceCreateSchema>

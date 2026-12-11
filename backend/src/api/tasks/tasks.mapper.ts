@@ -6,26 +6,26 @@ import { toTaskInstanceDTOs } from '@/api/taskInstances/taskInstances.mapper'
 import type { TaskInstance } from '@/api/taskInstances/taskInstances.types'
 import { toTaskItemDTOs } from '@/api/tasks/taskItems.mapper'
 import type { TaskItem } from '@/api/tasks/taskItems.types'
-import type { Task, TaskCreateInput, TaskUpdate } from '@/api/tasks/tasks.types'
+import type { Task, TaskCreateInput, TaskFilter, TaskUpdate } from '@/api/tasks/tasks.types'
 import { toAuditLogsDTO } from '@/database/mapper/audit.mapper'
 import type { AuditLog } from '@/database/schema'
 import type { Profile } from '@/lib/authsvc'
 import { getProfileUser, toIsoString, toString } from '@/utils/common'
 
 export const toTaskCreate = (dto: TaskCreateRequest): TaskCreateInput => ({
-  title: dto.title.trim(),
-  description: dto.description ? dto.description.trim() : '',
+  title: dto.title.trim().toUpperCase(),
+  description: dto.description ? dto.description.trim().toUpperCase() : '',
   recurrence: dto.recurrence,
   priority: dto.priority,
   effort: dto.effort,
-  taskArea: dto.taskArea && dto.taskArea.length > 0 ? dto.taskArea.map((ta) => ta.trim()) : [],
+  taskArea: dto.taskArea && dto.taskArea.length > 0 ? dto.taskArea.map((ta) => ta.trim().toUpperCase()) : [],
   assignedTo: BigInt(dto.assignedTo),
   startDate: new Date(dto.startDate),
   endDate: dto.endDate ? new Date(dto.endDate) : null,
   isActive: dto.isActive,
   items: dto.items.map((item) => ({
-    title: item.title.trim(),
-    description: item.description ? item.description.trim() : '',
+    title: item.title.trim().toUpperCase(),
+    description: item.description ? item.description.trim().toUpperCase() : '',
     isActive: true,
   })),
   notificationConfigs: dto.notificationConfigs.map((config) => ({
@@ -36,13 +36,13 @@ export const toTaskCreate = (dto: TaskCreateRequest): TaskCreateInput => ({
 })
 
 export const toTaskUpdate = (dto: TaskUpdateRequest): TaskUpdate => ({
-  ...(dto.title !== undefined && { title: dto.title.trim() }),
-  ...(dto.description !== undefined && { description: dto.description.trim() }),
+  ...(dto.title !== undefined && { title: dto.title.trim().toUpperCase() }),
+  ...(dto.description !== undefined && { description: dto.description.trim().toUpperCase() }),
   ...(dto.recurrence !== undefined && { recurrence: dto.recurrence }),
   ...(dto.priority !== undefined && { priority: dto.priority }),
   ...(dto.effort !== undefined && { effort: dto.effort }),
   ...(dto.taskArea !== undefined && {
-    taskArea: dto.taskArea && dto.taskArea.length > 0 ? dto.taskArea.map((ta) => ta.trim()) : [],
+    taskArea: dto.taskArea && dto.taskArea.length > 0 ? dto.taskArea.map((ta) => ta.trim().toUpperCase()) : [],
   }),
   ...(dto.assignedTo !== undefined && { assignedTo: BigInt(dto.assignedTo) }),
   ...(dto.startDate !== undefined && { startDate: new Date(dto.startDate) }),
@@ -82,4 +82,25 @@ export const toTaskDTO = (
   taskItems: taskItems.length > 0 ? toTaskItemDTOs(taskItems, profiles) : [],
   taskInstances: taskInstances.length > 0 ? toTaskInstanceDTOs(taskInstances, profiles) : [],
   notificationConfigs: notificationConfigs.length > 0 ? toNotificationConfigDTOs(notificationConfigs, profiles) : [],
+})
+
+export const toTaskFilter = (q: {
+  assignedTo?: string | undefined
+  active?: 'all' | 'active' | 'inactive' | undefined
+  recurrence?: 'all' | 'once' | 'recurring' | undefined
+  title?: string | undefined
+  taskArea?: string[] | undefined
+}): TaskFilter => ({
+  ...(q.assignedTo?.trim() &&
+    q.assignedTo.trim() !== 'all' && {
+      assignedTo: BigInt(q.assignedTo.trim()),
+    }),
+  ...(q.active === 'active' && { isActive: true }),
+  ...(q.active === 'inactive' && { isActive: false }),
+  ...(q.recurrence === 'once' && { recurrence: 0 }),
+  ...(q.recurrence === 'recurring' && { recurrence: 1 }),
+  ...(q.title?.trim() && { title: q.title.trim() }),
+  ...(q.taskArea !== undefined && {
+    taskArea: q.taskArea.map((area) => area.trim()).filter(Boolean),
+  }),
 })

@@ -9,9 +9,11 @@ export type Toast = { message: string; undo?: () => void }
 
 export type MemberDtoWithColor = { member: MemberDto; color: string }
 export type MembersContextValue = {
+  error: Error | null
+  isLoading: boolean
   me: string
   members: MemberDtoWithColor[]
-  get: (id: string) => MemberDtoWithColor
+  getMember: (id: string) => MemberDtoWithColor
 }
 
 export type DraftTaskItem = { title: string; description: string }
@@ -20,7 +22,7 @@ export type DraftNotificationConfig = { leadTime: LeadTime; sendTime: string }
 export type TaskFormValues = {
   title: string
   description: string
-  recurrence: number
+  recurrence: number | string
   priority: TaskPriority
   effort: TaskEffort
   taskArea: string[]
@@ -50,3 +52,6 @@ export type CalendarItem = {
   notes: string
   items: { id: string; title: string; done: boolean }[]
 }
+
+export type ActiveFilter = 'all' | 'active' | 'inactive'
+export type RecurrenceFilter = 'all' | 'once' | 'recurring'

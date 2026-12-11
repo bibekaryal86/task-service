@@ -23,8 +23,8 @@ export class TaskItemsController {
     const item = await this.taskItemsService.createItem(
       taskId,
       {
-        title: dto.title.trim(),
-        description: dto.description ? dto.description.trim() : '',
+        title: dto.title.trim().toUpperCase(),
+        description: dto.description ? dto.description.trim().toUpperCase() : '',
         position: dto.position,
         isActive: dto.isActive,
       },
@@ -50,8 +50,8 @@ export class TaskItemsController {
       taskId,
       itemId,
       {
-        ...(dto.title !== undefined && { title: dto.title.trim() }),
-        ...(dto.description !== undefined && { description: dto.description.trim() }),
+        ...(dto.title !== undefined && { title: dto.title.trim().toUpperCase() }),
+        ...(dto.description !== undefined && { description: dto.description.trim().toUpperCase() }),
         ...(dto.position !== undefined && { position: dto.position }),
         ...(dto.isActive !== undefined && { isActive: dto.isActive }),
       },

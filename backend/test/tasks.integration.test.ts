@@ -95,6 +95,12 @@ describe('tasks HTTP integration', () => {
 
   const api = () => authenticated(app, allToken)
   const readTasks = (query: Query = {}) => api().get(tasksUrl).query(query)
+  const readTasksWithTaskAreas = (query: Query, areas: string[]) => {
+    const params = new URLSearchParams()
+    for (const [key, value] of Object.entries(query)) params.set(key, String(value))
+    for (const area of areas) params.append('taskArea', area)
+    return api().get(`${tasksUrl}?${params.toString()}`)
+  }
   const readTask = (id: string, query: Query = {}) => api().get(taskUrl(id)).query(query)
   const readTaskAreas = () => api().get(`${tasksUrl}/task-areas`)
 
@@ -107,8 +113,8 @@ describe('tasks HTTP integration', () => {
   const namesOf = (res: { body: { data: { title: string }[] } }) => res.body.data.map((t) => t.title)
 
   const taskBody = (assignedTo: string, overrides: Json = {}): Json => ({
-    title: 'Clean windows',
-    description: 'All of them',
+    title: 'CLEAN WINDOWS',
+    description: 'ALL OF THEM',
     recurrence: 0,
     priority: 'medium',
     effort: 'medium',
@@ -199,19 +205,19 @@ describe('tasks HTTP integration', () => {
       const res = await api()
         .post(tasksUrl)
         .send({
-          title: '  Clean windows  ',
-          description: '  All of them  ',
+          title: '  CLEAN WINDOWS  ',
+          description: '  ALL OF THEM  ',
           recurrence: 7,
           priority: 'high',
           effort: 'large',
-          taskArea: ['  Kitchen ', 'Bathroom'],
+          taskArea: ['  KITCHEN ', 'BATHROOM'],
           assignedTo: caller,
           startDate,
           endDate,
           isActive: true,
           items: [
-            { title: ' Living room ', description: ' All four ' },
-            { title: 'Kitchen', description: '' },
+            { title: ' LIVING ROOM ', description: ' ALL FOUR ' },
+            { title: 'KITCHEN', description: '' },
           ],
           notificationConfigs: [
             { leadTime: '1 day', sendTime: '09:30' },
@@ -224,12 +230,12 @@ describe('tasks HTTP integration', () => {
       const created = res.body.data[0]
       expect(created).toMatchObject({
         id: expect.any(String),
-        title: 'Clean windows',
-        description: 'All of them',
+        title: 'CLEAN WINDOWS',
+        description: 'ALL OF THEM',
         recurrence: 7,
         priority: 'high',
         effort: 'large',
-        taskArea: ['Kitchen', 'Bathroom'],
+        taskArea: ['KITCHEN', 'BATHROOM'],
         assignedTo: caller,
         startDate: new Date(startDate).toISOString(),
         endDate: new Date(endDate).toISOString(),
@@ -246,8 +252,8 @@ describe('tasks HTTP integration', () => {
           [created.id],
         ),
       ).toEqual([
-        { title: 'Living room', description: 'All four', position: 1, is_active: true },
-        { title: 'Kitchen', description: '', position: 2, is_active: true },
+        { title: 'LIVING ROOM', description: 'ALL FOUR', position: 1, is_active: true },
+        { title: 'KITCHEN', description: '', position: 2, is_active: true },
       ])
 
       // the reminders: send time stored as HH:MM:SS
@@ -278,7 +284,7 @@ describe('tasks HTTP integration', () => {
       const res = await api()
         .post(tasksUrl)
         .send({
-          title: 'Minimal',
+          title: 'MINIMAL',
           assignedTo: caller,
           description: '',
           recurrence: 0,
@@ -290,7 +296,7 @@ describe('tasks HTTP integration', () => {
         .expect(200)
 
       expect(res.body.data[0]).toMatchObject({
-        title: 'Minimal',
+        title: 'MINIMAL',
         description: '',
         recurrence: 0,
         priority: 'medium',
@@ -505,7 +511,7 @@ describe('tasks HTTP integration', () => {
     })
 
     describe('validation', () => {
-      const valid = () => ({ title: 'Clean windows', assignedTo: '1', startDate: inDays(1.5) })
+      const valid = () => ({ title: 'CLEAN WINDOWS', assignedTo: '1', startDate: inDays(1.5) })
       const manyItems = Array.from({ length: 101 }, (_, i) => ({ title: `Item ${i}`, description: '' }))
       const manyConfigs = ['00:00:00', '00:15:00', '01:00:00', '02:00:00', '1 day', '2 days', '7 days']
         .flatMap((leadTime) => [`08:00`, `09:00`].map((sendTime) => ({ leadTime, sendTime })))
@@ -593,6 +599,34 @@ describe('tasks HTTP integration', () => {
   })
 
   describe('list', () => {
+    async function seedFilterTasks() {
+      const firstMember = await seedMember(1)
+      const secondMember = await seedMember(2)
+      const entries = [
+        { title: 'ALPHA KITCHEN', assignedTo: firstMember, areas: ['KITCHEN'], recurrence: 0, isActive: true },
+        { title: 'ALPHA GARDEN', assignedTo: secondMember, areas: ['GARDEN'], recurrence: 7, isActive: false },
+        {
+          title: 'BETA GARDEN',
+          assignedTo: firstMember,
+          areas: ['GARDEN', 'OFFICE'],
+          recurrence: 3,
+          isActive: true,
+        },
+        { title: 'GAMMA EMPTY', assignedTo: secondMember, areas: [], recurrence: 0, isActive: false },
+      ]
+
+      for (const entry of entries) {
+        const id = await seedTask(entry.assignedTo, entry.title, entry.areas)
+        await queryTestDatabase('UPDATE tasks SET recurrence = $2, is_active = $3 WHERE id = $1', [
+          id,
+          entry.recurrence,
+          entry.isActive,
+        ])
+      }
+
+      return firstMember
+    }
+
     it('returns an empty page with zero totals when there are no tasks', async () => {
       const res = await readTasks().expect(200)
       expect(res.body.data).toEqual([])
@@ -601,10 +635,10 @@ describe('tasks HTTP integration', () => {
 
     it('returns the tasks ordered by title, with default pagination', async () => {
       const caller = await seedMember(1)
-      for (const title of ['Charlie', 'Alpha', 'Bravo']) await seedTask(caller, title)
+      for (const title of ['CHARLIE', 'ALPHA', 'BRAVO']) await seedTask(caller, title)
 
       const res = await readTasks().expect(200)
-      expect(namesOf(res)).toEqual(['Alpha', 'Bravo', 'Charlie'])
+      expect(namesOf(res)).toEqual(['ALPHA', 'BRAVO', 'CHARLIE'])
       expect(res.body.metadata.responsePageInfo).toMatchObject({
         totalItems: 3,
         totalPages: 1,
@@ -625,17 +659,17 @@ describe('tasks HTTP integration', () => {
     it('maps a task', async () => {
       const caller = await seedMember(1)
       const task = await createTask(
-        taskBody(caller, { title: 'Mapped', priority: 'urgent', effort: 'small', taskArea: ['Garden'] }),
+        taskBody(caller, { title: 'MAPPED', priority: 'urgent', effort: 'small', taskArea: ['GARDEN'] }),
       )
 
       const res = await readTasks().expect(200)
       expect(res.body.data[0]).toMatchObject({
         id: task.id,
-        title: 'Mapped',
+        title: 'MAPPED',
         recurrence: 0,
         priority: 'urgent',
         effort: 'small',
-        taskArea: ['Garden'],
+        taskArea: ['GARDEN'],
         assignedTo: caller,
         isActive: true,
       })
@@ -643,10 +677,10 @@ describe('tasks HTTP integration', () => {
 
     it('pages through the tasks in order', async () => {
       const caller = await seedMember(1)
-      for (const title of ['Alpha', 'Bravo', 'Charlie']) await seedTask(caller, title)
+      for (const title of ['ALPHA', 'BRAVO', 'CHARLIE']) await seedTask(caller, title)
 
       const page2 = await readTasks({ page: 2, limit: 1 }).expect(200)
-      expect(namesOf(page2)).toEqual(['Bravo'])
+      expect(namesOf(page2)).toEqual(['BRAVO'])
       expect(page2.body.metadata.responsePageInfo).toMatchObject({
         totalItems: 3,
         totalPages: 3,
@@ -657,11 +691,84 @@ describe('tasks HTTP integration', () => {
 
     it('returns an empty page, not an error, past the last page', async () => {
       const caller = await seedMember(1)
-      await seedTask(caller, 'Alpha')
+      await seedTask(caller, 'ALPHA')
 
       const res = await readTasks({ page: 5, limit: 1 }).expect(200)
       expect(res.body.data).toEqual([])
       expect(res.body.metadata.responsePageInfo).toMatchObject({ totalItems: 1, totalPages: 1, pageNumber: 5 })
+    })
+
+    describe('filters', () => {
+      it('filters by assignee and supports the all assignees option', async () => {
+        const firstMember = await seedFilterTasks()
+
+        const filtered = await readTasks({ assignedTo: firstMember }).expect(200)
+        expect(namesOf(filtered)).toEqual(['ALPHA KITCHEN', 'BETA GARDEN'])
+
+        const all = await readTasks({ assignedTo: 'all' }).expect(200)
+        expect(namesOf(all)).toEqual(['ALPHA GARDEN', 'ALPHA KITCHEN', 'BETA GARDEN', 'GAMMA EMPTY'])
+      })
+
+      it.each([
+        ['active', ['ALPHA KITCHEN', 'BETA GARDEN']],
+        ['inactive', ['ALPHA GARDEN', 'GAMMA EMPTY']],
+        ['all', ['ALPHA GARDEN', 'ALPHA KITCHEN', 'BETA GARDEN', 'GAMMA EMPTY']],
+      ] as const)('filters by active state: %s', async (active, expected) => {
+        await seedFilterTasks()
+
+        const res = await readTasks({ active }).expect(200)
+        expect(namesOf(res)).toEqual(expected)
+      })
+
+      it.each([
+        ['once', ['ALPHA KITCHEN', 'GAMMA EMPTY']],
+        ['recurring', ['ALPHA GARDEN', 'BETA GARDEN']],
+        ['all', ['ALPHA GARDEN', 'ALPHA KITCHEN', 'BETA GARDEN', 'GAMMA EMPTY']],
+      ] as const)('filters by recurrence: %s', async (recurrence, expected) => {
+        await seedFilterTasks()
+
+        const res = await readTasks({ recurrence }).expect(200)
+        expect(namesOf(res)).toEqual(expected)
+      })
+
+      it('matches title patterns with SQL LIKE semantics', async () => {
+        await seedFilterTasks()
+
+        const res = await readTasks({ title: 'ALPHA' }).expect(200)
+        expect(namesOf(res)).toEqual(['ALPHA GARDEN', 'ALPHA KITCHEN'])
+        expect(res.body.metadata.responsePageInfo).toMatchObject({ totalItems: 2, totalPages: 1 })
+      })
+
+      it('matches tasks overlapping any requested task area', async () => {
+        await seedFilterTasks()
+
+        const singleArea = await readTasksWithTaskAreas({}, ['GARDEN']).expect(200)
+        expect(namesOf(singleArea)).toEqual(['ALPHA GARDEN', 'BETA GARDEN'])
+
+        const res = await readTasksWithTaskAreas({}, ['KITCHEN', 'GARDEN']).expect(200)
+        expect(namesOf(res)).toEqual(['ALPHA GARDEN', 'ALPHA KITCHEN', 'BETA GARDEN'])
+
+        const noMatch = await readTasksWithTaskAreas({}, ['GARAGE']).expect(200)
+        expect(noMatch.body.data).toEqual([])
+        expect(noMatch.body.metadata.responsePageInfo).toMatchObject({ totalItems: 0, totalPages: 0 })
+      })
+
+      it('combines all filters and reports pagination totals for the filtered result', async () => {
+        const firstMember = await seedFilterTasks()
+
+        const res = await readTasksWithTaskAreas(
+          {
+            assignedTo: firstMember,
+            active: 'active',
+            recurrence: 'recurring',
+            title: 'GARDEN',
+          },
+          ['GARDEN', 'OFFICE'],
+        ).expect(200)
+
+        expect(namesOf(res)).toEqual(['BETA GARDEN'])
+        expect(res.body.metadata.responsePageInfo).toMatchObject({ totalItems: 1, totalPages: 1 })
+      })
     })
 
     it.each<[string, Query]>([
@@ -683,8 +790,8 @@ describe('tasks HTTP integration', () => {
         taskBody(caller, {
           recurrence: 7,
           items: [
-            { title: 'Living room', description: '' },
-            { title: 'Kitchen', description: '' },
+            { title: 'LIVING ROOM', description: '' },
+            { title: 'KITCHEN', description: '' },
           ],
           notificationConfigs: [{ leadTime: '1 day', sendTime: '08:00' }],
         }),
@@ -719,7 +826,7 @@ describe('tasks HTTP integration', () => {
         permission: OPTIONAL.ITEMS,
         field: FIELD.taskItems,
         count: 2,
-        leak: /Living room/,
+        leak: /LIVING ROOM/,
       },
       {
         part: 'reminders',
@@ -744,7 +851,7 @@ describe('tasks HTTP integration', () => {
 
       const res = await readTask(task.id).expect(200)
       expect(res.body.data).toHaveLength(1)
-      expect(res.body.data[0]).toMatchObject({ id: task.id, title: 'Clean windows', assignedTo: caller })
+      expect(res.body.data[0]).toMatchObject({ id: task.id, title: 'CLEAN WINDOWS', assignedTo: caller })
       for (const field of Object.values(FIELD)) expect(nested(res, field)).toEqual([])
     })
 
@@ -764,7 +871,7 @@ describe('tasks HTTP integration', () => {
         // 200 and an empty part, not 403: asking for more than you may see is not an error
         const res = await readAs(readerToken, task.id, { [flag]: 'true' }).expect(200)
 
-        expect(res.body.data[0]).toMatchObject({ id: task.id, title: 'Clean windows', assignedTo: caller })
+        expect(res.body.data[0]).toMatchObject({ id: task.id, title: 'CLEAN WINDOWS', assignedTo: caller })
         expect(nested(res, field)).toEqual([])
         expect(bodyText(res)).not.toMatch(leak)
       })
@@ -808,7 +915,7 @@ describe('tasks HTTP integration', () => {
         const { task } = await seedFullTask()
 
         const res = await readAs(fullToken, task.id, { includeItems: 'true' }).expect(200)
-        expect(nested(res, FIELD.taskItems).map((i) => i.title)).toEqual(['Living room', 'Kitchen'])
+        expect(nested(res, FIELD.taskItems).map((i) => i.title)).toEqual(['LIVING ROOM', 'KITCHEN'])
       })
 
       it('lists the reminders', async () => {
@@ -821,7 +928,7 @@ describe('tasks HTTP integration', () => {
 
       it('lists the history, newest first', async () => {
         const { task } = await seedFullTask()
-        await api().patch(taskUrl(task.id)).send({ title: 'Renamed' }).expect(200)
+        await api().patch(taskUrl(task.id)).send({ title: 'RENAMED' }).expect(200)
 
         const res = await readAs(fullToken, task.id, { includeHistory: 'true' }).expect(200)
         expect(nested(res, FIELD.history).map((h) => h.action)).toEqual(['INSERT'])
@@ -896,7 +1003,7 @@ describe('tasks HTTP integration', () => {
       ['a flag in the wrong case', { includeItems: 'TRUE' }],
     ])('rejects an invalid %s value with 400, with or without the permissions', async (_label, query) => {
       const caller = await seedMember(1)
-      const task = await seedTask(caller, 'Alpha')
+      const task = await seedTask(caller, 'ALPHA')
 
       // validation comes before the permission checks, so nobody gets a silent "nothing included" for a malformed flag
       await readAs(readerToken, task, query).expect(400)
@@ -907,17 +1014,17 @@ describe('tasks HTTP integration', () => {
   describe('update', () => {
     it('changes only the fields that were sent', async () => {
       const caller = await seedMember(1)
-      const task = await createTask(taskBody(caller, { priority: 'low', effort: 'small', taskArea: ['Kitchen'] }))
+      const task = await createTask(taskBody(caller, { priority: 'low', effort: 'small', taskArea: ['KITCHEN'] }))
 
-      const res = await api().patch(taskUrl(task.id)).send({ title: 'Renamed' }).expect(200)
+      const res = await api().patch(taskUrl(task.id)).send({ title: 'RENAMED' }).expect(200)
 
       expect(res.body.data[0]).toMatchObject({
         id: task.id,
-        title: 'Renamed',
-        description: 'All of them',
+        title: 'RENAMED',
+        description: 'ALL OF THEM',
         priority: 'low',
         effort: 'small',
-        taskArea: ['Kitchen'],
+        taskArea: ['KITCHEN'],
         assignedTo: caller,
         isActive: true,
       })
@@ -931,20 +1038,20 @@ describe('tasks HTTP integration', () => {
       const res = await api()
         .patch(taskUrl(task.id))
         .send({
-          title: 'Garden',
-          description: 'Out back',
+          title: 'GARDEN',
+          description: 'OUT BACK',
           priority: 'urgent',
           effort: 'large',
-          taskArea: ['Garden', 'Shed'],
+          taskArea: ['GARDEN', 'SHED'],
         })
         .expect(200)
 
       expect(res.body.data[0]).toMatchObject({
-        title: 'Garden',
-        description: 'Out back',
+        title: 'GARDEN',
+        description: 'OUT BACK',
         priority: 'urgent',
         effort: 'large',
-        taskArea: ['Garden', 'Shed'],
+        taskArea: ['GARDEN', 'SHED'],
       })
     })
 
@@ -952,10 +1059,10 @@ describe('tasks HTTP integration', () => {
       const caller = await seedMember(1)
       const task = await createTask(taskBody(caller))
 
-      await api().patch(taskUrl(task.id)).send({ title: 'Clean windows' }).expect(200) // same value
+      await api().patch(taskUrl(task.id)).send({ title: 'CLEAN WINDOWS' }).expect(200) // same value
       expect(await readAuditRows('tasks', task.id)).toEqual([{ action: 'INSERT', changedBy: ACTOR_ID }])
 
-      await api().patch(taskUrl(task.id)).send({ title: 'Renamed' }).expect(200)
+      await api().patch(taskUrl(task.id)).send({ title: 'RENAMED' }).expect(200)
       expect(await readAuditRows('tasks', task.id)).toEqual([
         { action: 'INSERT', changedBy: ACTOR_ID },
         { action: 'UPDATE', changedBy: ACTOR_ID },
@@ -966,7 +1073,7 @@ describe('tasks HTTP integration', () => {
       const caller = await seedMember(1)
       const { task, ids } = await createWeekly(caller, { items: oneItem })
 
-      await api().patch(taskUrl(task.id)).send({ title: 'Renamed', priority: 'high', description: 'New' }).expect(200)
+      await api().patch(taskUrl(task.id)).send({ title: 'RENAMED', priority: 'high', description: 'NEW' }).expect(200)
 
       expect(await instanceIds(task.id)).toEqual(ids)
     })
@@ -1098,7 +1205,7 @@ describe('tasks HTTP integration', () => {
         await api().patch(taskUrl(task.id)).send(body).expect(400)
 
         expect((await readTask(task.id).expect(200)).body.data[0]).toMatchObject({
-          title: 'Clean windows',
+          title: 'CLEAN WINDOWS',
           priority: 'medium',
           isActive: true,
         })
@@ -1272,20 +1379,20 @@ describe('tasks HTTP integration', () => {
 
     it('returns empty task areas when there are no task areas', async () => {
       const caller = await seedMember(1)
-      await seedTask(caller, 'Alpha')
-      await seedTask(caller, 'Bravo')
-      await seedTask(caller, 'Charlie')
+      await seedTask(caller, 'ALPHA')
+      await seedTask(caller, 'BRAVO')
+      await seedTask(caller, 'CHARLIE')
       const res = await readTaskAreas().expect(200)
       expect(res.body.data).toEqual([])
     })
 
     it('returns the task areas in alphabetical order, without duplicates', async () => {
       const caller = await seedMember(1)
-      await seedTask(caller, 'Alpha', ['Garden', 'Porch'])
-      await seedTask(caller, 'Bravo', ['Kitchen'])
-      await seedTask(caller, 'Charlie', ['Garden'])
+      await seedTask(caller, 'ALPHA', ['GARDEN', 'PORCH'])
+      await seedTask(caller, 'BRAVO', ['KITCHEN'])
+      await seedTask(caller, 'CHARLIE', ['GARDEN'])
       const res = await readTaskAreas().expect(200)
-      expect(res.body.data).toEqual(['Garden', 'Kitchen', 'Porch'])
+      expect(res.body.data).toEqual(['GARDEN', 'KITCHEN', 'PORCH'])
     })
   })
 })

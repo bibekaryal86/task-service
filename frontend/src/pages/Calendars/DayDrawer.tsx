@@ -6,7 +6,7 @@ import React from 'react'
 
 import { MemberAvatar, PriorityLabel, StatusDot } from '@/components'
 import { STATUS_META, STATUS_ORDER } from '@/constants'
-import { useMembersList } from '@/contexts'
+import { useMembers } from '@/contexts'
 import type { CalendarItem } from '@/types'
 import { calendarSummarize, findMember, formatDayTitle, formatTime, formatTimeDate, statusOf } from '@/utils'
 
@@ -16,7 +16,7 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, nowMs }) => {
   const status = statusOf(item, nowMs)
   const meta = STATUS_META[status]
   const doneItems = item.items.filter((x) => x.done).length
-  const { data: members } = useMembersList()
+  const { members } = useMembers()
 
   return (
     <Paper variant='outlined' sx={{ p: 1.25, mb: 0.75, borderRadius: 2 }}>

@@ -1,4 +1,4 @@
-import type { LeadTime } from 'task-service-common'
+import type { LeadTime, MemberDto } from 'task-service-common'
 
 import type { GroupKey, ItemStatus } from '@/types'
 
@@ -86,7 +86,7 @@ export const Z_INDEX = {
 
 // Displays
 export const DAY_MS = 864e5
-export const UPCOMING_INSTANCES = 5
+export const UPCOMING_INSTANCES = 25
 
 export const HOME_TASK_GROUPS: { key: GroupKey; label: string; danger?: boolean; empty: string }[] = [
   { key: 'over', label: 'Overdue', danger: true, empty: 'Nothing overdue' },
@@ -119,3 +119,15 @@ export const STATUS_META: Record<ItemStatus, { label: string; color: string }> =
 export const WEEKDAYS: string[] = Array.from({ length: 7 }, (_, i) =>
   new Date(2024, 0, 7 + CALENDAR_WEEK_START + i).toLocaleDateString('en-US', { weekday: 'short' }),
 )
+
+export const unknownMember: MemberDto = {
+  createdAt: '',
+  createdByUser: '',
+  email: 'unknown email',
+  history: [],
+  id: '',
+  name: 'Unknown Member',
+  timezone: '',
+  updatedAt: '',
+  updatedByUser: '',
+}

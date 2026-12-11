@@ -15,7 +15,7 @@ import {
   Typography,
 } from '@mui/material'
 import React, { useMemo, useState } from 'react'
-import { PAGE_DEFAULT_LIMIT, type TaskInstanceDto } from 'task-service-common'
+import { type TaskInstanceDto } from 'task-service-common'
 
 import { DayDrawer } from './DayDrawer'
 import { ListView } from './ListView'
@@ -23,7 +23,7 @@ import { MonthGrid } from './MonthGrid'
 
 import { EnumSelect, StatusDot } from '@/components'
 import { STATUS_META, STATUS_ORDER } from '@/constants'
-import { useMembersList } from '@/contexts'
+import { useMembers } from '@/contexts'
 import { useReadTaskInstances } from '@/queries'
 import type { CalendarItem, Cursor } from '@/types'
 import {
@@ -79,7 +79,8 @@ export const Calendars: React.FC = () => {
 
   const params = useMemo(() => monthParams(cursor.year, cursor.month), [cursor.year, cursor.month])
   const { data, isFetching, error } = useReadTaskInstances(params)
-  const { data: members } = useMembersList()
+
+  const { members } = useMembers()
 
   const items = useMemo(() => (data?.taskInstances ?? []).map(toCalendarItem), [data])
 
@@ -167,12 +168,6 @@ export const Calendars: React.FC = () => {
       {error && (
         <Alert severity='error' sx={{ mb: 1.5 }}>
           Couldn’t load this month: {error.message}
-        </Alert>
-      )}
-
-      {items.length >= PAGE_DEFAULT_LIMIT && (
-        <Alert severity='info' sx={{ mb: 1.5 }}>
-          Showing the first {PAGE_DEFAULT_LIMIT} tasks of this month. Some may be missing.
         </Alert>
       )}
 

@@ -29,7 +29,7 @@ vi.mock('@/database/drizzle', async () => {
 })
 
 // "Future" and "past" are relative to the real clock, because the service decides with new Date().
-// The task window starts on 2026-01-01 and has no end.
+// The task WINDOW starts on 2026-01-01 and has no end.
 const PAST = '2026-01-15T09:00:00Z'
 const FUTURE_A = '2099-01-01T09:00:00Z'
 const FUTURE_B = '2099-02-01T09:00:00Z'
@@ -143,7 +143,7 @@ describe('task items HTTP integration', () => {
    */
   async function seedSchedule(titles: string[]) {
     const caller = await seedMember(1)
-    const task = await seedTask(caller, 'Clean windows')
+    const task = await seedTask(caller, 'Clean WINDOWs')
 
     const items: { id: string; title: string; position: number }[] = []
     for (const [i, title] of titles.entries()) {
@@ -195,15 +195,15 @@ describe('task items HTTP integration', () => {
 
       const res = await api()
         .post(itemsUrl(task))
-        .send({ title: 'Living room', description: 'All four windows', position: 1, isActive: false })
+        .send({ title: 'LIVING ROOM', description: 'ALL FOUR WINDOWS', position: 1, isActive: false })
         .expect(200)
 
       expect(res.body.data).toHaveLength(1)
       expect(res.body.data[0]).toMatchObject({
         id: expect.any(String),
         taskId: task,
-        title: 'Living room',
-        description: 'All four windows',
+        title: 'LIVING ROOM',
+        description: 'ALL FOUR WINDOWS',
         position: 1,
         isActive: false,
         createdAt: expect.any(String),
@@ -216,24 +216,24 @@ describe('task items HTTP integration', () => {
     it('defaults to empty description', async () => {
       const { task } = await seedBase()
 
-      const item = await createItem(task, { title: 'Kitchen', position: 1, isActive: true })
+      const item = await createItem(task, { title: 'KITCHEN', position: 1, isActive: true })
       expect(item).toMatchObject({ description: '' })
     })
 
     it('trims the title and keeps unicode', async () => {
       const { task } = await seedBase()
 
-      const trimmed = await createItem(task, { title: '  Kitchen  ', position: 1, isActive: true })
-      expect(trimmed.title).toBe('Kitchen')
+      const trimmed = await createItem(task, { title: '  KITCHEN  ', position: 1, isActive: true })
+      expect(trimmed.title).toBe('KITCHEN')
 
-      const unicode = await createItem(task, { title: 'Fenêtre du salon 🪟', position: 2, isActive: true })
-      expect(unicode.title).toBe('Fenêtre du salon 🪟')
+      const unicode = await createItem(task, { title: 'FENÊTRE DU SALON 🪟', position: 2, isActive: true })
+      expect(unicode.title).toBe('FENÊTRE DU SALON 🪟')
     })
 
     it('does not accept position 0', async () => {
       const { task } = await seedBase()
 
-      await api().post(itemsUrl(task)).send({ title: 'Kitchen', position: 0, isActive: true }).expect(400)
+      await api().post(itemsUrl(task)).send({ title: 'KITCHEN', position: 0, isActive: true }).expect(400)
     })
 
     it('ignores id, taskId and audit fields sent by the client', async () => {
@@ -243,7 +243,7 @@ describe('task items HTTP integration', () => {
       const res = await api()
         .post(itemsUrl(first.task))
         .send({
-          title: 'Kitchen',
+          title: 'KITCHEN',
           position: 1,
           id: '77',
           taskId: second.task,
@@ -263,7 +263,7 @@ describe('task items HTTP integration', () => {
     it('returns 404 when the task does not exist', async () => {
       const res = await api()
         .post(itemsUrl(MISSING_ID))
-        .send({ title: 'Kitchen', position: 1, isActive: true })
+        .send({ title: 'KITCHEN', position: 1, isActive: true })
         .expect(404)
       expect(res.body.metadata.responseStatusInfo.errMsg).toContain('Task not found')
     })
@@ -271,15 +271,15 @@ describe('task items HTTP integration', () => {
     it.each<[string, Json]>([
       ['an empty body', {}],
       ['a missing title', { position: 1 }],
-      ['a missing position', { title: 'Kitchen' }],
+      ['a missing position', { title: 'KITCHEN' }],
       ['an empty title', { title: '', position: 1 }],
       ['a whitespace title', { title: '   ', position: 1 }],
       ['a numeric title', { title: 5, position: 1 }],
-      ['a negative position', { title: 'Kitchen', position: -1 }],
-      ['a fractional position', { title: 'Kitchen', position: 1.5 }],
-      ['a position given as a string', { title: 'Kitchen', position: '2' }],
-      ['a non-boolean isActive', { title: 'Kitchen', position: 1, isActive: 'no' }],
-      ['a numeric description', { title: 'Kitchen', position: 1, description: 5 }],
+      ['a negative position', { title: 'KITCHEN', position: -1 }],
+      ['a fractional position', { title: 'KITCHEN', position: 1.5 }],
+      ['a position given as a string', { title: 'KITCHEN', position: '2' }],
+      ['a non-boolean isActive', { title: 'KITCHEN', position: 1, isActive: 'no' }],
+      ['a numeric description', { title: 'KITCHEN', position: 1, description: 5 }],
     ])('rejects %s with 400', async (_label, body) => {
       const { task } = await seedBase()
 
@@ -296,7 +296,7 @@ describe('task items HTTP integration', () => {
     it.each(BAD_IDS)('rejects the task id %j with 400', async (id) => {
       await api()
         .post(itemsUrl(encodeURIComponent(id)))
-        .send({ title: 'Kitchen', position: 1 })
+        .send({ title: 'KITCHEN', position: 1 })
         .expect(400)
     })
 
@@ -314,8 +314,8 @@ describe('task items HTTP integration', () => {
         const first = await seedBase(1)
         const second = await seedBase(2)
 
-        await createItem(first.task, { title: 'Kitchen', position: 1, isActive: true })
-        await createItem(second.task, { title: 'Kitchen', position: 1, isActive: true })
+        await createItem(first.task, { title: 'KITCHEN', position: 1, isActive: true })
+        await createItem(second.task, { title: 'KITCHEN', position: 1, isActive: true })
       })
     })
 
@@ -323,11 +323,11 @@ describe('task items HTTP integration', () => {
       it('adds an active item to future pending instances only', async () => {
         const s = await seedSchedule(['Existing'])
 
-        const item = await createItem(s.task, { title: 'New item', position: 2, isActive: true })
+        const item = await createItem(s.task, { title: 'NEW ITEM', position: 2, isActive: true })
 
         const copies = await copiesOf(item.id)
         expect(holders(copies)).toEqual(sorted(s.futureA, s.futureB))
-        expect(copies[s.futureA]).toEqual({ title: 'New item', position: 2, isCompleted: false })
+        expect(copies[s.futureA]).toEqual({ title: 'NEW ITEM', position: 2, isCompleted: false })
         // untouched: past, completed and skipped instances keep their checklist as it was
         for (const instance of [s.pastPending, s.futureCompleted, s.futureSkipped]) {
           expect(await itemsOfInstance(instance)).toBe(1)
@@ -337,7 +337,7 @@ describe('task items HTTP integration', () => {
       it('does not copy an inactive item', async () => {
         const s = await seedSchedule(['Existing'])
 
-        const item = await createItem(s.task, { title: 'Retired already', position: 2, isActive: false })
+        const item = await createItem(s.task, { title: 'RETIRED already', position: 2, isActive: false })
         expect(await copiesOf(item.id)).toEqual({})
       })
 
@@ -346,7 +346,7 @@ describe('task items HTTP integration', () => {
         const otherTask = await seedTask(s.caller, 'Other task')
         const otherInstance = await seedInstance(otherTask, s.caller, FUTURE_A)
 
-        await createItem(s.task, { title: 'New item', position: 2, isActive: true })
+        await createItem(s.task, { title: 'NEW ITEM', position: 2, isActive: true })
         expect(await itemsOfInstance(otherInstance)).toBe(0)
       })
     })
@@ -363,41 +363,41 @@ describe('task items HTTP integration', () => {
     it('returns the items ordered by position', async () => {
       const { task } = await seedBase()
       for (const [title, position] of [
-        ['Third', 5],
-        ['First', 1],
-        ['Second', 3],
+        ['THIRD', 5],
+        ['FIRST', 1],
+        ['SECOND', 3],
       ] as const) {
         await createItem(task, { title, position, isActive: true })
       }
 
-      expect((await listItems(task)).map((i) => i.title)).toEqual(['First', 'Second', 'Third'])
+      expect((await listItems(task)).map((i) => i.title)).toEqual(['FIRST', 'SECOND', 'THIRD'])
     })
 
     it('includes inactive items', async () => {
       const { task } = await seedBase()
-      await createItem(task, { title: 'Active', position: 1, isActive: true })
-      await createItem(task, { title: 'Retired', position: 2, isActive: false })
+      await createItem(task, { title: 'ACTIVE', position: 1, isActive: true })
+      await createItem(task, { title: 'RETIRED', position: 2, isActive: false })
 
       expect((await listItems(task)).map((i) => [i.title, i.isActive])).toEqual([
-        ['Active', true],
-        ['Retired', false],
+        ['ACTIVE', true],
+        ['RETIRED', false],
       ])
     })
 
     it('returns only the items of the requested task', async () => {
       const first = await seedBase(1)
       const second = await seedBase(2)
-      await createItem(first.task, { title: 'Mine', position: 1, isActive: true })
+      await createItem(first.task, { title: 'MINE', position: 1, isActive: true })
       await createItem(second.task, { title: 'Theirs', position: 1, isActive: true })
 
-      expect((await listItems(first.task)).map((i) => i.title)).toEqual(['Mine'])
+      expect((await listItems(first.task)).map((i) => i.title)).toEqual(['MINE'])
     })
 
     it('maps an item completely', async () => {
       const { task } = await seedBase()
       const INSERT = await createItem(task, {
-        title: 'Kitchen',
-        description: 'Inside and out',
+        title: 'KITCHEN',
+        description: 'INSIDE AND OUT',
         position: 2,
         isActive: true,
       })
@@ -406,8 +406,8 @@ describe('task items HTTP integration', () => {
         expect.objectContaining({
           id: INSERT.id,
           taskId: task,
-          title: 'Kitchen',
-          description: 'Inside and out',
+          title: 'KITCHEN',
+          description: 'INSIDE AND OUT',
           position: 2,
           isActive: true,
           createdAt: expect.any(String),
@@ -431,15 +431,15 @@ describe('task items HTTP integration', () => {
   describe('update', () => {
     it('changes only the fields that were sent', async () => {
       const { task } = await seedBase()
-      const item = await createItem(task, { title: 'Kitchen', description: 'Inside', position: 2, isActive: true })
+      const item = await createItem(task, { title: 'KITCHEN', description: 'INSIDE', position: 2, isActive: true })
 
-      const res = await api().patch(itemUrl(task, item.id)).send({ title: 'Kitchen window' }).expect(200)
+      const res = await api().patch(itemUrl(task, item.id)).send({ title: 'KITCHEN WINDOW' }).expect(200)
 
       expect(res.body.data[0]).toMatchObject({
         id: item.id,
         taskId: task,
-        title: 'Kitchen window',
-        description: 'Inside',
+        title: 'KITCHEN WINDOW',
+        description: 'INSIDE',
         position: 2,
         isActive: true,
       })
@@ -448,16 +448,16 @@ describe('task items HTTP integration', () => {
 
     it('changes several fields at once', async () => {
       const { task } = await seedBase()
-      const item = await createItem(task, { title: 'Kitchen', position: 1, isActive: true })
+      const item = await createItem(task, { title: 'KITCHEN', position: 1, isActive: true })
 
       const res = await api()
         .patch(itemUrl(task, item.id))
-        .send({ title: 'Bedroom', description: 'Upstairs', position: 4, isActive: false })
+        .send({ title: 'BEDROOM', description: 'UPSTAIRS', position: 4, isActive: false })
         .expect(200)
 
       expect(res.body.data[0]).toMatchObject({
-        title: 'Bedroom',
-        description: 'Upstairs',
+        title: 'BEDROOM',
+        description: 'UPSTAIRS',
         position: 4,
         isActive: false,
       })
@@ -465,10 +465,10 @@ describe('task items HTTP integration', () => {
 
     it('sets and clears the description', async () => {
       const { task } = await seedBase()
-      const item = await createItem(task, { title: 'Kitchen', position: 1, isActive: true })
+      const item = await createItem(task, { title: 'KITCHEN', position: 1, isActive: true })
 
-      const set = await api().patch(itemUrl(task, item.id)).send({ description: 'Inside' }).expect(200)
-      expect(set.body.data[0].description).toBe('Inside')
+      const set = await api().patch(itemUrl(task, item.id)).send({ description: 'INSIDE' }).expect(200)
+      expect(set.body.data[0].description).toBe('INSIDE')
 
       const cleared = await api().patch(itemUrl(task, item.id)).send({ description: '' }).expect(200)
       expect(cleared.body.data[0].description).toBe('')
@@ -476,16 +476,16 @@ describe('task items HTTP integration', () => {
 
     it('trims the title', async () => {
       const { task } = await seedBase()
-      const item = await createItem(task, { title: 'Kitchen', position: 1, isActive: true })
+      const item = await createItem(task, { title: 'KITCHEN', position: 1, isActive: true })
 
-      const res = await api().patch(itemUrl(task, item.id)).send({ title: '  Pantry  ' }).expect(200)
-      expect(res.body.data[0].title).toBe('Pantry')
+      const res = await api().patch(itemUrl(task, item.id)).send({ title: '  PANTRY  ' }).expect(200)
+      expect(res.body.data[0].title).toBe('PANTRY')
     })
 
     it('cannot move an item to another task', async () => {
       const first = await seedBase(1)
       const second = await seedBase(2)
-      const item = await createItem(first.task, { title: 'Kitchen', position: 1, isActive: true })
+      const item = await createItem(first.task, { title: 'KITCHEN', position: 1, isActive: true })
 
       const res = await api()
         .patch(itemUrl(first.task, item.id))
@@ -499,18 +499,18 @@ describe('task items HTTP integration', () => {
 
     it('accepts an update that changes nothing, without an audit row', async () => {
       const { task } = await seedBase()
-      const item = await createItem(task, { title: 'Kitchen', position: 1, isActive: true })
+      const item = await createItem(task, { title: 'KITCHEN', position: 1, isActive: true })
 
-      await api().patch(itemUrl(task, item.id)).send({ title: 'Kitchen', position: 1 }).expect(200)
+      await api().patch(itemUrl(task, item.id)).send({ title: 'KITCHEN', position: 1 }).expect(200)
 
       expect(await readAuditRows('task_items', item.id)).toEqual([{ action: 'INSERT', changedBy: ACTOR_ID }])
     })
 
     it('records the caller in the audit trail', async () => {
       const { task } = await seedBase()
-      const item = await createItem(task, { title: 'Kitchen', position: 1, isActive: true })
+      const item = await createItem(task, { title: 'KITCHEN', position: 1, isActive: true })
 
-      await api().patch(itemUrl(task, item.id)).send({ title: 'Pantry' }).expect(200)
+      await api().patch(itemUrl(task, item.id)).send({ title: 'PANTRY' }).expect(200)
 
       expect(await readAuditRows('task_items', item.id)).toEqual([
         { action: 'INSERT', changedBy: ACTOR_ID },
@@ -520,14 +520,14 @@ describe('task items HTTP integration', () => {
 
     it('returns 409 and changes nothing when the new position is taken', async () => {
       const { task } = await seedBase()
-      await createItem(task, { title: 'First', position: 1, isActive: true })
-      const second = await createItem(task, { title: 'Second', position: 2, isActive: true })
+      await createItem(task, { title: 'FIRST', position: 1, isActive: true })
+      const second = await createItem(task, { title: 'SECOND', position: 2, isActive: true })
 
       await api().patch(itemUrl(task, second.id)).send({ title: 'Renamed', position: 1 }).expect(409)
 
       expect((await listItems(task)).map((i) => [i.title, i.position])).toEqual([
-        ['First', 1],
-        ['Second', 2],
+        ['FIRST', 1],
+        ['SECOND', 2],
       ])
     })
 
@@ -544,25 +544,25 @@ describe('task items HTTP integration', () => {
       ['a numeric description', { description: 5 }],
     ])('rejects %s with 400', async (_label, body) => {
       const { task } = await seedBase()
-      const item = await createItem(task, { title: 'Kitchen', position: 1, isActive: true })
+      const item = await createItem(task, { title: 'KITCHEN', position: 1, isActive: true })
 
       await api().patch(itemUrl(task, item.id)).send(body).expect(400)
-      expect((await listItems(task))[0]).toMatchObject({ title: 'Kitchen', position: 1, isActive: true })
+      expect((await listItems(task))[0]).toMatchObject({ title: 'KITCHEN', position: 1, isActive: true })
     })
 
     it('does not touch an item through the wrong task', async () => {
       const first = await seedBase(1)
       const second = await seedBase(2)
-      const item = await createItem(first.task, { title: 'Kitchen', position: 1, isActive: true })
+      const item = await createItem(first.task, { title: 'KITCHEN', position: 1, isActive: true })
 
       const res = await api().patch(itemUrl(second.task, item.id)).send({ title: 'Hijack' }).expect(404)
       expect(res.body.metadata.responseStatusInfo.errMsg).toContain('Task item not found')
-      expect((await listItems(first.task))[0]).toMatchObject({ title: 'Kitchen' })
+      expect((await listItems(first.task))[0]).toMatchObject({ title: 'KITCHEN' })
     })
 
     it('returns 404 for an item or task that does not exist', async () => {
       const { task } = await seedBase()
-      const item = await createItem(task, { title: 'Kitchen', position: 1, isActive: true })
+      const item = await createItem(task, { title: 'KITCHEN', position: 1, isActive: true })
 
       await api().patch(itemUrl(task, MISSING_ID)).send({ title: 'x' }).expect(404)
       await api().patch(itemUrl(MISSING_ID, item.id)).send({ title: 'x' }).expect(404)
@@ -570,7 +570,7 @@ describe('task items HTTP integration', () => {
 
     it.each(BAD_IDS)('rejects the id %j with 400', async (id) => {
       const { task } = await seedBase()
-      const item = await createItem(task, { title: 'Kitchen', position: 1, isActive: true })
+      const item = await createItem(task, { title: 'KITCHEN', position: 1, isActive: true })
 
       await api()
         .patch(itemUrl(task, encodeURIComponent(id)))
@@ -618,10 +618,10 @@ describe('task items HTTP integration', () => {
       const itemA = only(s.items, 0)
       await tickCopy(s.futureA, itemA.id, s.caller)
 
-      await api().patch(itemUrl(s.task, itemA.id)).send({ title: 'A renamed' }).expect(200)
+      await api().patch(itemUrl(s.task, itemA.id)).send({ title: 'A RENAMED' }).expect(200)
 
       const copies = await copiesOf(itemA.id)
-      expect(copies[s.futureB]?.title).toBe('A renamed')
+      expect(copies[s.futureB]?.title).toBe('A RENAMED')
       for (const instance of [s.futureA, s.pastPending, s.futureCompleted, s.futureSkipped]) {
         expect(copies[instance]?.title).toBe('A') // ticked, past, completed and skipped keep the old snapshot
       }
@@ -674,7 +674,7 @@ describe('task items HTTP integration', () => {
       const s = await seedSchedule(['A', 'B'])
       const itemA = only(s.items, 0)
 
-      await api().patch(itemUrl(s.task, itemA.id)).send({ title: 'A renamed', position: 2 }).expect(409)
+      await api().patch(itemUrl(s.task, itemA.id)).send({ title: 'A RENAMED', position: 2 }).expect(409)
 
       const copies = await copiesOf(itemA.id)
       expect(copies[s.futureB]).toEqual({ title: 'A', position: 1, isCompleted: false })
@@ -684,7 +684,7 @@ describe('task items HTTP integration', () => {
   describe('delete', () => {
     it('deletes an item that was never used, and it is gone afterwards', async () => {
       const { task } = await seedBase()
-      const item = await createItem(task, { title: 'Kitchen', position: 1, isActive: true })
+      const item = await createItem(task, { title: 'KITCHEN', position: 1, isActive: true })
 
       const res = await api().delete(itemUrl(task, item.id)).expect(200)
       expect(res.body.data).toEqual([])
@@ -696,7 +696,7 @@ describe('task items HTTP integration', () => {
 
     it('removes the copies on future pending instances when nothing else used the item', async () => {
       const caller = await seedMember(1)
-      const task = await seedTask(caller, 'Clean windows')
+      const task = await seedTask(caller, 'Clean WINDOWs')
       const item = await seedTaskItem(task, 'A', 1)
       const futureA = await seedInstance(task, caller, FUTURE_A)
       const futureB = await seedInstance(task, caller, FUTURE_B)
@@ -727,21 +727,21 @@ describe('task items HTTP integration', () => {
 
     it('deletes only the requested item', async () => {
       const { task } = await seedBase()
-      await createItem(task, { title: 'First', position: 1, isActive: true })
-      const middle = await createItem(task, { title: 'Second', position: 2, isActive: true })
-      await createItem(task, { title: 'Third', position: 3, isActive: true })
+      await createItem(task, { title: 'FIRST', position: 1, isActive: true })
+      const middle = await createItem(task, { title: 'SECOND', position: 2, isActive: true })
+      await createItem(task, { title: 'THIRD', position: 3, isActive: true })
 
       await api().delete(itemUrl(task, middle.id)).expect(200)
 
       expect((await listItems(task)).map((i) => [i.title, i.position])).toEqual([
-        ['First', 1],
-        ['Third', 3],
+        ['FIRST', 1],
+        ['THIRD', 3],
       ])
     })
 
     it('records the caller in the audit trail', async () => {
       const { task } = await seedBase()
-      const item = await createItem(task, { title: 'Kitchen', position: 1, isActive: true })
+      const item = await createItem(task, { title: 'KITCHEN', position: 1, isActive: true })
 
       await api().delete(itemUrl(task, item.id)).expect(200)
 
@@ -754,7 +754,7 @@ describe('task items HTTP integration', () => {
     it('does not delete an item through the wrong task', async () => {
       const first = await seedBase(1)
       const second = await seedBase(2)
-      const item = await createItem(first.task, { title: 'Kitchen', position: 1, isActive: true })
+      const item = await createItem(first.task, { title: 'KITCHEN', position: 1, isActive: true })
 
       const res = await api().delete(itemUrl(second.task, item.id)).expect(404)
       expect(res.body.metadata.responseStatusInfo.errMsg).toContain('Task item not found')
@@ -763,7 +763,7 @@ describe('task items HTTP integration', () => {
 
     it('returns 404 for an item or task that does not exist', async () => {
       const { task } = await seedBase()
-      const item = await createItem(task, { title: 'Kitchen', position: 1, isActive: true })
+      const item = await createItem(task, { title: 'KITCHEN', position: 1, isActive: true })
 
       await api().delete(itemUrl(task, MISSING_ID)).expect(404)
       await api().delete(itemUrl(MISSING_ID, item.id)).expect(404)
@@ -772,7 +772,7 @@ describe('task items HTTP integration', () => {
 
     it.each(BAD_IDS)('rejects the id %j with 400', async (id) => {
       const { task } = await seedBase()
-      const item = await createItem(task, { title: 'Kitchen', position: 1, isActive: true })
+      const item = await createItem(task, { title: 'KITCHEN', position: 1, isActive: true })
 
       await api()
         .delete(itemUrl(task, encodeURIComponent(id)))

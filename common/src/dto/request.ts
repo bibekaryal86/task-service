@@ -6,6 +6,15 @@ const PG_BIGINT_MAX = 9223372036854775807n
 export const PAGE_MIN_DEFAULT = 1
 export const PAGE_DEFAULT_LIMIT = 50
 export const PAGE_MAX_LIMIT = 250
+export const TASK_TITLE_FILTER_MIN = 3
+export const TASK_TITLE_FILTER_MAX = 50
+
+export const TaskTitleFilterSchema = z
+  .string()
+  .min(TASK_TITLE_FILTER_MIN)
+  .max(TASK_TITLE_FILTER_MAX)
+  .regex(/^[a-zA-Z0-9-]+$/, 'Letters, numbers and hyphens only')
+export type TaskTitleFilter = z.infer<typeof TaskTitleFilterSchema>
 
 export const SendTimeSchema = z
   .string()
@@ -66,6 +75,20 @@ export const IncludeHistorySchema = z.object({
 })
 export type IncludeHistory = z.infer<typeof IncludeHistorySchema>
 
+const AssigneeFilterSchema = z.union([IdStringSchema, z.literal('all')])
+
+export const TasksQuerySchema = PaginationQuerySchema.extend({
+  assignedTo: AssigneeFilterSchema.optional(),
+  active: z.enum(['all', 'active', 'inactive']).optional(),
+  recurrence: z.enum(['all', 'once', 'recurring']).optional(),
+  title: z.string().optional(),
+  taskArea: z
+    .union([z.string(), z.array(z.string())])
+    .transform((areas) => (Array.isArray(areas) ? areas : [areas]))
+    .optional(),
+})
+export type TasksQuery = z.infer<typeof TasksQuerySchema>
+
 export const TaskQuerySchema = IncludeHistorySchema.extend({
   includeItems: z
     .enum(['true', 'false'])
@@ -87,10 +110,12 @@ export const TaskInstanceQuerySchema = IncludeHistorySchema.extend({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  includePrevInstances: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
 })
 export type TaskInstanceQuery = z.infer<typeof TaskInstanceQuerySchema>
-
-const AssigneeFilterSchema = z.union([IdStringSchema, z.literal('me')])
 
 export const TaskInstancesQuerySchema = PaginationQuerySchema.extend({
   taskId: IdStringSchema.optional(),

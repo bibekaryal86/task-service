@@ -9,7 +9,7 @@ export const MemberAvatar: React.FC<{ id: string; includeName?: boolean; size?: 
   includeName = true,
   size = 22,
 }) => {
-  const memberWithColor = useMembers().get(id)
+  const memberWithColor = useMembers().getMember(id)
   const member = memberWithColor.member
   const color = memberWithColor.color
   return (

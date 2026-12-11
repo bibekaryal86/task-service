@@ -34,30 +34,24 @@ export class TaskInstancesController {
       BigInt(dto.taskId),
       {
         dueDate: new Date(dto.dueDate),
-        notes: dto.notes ? dto.notes.trim() : '',
+        notes: dto.notes ? dto.notes.trim().toUpperCase() : '',
         ...(dto.assignedTo !== undefined && { assignedTo: BigInt(dto.assignedTo) }),
       },
       getActorId(req),
     )
     if (!result) throw new NotFoundError(`Task not found for id ${dto.taskId}`)
 
-    return okResponse([toTaskInstanceDTO(result.instance, [], [], result.items, null)], {
+    return okResponse([toTaskInstanceDTO(result.instance, [], [], result.items)], {
       crud: { insertedRowsCount: 1 + result.items.length },
     })
   }
 
   readTaskInstances = async (req: Request, _res: Response) => {
-    const { page, limit, assignedTo, ...rest } = TaskInstancesQuerySchema.parse(req.query)
-    const assignee =
-      assignedTo === 'me'
-        ? getMember(req, await this.membersService.readAllMembers()).id
-        : assignedTo !== undefined
-          ? BigInt(assignedTo)
-          : undefined
+    const { page, limit, ...filters } = TaskInstancesQuerySchema.parse(req.query)
+
     const [{ content, pagination }, profiles] = await Promise.all([
       this.service.readTaskInstances(page, limit, {
-        ...toTaskInstanceFilter(rest),
-        ...(assignee !== undefined && { assignedTo: assignee }),
+        ...toTaskInstanceFilter(filters),
       }),
       listProfiles(),
     ])
@@ -68,18 +62,20 @@ export class TaskInstancesController {
     }
 
     const taskInstanceIds = content.map((taskInstance) => taskInstance.id)
+    const taskIds = content.map((taskInstance) => taskInstance.taskId)
     const canIncludeItems = checkPermission(req, false, permissions.taskInstanceItems.read)
     const canIncludeTasks = checkPermission(req, false, permissions.tasks.read)
 
     const items = canIncludeItems ? await this.service.readTaskInstanceItems(taskInstanceIds) : []
-    const tasks = canIncludeTasks ? await this.service.readTasks(taskInstanceIds) : []
+    const tasks = canIncludeTasks ? await this.service.readTasks(taskIds) : []
 
     return okResponse(toTaskInstanceDTOs(content, profiles, items, tasks), { page: pagination })
   }
 
   readTaskInstance = async (req: Request, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
-    const { includeItems, includeHistory, historyPage, historyLimit } = TaskInstanceQuerySchema.parse(req.query)
+    const { includeItems, includeHistory, historyPage, historyLimit, includePrevInstances } =
+      TaskInstanceQuerySchema.parse(req.query)
     const canIncludeItems = includeItems ? checkPermission(req, false, permissions.taskInstanceItems.read) : false
     const canIncludeHistory = includeHistory ? checkPermission(req, false, permissions.taskInstances.audit) : false
     const historyQuery = canIncludeHistory ? { includeHistory, historyPage, historyLimit } : null
@@ -90,8 +86,12 @@ export class TaskInstancesController {
 
     const canIncludeTask = checkPermission(req, false, permissions.tasks.read)
     const task = canIncludeTask ? await this.service.readTask(result.instance.taskId) : null
+    const prevInstances = includePrevInstances ? await this.service.readByTask(result.instance.taskId, false, true) : []
+    const prevInstancesDto = toTaskInstanceDTOs(prevInstances, profiles)
 
-    return okResponse([toTaskInstanceDTO(result.instance, profiles, result.history, result.items, task)])
+    return okResponse([
+      toTaskInstanceDTO(result.instance, profiles, result.history, result.items, task, prevInstancesDto),
+    ])
   }
 
   updateTaskInstance = async (req: AuthedRequest, _res: Response) => {
@@ -103,7 +103,7 @@ export class TaskInstancesController {
       {
         ...(dto.dueDate !== undefined && { dueDate: new Date(dto.dueDate) }),
         ...(dto.assignedTo !== undefined && { assignedTo: BigInt(dto.assignedTo) }),
-        ...(dto.notes !== undefined && { notes: dto.notes.trim() }),
+        ...(dto.notes !== undefined && { notes: dto.notes.trim().toUpperCase() }),
       },
       getActorId(req),
     )

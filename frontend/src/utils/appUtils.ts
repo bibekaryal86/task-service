@@ -1,15 +1,17 @@
 import {
   type MemberDto,
   PAGE_DEFAULT_LIMIT,
+  PAGE_MAX_LIMIT,
   PAGE_MIN_DEFAULT,
   type PaginationQuery,
   type TaskInstanceQuery,
   type TaskInstancesQuery,
   type TaskQuery,
+  type TasksQuery,
 } from 'task-service-common'
 
 import { LEAD_TIME_REGEX } from '@/constants'
-import type { CalendarItem, CalSummary, Cursor, ItemStatus } from '@/types'
+import type { ActiveFilter, CalendarItem, CalSummary, Cursor, ItemStatus, RecurrenceFilter } from '@/types'
 import type { FormErrors, MemberDtoWithColor } from '@/types'
 
 export const findMember = (members: MemberDtoWithColor[], id: string): MemberDto | null => {
@@ -61,7 +63,7 @@ export const monthTitle = (c: Cursor): string =>
 export const monthParams = (year: number, month: number): TaskInstancesQuery => ({
   dueFrom: new Date(year, month, 1).toISOString(),
   dueTo: new Date(year, month + 1, 1).toISOString(),
-  limit: PAGE_DEFAULT_LIMIT,
+  limit: PAGE_MAX_LIMIT,
   page: PAGE_MIN_DEFAULT,
 })
 
@@ -107,6 +109,24 @@ export const buildPaginationParams = (
   limit: limit,
 })
 
+export const buildTaskListParams = (
+  page: number = PAGE_MIN_DEFAULT,
+  limit: number = PAGE_DEFAULT_LIMIT,
+  assignedTo: string | null = null,
+  active: ActiveFilter | null = null,
+  recurrence: RecurrenceFilter | null = null,
+  title: string | null = null,
+  taskArea: string[] | null = null,
+): TasksQuery => ({
+  assignedTo: assignedTo ?? undefined,
+  active: active ?? undefined,
+  recurrence: recurrence ?? undefined,
+  title: title ?? undefined,
+  taskArea: taskArea ?? undefined,
+  page,
+  limit,
+})
+
 export const buildTaskDetailParams = (
   historyPage: number = PAGE_MIN_DEFAULT,
   historyLimit: number = PAGE_DEFAULT_LIMIT,
@@ -122,7 +142,7 @@ export const buildTaskDetailParams = (
 export const buildTaskInstanceListParams = (
   dayKey: number,
   page: number = PAGE_MIN_DEFAULT,
-  limit: number = PAGE_DEFAULT_LIMIT,
+  limit: number = PAGE_MAX_LIMIT,
 ): TaskInstancesQuery => ({
   dueTo: dayBounds(dayKey).nextEnd.toISOString(),
   page,
@@ -135,6 +155,7 @@ export const buildTaskInstanceDetailParams = (
 ): TaskInstanceQuery => ({
   includeItems: true,
   includeHistory: true,
+  includePrevInstances: true,
   historyPage,
   historyLimit,
 })
@@ -144,6 +165,7 @@ const friendly = (key: string, message: string): string => {
   if (/^items\.\d+\.title$/.test(key)) return 'Item title is required'
   if (key === 'startDate') return 'Start date is required'
   if (key === 'assignedTo') return 'Select an assignee'
+  if (key === 'recurrence') return 'Valid recurrence is required'
   return message
 }
 

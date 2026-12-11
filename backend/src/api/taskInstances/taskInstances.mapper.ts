@@ -32,6 +32,7 @@ export const toTaskInstanceDTO = (
   auditLogs: AuditLog[] = [],
   taskInstanceItems: TaskInstanceItem[] = [],
   taskEntity: Task | null = null,
+  prevInstances: TaskInstanceDto[] = [],
   now: Date = new Date(),
 ): TaskInstanceDto => ({
   id: toString(entity.id),
@@ -54,6 +55,7 @@ export const toTaskInstanceDTO = (
   history: auditLogs.length > 0 && profiles.length > 0 ? toAuditLogsDTO(auditLogs, profiles) : [],
   task: taskEntity ? toTaskDTO(taskEntity, profiles) : null,
   taskInstanceItems: taskInstanceItems.length > 0 ? toTaskInstanceItemDTOs(taskInstanceItems, profiles) : [],
+  previousInstances: prevInstances,
 })
 
 export const toTaskInstanceFilter = (q: {
@@ -64,7 +66,10 @@ export const toTaskInstanceFilter = (q: {
   dueTo?: string | undefined
 }): TaskInstanceFilter => ({
   ...(q.taskId !== undefined && { taskId: BigInt(q.taskId) }),
-  ...(q.assignedTo !== undefined && { assignedTo: BigInt(q.assignedTo) }),
+  ...(q.assignedTo?.trim() &&
+    q.assignedTo.trim() !== 'all' && {
+      assignedTo: BigInt(q.assignedTo.trim()),
+    }),
   ...(q.status !== undefined && { status: q.status }),
   ...(q.dueFrom !== undefined && { dueFrom: new Date(q.dueFrom) }),
   ...(q.dueTo !== undefined && { dueTo: new Date(q.dueTo) }),

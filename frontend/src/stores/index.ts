@@ -4,4 +4,5 @@ export { useAuthStore, getAccessToken, setAccessToken, removeAccessToken } from 
 export { useMemberStore } from './useMemberStore.ts'
 export { useMobileStore, useMobileListener } from './useMobileStore.ts'
 export { useSpinnerStore } from './useSpinnerStore.ts'
+export { useTaskStore } from './useTaskStore.ts'
 export { useThemeStore } from './useThemeStore.ts'

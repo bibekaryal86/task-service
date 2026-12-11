@@ -621,7 +621,7 @@ describe('jobs HTTP integration', () => {
         })
         expect(outbox.sent).toHaveLength(1)
         expect(outbox.sent[0]?.recipients.to).toEqual(['member1@example.test'])
-        expect(outbox.sent[0]?.subject).toBe('Reminder: Clean windows')
+        expect(outbox.sent[0]?.subject).toBe('Reminder: CLEAN WINDOWS')
         expect(await logRows()).toMatchObject([
           {
             instanceId: instance,
@@ -631,7 +631,7 @@ describe('jobs HTTP integration', () => {
             status: 'sent',
             attempts: 1,
             errorDetails: null,
-            subject: 'Reminder: Clean windows',
+            subject: 'Reminder: CLEAN WINDOWS',
           },
         ])
       })
@@ -686,7 +686,7 @@ describe('jobs HTTP integration', () => {
         const outcome = await runSend()
 
         expect(outcome.result).toMatchObject({ candidates: 2, due: 1, sent: 1 })
-        expect(outbox.sent.map((m) => m.subject)).toEqual(['Reminder: Fired an hour ago'])
+        expect(outbox.sent.map((m) => m.subject)).toEqual(['Reminder: FIRED AN HOUR AGO'])
       })
 
       it("uses the recipient's timezone for the send time", async () => {
@@ -712,7 +712,7 @@ describe('jobs HTTP integration', () => {
         await runSend()
 
         // read as UTC, at least one of the two would come out the other way round
-        expect(outbox.sent.map((m) => m.subject)).toEqual(['Reminder: Past reminder'])
+        expect(outbox.sent.map((m) => m.subject)).toEqual(['Reminder: PAST REMINDER'])
       })
 
       it('sends every configured reminder of one instance', async () => {
@@ -1038,10 +1038,10 @@ describe('jobs HTTP integration', () => {
         await runSend()
 
         const message = only(outbox.sent, 0)
-        expect(message.subject).toBe('Reminder: <b>Bold</b> & "quotes" second line')
-        expect(message.htmlBody).toContain('&lt;b&gt;Bold&lt;/b&gt; &amp; &quot;quotes&quot; second line')
+        expect(message.subject).toBe('Reminder: <B>BOLD</B> & "QUOTES" SECOND LINE')
+        expect(message.htmlBody).toContain('&lt;B&gt;BOLD&lt;/B&gt; &amp; &quot;QUOTES&quot; SECOND LINE')
         expect(message.htmlBody).not.toContain('<b>Bold</b>')
-        expect(message.textBody).toContain('<b>Bold</b> & "quotes" second line')
+        expect(message.textBody).toContain('<B>BOLD</B> & "QUOTES" SECOND LINE')
       })
 
       it('sends only to the assignee, with no copies', async () => {

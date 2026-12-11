@@ -7,7 +7,7 @@ import type { TaskInstance } from '@/api/taskInstances/taskInstances.types'
 import type { TaskItemsRepository } from '@/api/tasks/taskItems.repository'
 import type { TaskItem } from '@/api/tasks/taskItems.types'
 import type { TasksRepository } from '@/api/tasks/tasks.repository'
-import type { Task } from '@/api/tasks/tasks.types'
+import type { Task, TaskFilter } from '@/api/tasks/tasks.types'
 import type { AuditLogsRepository } from '@/database/repository/audit'
 import type { AuditLog } from '@/database/schema'
 import type { PaginatedResult } from '@/types'
@@ -21,8 +21,8 @@ export class TasksService {
     private readonly configsRepo: NotificationConfigsRepository,
   ) {}
 
-  async readTasks(pageNumber: number, perPage: number): Promise<PaginatedResult<Task>> {
-    return this.repo.read(pageNumber, perPage)
+  async readTasks(pageNumber: number, perPage: number, filter: TaskFilter = {}): Promise<PaginatedResult<Task>> {
+    return this.repo.read(pageNumber, perPage, filter)
   }
 
   async readTask(
