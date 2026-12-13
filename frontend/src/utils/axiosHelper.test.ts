@@ -2,11 +2,10 @@ import axios, { AxiosError, type AxiosResponse } from 'axios'
 import { http, HttpResponse } from 'msw/http'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { server } from '../test/mocks/server'
-
 import { apiHelperAuth, apiHelperCore, extractAxiosErrorMessage } from './axiosHelper'
 
 import { APP_ID, BASE_URL, BASE_URL_AUTH } from '@/constants'
+import { server } from '@/tests'
 
 // Only the stores are mocked. Axios, its interceptors and the retry logic are real; MSW answers at the network level.
 const mocks = vi.hoisted(() => ({
