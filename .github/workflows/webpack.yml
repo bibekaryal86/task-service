@@ -13,34 +13,41 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  NODE_VERSION: 24
+
 jobs:
-  build:
+  quality:
+    name: Quality (prettier, lint, types, build)
     runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        node-version: [ 24 ]
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
-      - name: Setup Node.js ${{ matrix.node-version }}
+      - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - name: Install
-        run: npm ci
-      - name: Prettier
-        run: npm run prettier
-      - name: Lint
-        run: npm run lint
-      - name: TypeCheck
-        run: npm run type-check
-      - name: Build
-        run: npm run build
-      - name: Test
-        run: npm run test
+      - run: npm ci
+      - run: npm run prettier
+      - run: npm run lint
+      - run: npm run type-check
+      - run: npm run build
+
+  test:
+    name: Tests (backend + frontend)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Backend tests
+        run: npm run test:backend
         env:
           NODE_ENV: test
           DATABASE_URL: postgres://unused:unused@localhost:5432/unused # the tests run on PGlite, nothing connects
@@ -51,3 +58,36 @@ jobs:
           JOBS_BASIC_USER: ci-scheduler
           JOBS_BASIC_PASSWORD: ci-password-0123456789
           JOBS_HEADER_VALUE: ci-header-value-0123456789
+      - name: Frontend tests (with coverage)
+        run: npm run test:coverage
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/
+          if-no-files-found: ignore
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright browser
+        run: npx -w frontend playwright install --with-deps chromium
+      - name: Run E2E tests
+        run: npm run test:e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          if-no-files-found: ignore

@@ -16,6 +16,7 @@ export default defineConfig([
     '**/dist/**',
     '**/node_modules/**',
     '**/coverage/**',
+    'vitest.base.ts',
     'frontend/.vite',
     'frontend/vite.config.ts',
     'eslint.config.js',
