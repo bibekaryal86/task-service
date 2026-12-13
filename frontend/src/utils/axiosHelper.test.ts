@@ -1,382 +1,501 @@
-import { AxiosError } from 'axios'
-import { HttpResponse, http } from 'msw'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import axios, { AxiosError, type AxiosResponse } from 'axios'
+import { http, HttpResponse } from 'msw/http'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { server } from '../test/mocks/server'
 
 import { apiHelperAuth, apiHelperCore, extractAxiosErrorMessage } from './axiosHelper'
 
-import { APP_ID, BASE_URL } from '@/constants'
-import { server } from '@/test'
-import { api, authApi } from '@/test'
+import { APP_ID, BASE_URL, BASE_URL_AUTH } from '@/constants'
 
-// Hoisted mocks so vi.mock can use them
+// Only the stores are mocked. Axios, its interceptors and the retry logic are real; MSW answers at the network level.
 const mocks = vi.hoisted(() => ({
-  getAccessToken: vi.fn((): string | null => 'test-token'),
-  refreshTokens: vi.fn(async (): Promise<boolean> => true),
+  getAccessToken: vi.fn<() => string | null>(),
   showSpinner: vi.fn(),
   hideSpinner: vi.fn(),
   showAlert: vi.fn(),
+  refreshTokens: vi.fn<() => Promise<boolean>>(),
 }))
 
 vi.mock('@/stores', () => ({
   getAccessToken: mocks.getAccessToken,
-  useAuthStore: {
-    getState: () => ({ refreshTokens: mocks.refreshTokens }),
-  },
-  useSpinnerStore: {
-    getState: () => ({
-      showSpinner: mocks.showSpinner,
-      hideSpinner: mocks.hideSpinner,
-    }),
-  },
-  useAlertStore: {
-    getState: () => ({ showAlert: mocks.showAlert }),
-  },
+  useSpinnerStore: { getState: () => ({ showSpinner: mocks.showSpinner, hideSpinner: mocks.hideSpinner }) },
+  useAlertStore: { getState: () => ({ showAlert: mocks.showAlert }) },
+  useAuthStore: { getState: () => ({ refreshTokens: mocks.refreshTokens }) },
 }))
 
-function makeAxiosError({
-  status,
-  data,
-  request,
-}: {
-  status?: number
-  data?: unknown
-  request?: unknown
-} = {}) {
-  const error = new AxiosError('Request failed')
-  if (status !== undefined) {
-    error.response = {
-      status,
-      data,
-      headers: {},
-      config: {},
-      statusText: '',
-    } as never
-  }
-  if (request !== undefined) {
-    error.request = request
-  }
-  return error
-}
+// Requests resolve against the jsdom page origin, so build handler URLs from it (see environmentOptions in vite.config).
+const core = (path: string) => `${window.location.origin}${BASE_URL}${path}`
+const auth = (path: string) => `${window.location.origin}${BASE_URL_AUTH}${path}`
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+const unauthorized = () => new HttpResponse(null, { status: 401 })
 
 beforeEach(() => {
-  vi.clearAllMocks()
-  vi.spyOn(console, 'log').mockImplementation(() => {})
-  mocks.getAccessToken.mockReturnValue('test-token')
-  mocks.refreshTokens.mockResolvedValue(true)
+  vi.resetAllMocks()
+  mocks.getAccessToken.mockReturnValue(null)
+  mocks.refreshTokens.mockResolvedValue(false)
+  vi.spyOn(console, 'log').mockImplementation(() => {}) // the interceptor logs every failed request
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 describe('extractAxiosErrorMessage', () => {
-  it('prefers the backend errMsg when present', () => {
-    const error = makeAxiosError({
-      status: 400,
-      data: {
-        responseMetadata: {
-          responseStatusInfo: { errMsg: 'Custom backend error' },
-        },
-      },
+  const axiosError = (status?: number, data?: unknown) => {
+    const response =
+      status === undefined ? undefined : ({ status, data, statusText: '', headers: {}, config: {} } as AxiosResponse)
+    return new AxiosError('failed', undefined, undefined, undefined, response)
+  }
+
+  it.each([[null], [undefined], ['a string'], [new Error('boom')], [{ response: { status: 500 } }]])(
+    'returns the generic message for a non-axios value: %j',
+    (error) => {
+      expect(extractAxiosErrorMessage(error)).toBe('An unexpected error occurred')
+    },
+  )
+
+  describe('with a response', () => {
+    it('prefers the backend errMsg over the status text', () => {
+      const data = { responseMetadata: { responseStatusInfo: { errMsg: 'Task is locked' } } }
+      expect(extractAxiosErrorMessage(axiosError(404, data))).toBe('Task is locked')
     })
-    expect(extractAxiosErrorMessage(error)).toBe('Custom backend error')
+
+    it.each([
+      ['no body', undefined],
+      ['a null body', null],
+      ['a body without metadata', { other: 1 }],
+      ['partial metadata', { responseMetadata: {} }],
+      ['an empty errMsg', { responseMetadata: { responseStatusInfo: { errMsg: '' } } }],
+    ])('falls back to the status message for %s', (_label, data) => {
+      expect(extractAxiosErrorMessage(axiosError(404, data))).toBe('Resource not found')
+    })
+
+    it.each([
+      [401, 'Unauthorized - Please login again'],
+      [403, 'Forbidden - You do not have permission'],
+      [404, 'Resource not found'],
+      [500, 'Server error - Please try again later'],
+      [502, 'Bad gateway - Service temporarily unavailable'],
+      [503, 'Service unavailable - Please try again later'],
+      [504, 'Gateway timeout - Service took too long to respond'],
+    ])('maps %i to its specific message', (status, message) => {
+      expect(extractAxiosErrorMessage(axiosError(status))).toBe(message)
+    })
+
+    it.each([400, 405, 409, 422, 429, 499])('maps other 4xx (%i) to a client error', (status) => {
+      expect(extractAxiosErrorMessage(axiosError(status))).toBe('Client error - Please check your request')
+    })
+
+    it.each([501, 505, 599])('maps other 5xx (%i) to a server error', (status) => {
+      expect(extractAxiosErrorMessage(axiosError(status))).toBe('Server error - Please try again later')
+    })
+
+    it.each([200, 302])('returns the generic message for a non-error status (%i)', (status) => {
+      expect(extractAxiosErrorMessage(axiosError(status))).toBe('An unexpected error occurred')
+    })
   })
 
-  it.each([
-    [401, 'Unauthorized - Please login again'],
-    [403, 'Forbidden - You do not have permission'],
-    [404, 'Resource not found'],
-    [500, 'Server error - Please try again later'],
-    [502, 'Bad gateway - Service temporarily unavailable'],
-    [503, 'Service unavailable - Please try again later'],
-    [504, 'Gateway timeout - Service took too long to respond'],
-    [400, 'Client error - Please check your request'],
-    [422, 'Client error - Please check your request'],
-    [501, 'Server error - Please try again later'],
-    [599, 'Server error - Please try again later'],
-  ])('maps status %i to %s', (status, expected) => {
-    expect(extractAxiosErrorMessage(makeAxiosError({ status }))).toBe(expected)
-  })
+  describe('without a response', () => {
+    it('reports a network error when a request was sent', () => {
+      const error = new AxiosError('Network Error', 'ERR_NETWORK', undefined, {})
+      expect(extractAxiosErrorMessage(error)).toBe('Network error - Please check your connection')
+    })
 
-  it('returns network error when there is a request but no response', () => {
-    expect(extractAxiosErrorMessage(makeAxiosError({ request: {} }))).toBe(
-      'Network error - Please check your connection',
-    )
-  })
-
-  it.each([
-    ['axios error with neither response nor request', makeAxiosError()],
-    ['plain Error', new Error('boom')],
-    ['null', null],
-    ['undefined', undefined],
-    ['string', 'boom'],
-    ['plain object', {}],
-  ])('returns unexpected error for %s', (_label, input) => {
-    expect(extractAxiosErrorMessage(input)).toBe('An unexpected error occurred')
+    it('returns the generic message when the request never went out', () => {
+      expect(extractAxiosErrorMessage(axiosError())).toBe('An unexpected error occurred')
+    })
   })
 })
 
-describe('ApiHelper CRUD', () => {
-  it('get returns data and forwards params', async () => {
-    const users = await apiHelperCore.get<Array<{ id: number; name: string }>>('/users')
-    expect(users).toEqual([{ id: 1, name: 'Ada Lovelace' }])
+describe('ApiHelper requests', () => {
+  describe('methods', () => {
+    it('GET returns the response body and sends params as a query string', async () => {
+      let url = ''
+      server.use(
+        http.get(core('/tasks'), ({ request }) => {
+          url = request.url
+          return HttpResponse.json({ items: [1, 2] })
+        }),
+      )
 
-    const params = await apiHelperCore.get<Record<string, string>>('/echo-params', {
-      q: 'ada',
-      page: '2',
+      const result = await apiHelperCore.get('/tasks', { page: 2, title: 'a b' })
+
+      expect(result).toEqual({ items: [1, 2] })
+      const params = new URL(url).searchParams
+      expect(params.get('page')).toBe('2')
+      expect(params.get('title')).toBe('a b')
     })
-    expect(params).toEqual({ q: 'ada', page: '2' })
+
+    it.each([
+      ['post', http.post, 'POST'],
+      ['put', http.put, 'PUT'],
+      ['patch', http.patch, 'PATCH'],
+    ] as const)('%s sends the method and a JSON body, and returns the response body', async (method, handler, verb) => {
+      let seen: { method: string; body: unknown } | undefined
+      server.use(
+        handler(core('/tasks/1'), async ({ request }) => {
+          seen = { method: request.method, body: await request.json() }
+          return HttpResponse.json({ saved: true })
+        }),
+      )
+
+      const result = await apiHelperCore[method]('/tasks/1', { title: 'Bins' })
+
+      expect(result).toEqual({ saved: true })
+      expect(seen).toEqual({ method: verb, body: { title: 'Bins' } })
+    })
+
+    it('DELETE sends the method and returns the response body', async () => {
+      let method = ''
+      server.use(
+        http.delete(core('/tasks/1'), ({ request }) => {
+          method = request.method
+          return HttpResponse.json({ deleted: true })
+        }),
+      )
+
+      expect(await apiHelperCore.delete('/tasks/1')).toEqual({ deleted: true })
+      expect(method).toBe('DELETE')
+    })
   })
 
-  it('post / put / patch / delete send the right method and body', async () => {
-    await expect(apiHelperCore.post('/users', { name: 'Grace' })).resolves.toEqual({
-      id: 2,
-      name: 'Grace',
-    })
-    await expect(apiHelperCore.put('/users/1', { name: 'Grace Hopper' })).resolves.toEqual({
-      id: 1,
-      name: 'Grace Hopper',
-    })
-    await expect(apiHelperCore.patch('/users/1', { name: 'G. Hopper' })).resolves.toEqual({
-      id: 1,
-      name: 'G. Hopper',
-    })
-    await expect(apiHelperCore.delete('/users/1')).resolves.toEqual({ success: true })
-  })
+  describe('instances', () => {
+    it('apiHelperCore targets the core base URL and apiHelperAuth the auth base URL', async () => {
+      server.use(
+        http.get(core('/ping'), () => HttpResponse.json({ from: 'core' })),
+        http.get(auth('/ping'), () => HttpResponse.json({ from: 'auth' })),
+      )
 
-  it('auth helper uses the auth base URL', async () => {
-    await expect(apiHelperAuth.get('/me')).resolves.toEqual({
-      id: 1,
-      name: 'Ada Lovelace',
+      expect(await apiHelperCore.get('/ping')).toEqual({ from: 'core' })
+      expect(await apiHelperAuth.get('/ping')).toEqual({ from: 'auth' })
     })
-  })
 
-  it('replaces {platformId} in the URL', async () => {
-    await expect(apiHelperCore.get('/platform/{platformId}/info')).resolves.toEqual({
-      platformId: APP_ID,
+    it('setBaseURL changes where later requests go', async () => {
+      server.use(http.get(`${window.location.origin}/other/ping`, () => HttpResponse.json({ from: 'other' })))
+
+      apiHelperCore.setBaseURL('/other')
+      try {
+        expect(await apiHelperCore.get('/ping')).toEqual({ from: 'other' })
+      } finally {
+        apiHelperCore.setBaseURL(BASE_URL) // the instance is shared module state, so always restore it
+      }
     })
   })
 
-  it('still works with withCredentials', async () => {
-    await expect(apiHelperCore.get('/users', undefined, { withCredentials: true })).resolves.toEqual([
-      { id: 1, name: 'Ada Lovelace' },
-    ])
-  })
-})
+  describe('url templating', () => {
+    it('replaces {platformId} with the app id', async () => {
+      let path = ''
+      server.use(
+        http.get(core('/platforms/:id/tasks'), ({ request }) => {
+          path = new URL(request.url).pathname
+          return HttpResponse.json({})
+        }),
+      )
 
-describe('ApiHelper error and spinner handling', () => {
-  it('shows an alert by default and rethrows', async () => {
-    server.use(http.get(api('/missing'), () => HttpResponse.json({}, { status: 404 })))
+      await apiHelperCore.get('/platforms/{platformId}/tasks')
 
-    await expect(apiHelperCore.get('/missing')).rejects.toMatchObject({
-      response: { status: 404 },
+      expect(path).toBe(`${BASE_URL}/platforms/${APP_ID}/tasks`)
     })
-    expect(mocks.showAlert).toHaveBeenCalledWith('error', 'Resource not found')
   })
 
-  it('uses the backend errMsg for the alert when present', async () => {
-    server.use(
-      http.get(api('/bad'), () =>
-        HttpResponse.json(
-          {
-            responseMetadata: {
-              responseStatusInfo: { errMsg: 'Custom backend error' },
-            },
-          },
-          { status: 400 },
+  describe('authorization header', () => {
+    const captureAuth = () => {
+      const seen: { authorization: string | null } = { authorization: 'unset' }
+      server.use(
+        http.get(core('/me'), ({ request }) => {
+          seen.authorization = request.headers.get('authorization')
+          return HttpResponse.json({})
+        }),
+      )
+      return seen
+    }
+
+    it('adds a Bearer token when one is available', async () => {
+      mocks.getAccessToken.mockReturnValue('abc123')
+      const seen = captureAuth()
+
+      await apiHelperCore.get('/me')
+
+      expect(seen.authorization).toBe('Bearer abc123')
+    })
+
+    it('sends no Authorization header when there is no token', async () => {
+      const seen = captureAuth()
+
+      await apiHelperCore.get('/me')
+
+      expect(seen.authorization).toBeNull()
+    })
+
+    it('sends no Authorization header for noAuth requests, even with a token', async () => {
+      mocks.getAccessToken.mockReturnValue('abc123')
+      const seen = captureAuth()
+
+      await apiHelperCore.get('/me', undefined, { noAuth: true })
+
+      expect(seen.authorization).toBeNull()
+    })
+  })
+
+  describe('spinner', () => {
+    beforeEach(() => {
+      server.use(
+        http.get(core('/ok'), () => HttpResponse.json({})),
+        http.get(core('/fail'), () => new HttpResponse(null, { status: 500 })),
+      )
+    })
+
+    it('is shown by default and hidden once the request succeeds', async () => {
+      await apiHelperCore.get('/ok')
+
+      expect(mocks.showSpinner).toHaveBeenCalled()
+      expect(mocks.hideSpinner).toHaveBeenCalled()
+    })
+
+    it('is hidden when the request fails', async () => {
+      await expect(apiHelperCore.get('/fail', undefined, { showError: false })).rejects.toThrow()
+
+      expect(mocks.hideSpinner).toHaveBeenCalled()
+    })
+
+    it('is never shown when showSpinner is false', async () => {
+      await apiHelperCore.get('/ok', undefined, { showSpinner: false })
+
+      expect(mocks.showSpinner).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('error handling', () => {
+    it('shows an alert with the mapped message and rethrows the original error', async () => {
+      server.use(http.get(core('/boom'), () => new HttpResponse(null, { status: 500 })))
+
+      await expect(apiHelperCore.get('/boom')).rejects.toMatchObject({ response: { status: 500 } })
+
+      expect(mocks.showAlert).toHaveBeenCalledTimes(1)
+      expect(mocks.showAlert).toHaveBeenCalledWith('error', 'Server error - Please try again later')
+    })
+
+    it('shows the backend errMsg when the response carries one', async () => {
+      server.use(
+        http.get(core('/missing'), () =>
+          HttpResponse.json(
+            { responseMetadata: { responseStatusInfo: { errMsg: 'Task not found' } } },
+            { status: 404 },
+          ),
         ),
-      ),
-    )
+      )
 
-    await expect(apiHelperCore.get('/bad')).rejects.toThrow()
-    expect(mocks.showAlert).toHaveBeenCalledWith('error', 'Custom backend error')
+      await expect(apiHelperCore.get('/missing')).rejects.toThrow()
+
+      expect(mocks.showAlert).toHaveBeenCalledWith('error', 'Task not found')
+    })
+
+    it('shows a network error message when the request fails without a response', async () => {
+      server.use(http.get(core('/offline'), () => HttpResponse.error()))
+
+      await expect(apiHelperCore.get('/offline')).rejects.toThrow()
+
+      expect(mocks.showAlert).toHaveBeenCalledWith('error', 'Network error - Please check your connection')
+    })
+
+    it('does not show an alert when showError is false, but still rejects', async () => {
+      server.use(http.get(core('/boom'), () => new HttpResponse(null, { status: 500 })))
+
+      await expect(apiHelperCore.get('/boom', undefined, { showError: false })).rejects.toThrow()
+
+      expect(mocks.showAlert).not.toHaveBeenCalled()
+    })
+  })
+})
+
+describe('token refresh on 401', () => {
+  let token: string | null
+
+  beforeEach(() => {
+    token = 'stale'
+    mocks.getAccessToken.mockImplementation(() => token)
   })
 
-  it('skips the alert when showError is false but still rethrows', async () => {
-    server.use(http.get(api('/missing'), () => HttpResponse.json({}, { status: 404 })))
+  // Answers 200 only when the request carries the refreshed token, 401 otherwise. Records every attempt.
+  const protectedRoute = (path: string) => {
+    const attempts: (string | null)[] = []
+    server.use(
+      http.get(core(path), ({ request }) => {
+        const authorization = request.headers.get('authorization')
+        attempts.push(authorization)
+        return authorization === 'Bearer fresh' ? HttpResponse.json({ secret: true }) : unauthorized()
+      }),
+    )
+    return attempts
+  }
 
-    await expect(apiHelperCore.get('/missing', undefined, { showError: false })).rejects.toThrow()
+  const refreshSucceeds = () =>
+    mocks.refreshTokens.mockImplementation(async () => {
+      token = 'fresh'
+      return true
+    })
+
+  it('refreshes once and retries the request with the new token', async () => {
+    refreshSucceeds()
+    const attempts = protectedRoute('/secure')
+
+    const result = await apiHelperCore.get('/secure')
+
+    expect(result).toEqual({ secret: true })
+    expect(mocks.refreshTokens).toHaveBeenCalledTimes(1)
+    expect(attempts).toEqual(['Bearer stale', 'Bearer fresh'])
     expect(mocks.showAlert).not.toHaveBeenCalled()
   })
 
-  it('shows spinner by default and hides it on success and error', async () => {
-    await apiHelperCore.get('/users')
-    expect(mocks.showSpinner).toHaveBeenCalled()
-    expect(mocks.hideSpinner).toHaveBeenCalled()
-
-    vi.clearAllMocks()
-    server.use(http.get(api('/missing'), () => HttpResponse.json({}, { status: 404 })))
-    await expect(apiHelperCore.get('/missing')).rejects.toThrow()
-    expect(mocks.hideSpinner).toHaveBeenCalled()
-  })
-
-  it('does not show spinner when showSpinner is false', async () => {
-    await apiHelperCore.get('/users', undefined, { showSpinner: false })
-    expect(mocks.showSpinner).not.toHaveBeenCalled()
-    expect(mocks.hideSpinner).toHaveBeenCalled()
-  })
-})
-
-describe('request interceptor: auth header', () => {
-  it('sends Bearer token by default', async () => {
-    const res = await apiHelperCore.get<{ authorization: string | null }>('/echo-headers')
-    expect(res.authorization).toBe('Bearer test-token')
-  })
-
-  it('sends Bearer token on the auth instance too', async () => {
-    const res = await apiHelperAuth.get<{ authorization: string | null }>('/echo-headers')
-    expect(res.authorization).toBe('Bearer test-token')
-  })
-
-  it('skips the token when noAuth is true', async () => {
-    const res = await apiHelperCore.get<{ authorization: string | null }>('/echo-headers', undefined, { noAuth: true })
-    expect(res.authorization).toBeNull()
-  })
-
-  it('sends no token when getAccessToken returns null', async () => {
-    mocks.getAccessToken.mockReturnValue(null)
-    const res = await apiHelperCore.get<{ authorization: string | null }>('/echo-headers')
-    expect(res.authorization).toBeNull()
-  })
-})
-
-describe('response interceptor: 401 refresh', () => {
-  it('retries once with the new token after a successful refresh', async () => {
-    let currentToken = 'old-token'
-    mocks.getAccessToken.mockImplementation(() => currentToken)
-    mocks.refreshTokens.mockImplementation(async () => {
-      currentToken = 'new-token'
-      return true
-    })
-
-    const seen: Array<string | null> = []
-    let hits = 0
-    server.use(
-      http.get(api('/protected'), ({ request }) => {
-        hits += 1
-        seen.push(request.headers.get('authorization'))
-        if (hits === 1) return HttpResponse.json({}, { status: 401 })
-        return HttpResponse.json({ ok: true })
-      }),
-    )
-
-    await expect(apiHelperCore.get('/protected')).resolves.toEqual({ ok: true })
-    expect(hits).toBe(2)
-    expect(mocks.refreshTokens).toHaveBeenCalledTimes(1)
-    expect(seen).toEqual(['Bearer old-token', 'Bearer new-token'])
-  })
-
-  it('does not retry when refresh fails', async () => {
+  it('rejects with the 401 and alerts when the refresh fails', async () => {
     mocks.refreshTokens.mockResolvedValue(false)
-    let hits = 0
-    server.use(
-      http.get(api('/protected'), () => {
-        hits += 1
-        return HttpResponse.json({}, { status: 401 })
-      }),
-    )
+    const attempts = protectedRoute('/secure')
 
-    await expect(apiHelperCore.get('/protected')).rejects.toMatchObject({
-      response: { status: 401 },
-    })
-    expect(hits).toBe(1)
+    await expect(apiHelperCore.get('/secure')).rejects.toMatchObject({ response: { status: 401 } })
+
     expect(mocks.refreshTokens).toHaveBeenCalledTimes(1)
+    expect(attempts).toHaveLength(1)
     expect(mocks.showAlert).toHaveBeenCalledWith('error', 'Unauthorized - Please login again')
   })
 
-  it('does not refresh for logout or refresh endpoints', async () => {
-    server.use(
-      http.get(api('/logout'), () => HttpResponse.json({}, { status: 401 })),
-      http.get(api('/refresh'), () => HttpResponse.json({}, { status: 401 })),
-    )
+  it('rejects with the refresh error when refreshing throws', async () => {
+    mocks.refreshTokens.mockRejectedValue(new Error('refresh exploded'))
+    protectedRoute('/secure')
 
-    await expect(apiHelperCore.get('/logout')).rejects.toMatchObject({
-      response: { status: 401 },
-    })
-    await expect(apiHelperCore.get('/refresh')).rejects.toMatchObject({
-      response: { status: 401 },
-    })
-    expect(mocks.refreshTokens).not.toHaveBeenCalled()
+    await expect(apiHelperCore.get('/secure', undefined, { showError: false })).rejects.toThrow('refresh exploded')
   })
 
-  it('does not refresh for non-401 errors', async () => {
-    server.use(http.get(api('/forbidden'), () => HttpResponse.json({}, { status: 403 })))
-    await expect(apiHelperCore.get('/forbidden')).rejects.toMatchObject({
-      response: { status: 403 },
-    })
-    expect(mocks.refreshTokens).not.toHaveBeenCalled()
-  })
-
-  it('gives up after 2 retries when refresh keeps succeeding but the API keeps returning 401', async () => {
+  it('gives up after two refresh attempts when the server keeps answering 401', async () => {
+    mocks.refreshTokens.mockResolvedValue(true) // "succeeds" but the token never becomes valid
     let hits = 0
     server.use(
-      http.get(api('/always-401'), () => {
+      http.get(core('/always-401'), () => {
         hits += 1
-        return HttpResponse.json({}, { status: 401 })
+        return unauthorized()
       }),
     )
 
-    await expect(apiHelperCore.get('/always-401')).rejects.toMatchObject({
-      response: { status: 401 },
-    })
-    expect(hits).toBe(3)
+    await expect(apiHelperCore.get('/always-401')).rejects.toMatchObject({ response: { status: 401 } })
+
+    expect(hits).toBe(3) // the original request plus two retries
     expect(mocks.refreshTokens).toHaveBeenCalledTimes(2)
   })
 
-  it('retries on the auth instance too', async () => {
-    let hits = 0
-    server.use(
-      http.get(authApi('/protected'), () => {
-        hits += 1
-        if (hits === 1) return HttpResponse.json({}, { status: 401 })
-        return HttpResponse.json({ ok: true })
-      }),
-    )
+  it('shares one refresh between concurrent requests that all hit a 401', async () => {
+    mocks.refreshTokens.mockImplementation(async () => {
+      await sleep(100) // long enough for every 401 below to arrive while the refresh is still in flight
+      token = 'fresh'
+      return true
+    })
+    protectedRoute('/secure')
 
-    await expect(apiHelperAuth.get('/protected')).resolves.toEqual({ ok: true })
-    expect(hits).toBe(2)
+    const results = await Promise.all([
+      apiHelperCore.get('/secure'),
+      apiHelperCore.get('/secure'),
+      apiHelperCore.get('/secure'),
+    ])
+
+    expect(results).toEqual([{ secret: true }, { secret: true }, { secret: true }])
     expect(mocks.refreshTokens).toHaveBeenCalledTimes(1)
   })
 
-  it('dedupes concurrent 401s into a single refresh', async () => {
-    let currentToken = 'old-token'
-    mocks.getAccessToken.mockImplementation(() => currentToken)
-    mocks.refreshTokens.mockImplementation(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20))
-      currentToken = 'new-token'
-      return true
+  it('can refresh again later, because the shared refresh is cleared once it settles', async () => {
+    refreshSucceeds()
+    protectedRoute('/secure')
+
+    await apiHelperCore.get('/secure')
+    token = 'stale' // the new token expires too
+    await apiHelperCore.get('/secure')
+
+    expect(mocks.refreshTokens).toHaveBeenCalledTimes(2)
+  })
+
+  it('can refresh again after a failed refresh', async () => {
+    mocks.refreshTokens.mockRejectedValueOnce(new Error('network down'))
+    refreshSucceeds()
+    protectedRoute('/secure')
+
+    await expect(apiHelperCore.get('/secure', undefined, { showError: false })).rejects.toThrow('network down')
+    await expect(apiHelperCore.get('/secure')).resolves.toEqual({ secret: true })
+  })
+
+  it.each(['/session/logout', '/session/refresh'])('never tries to refresh for %s', async (path) => {
+    server.use(http.get(core(path), unauthorized))
+
+    await expect(apiHelperCore.get(path, undefined, { showError: false })).rejects.toMatchObject({
+      response: { status: 401 },
     })
 
-    let hits = 0
+    expect(mocks.refreshTokens).not.toHaveBeenCalled()
+  })
+
+  it.each([403, 404, 500])('does not refresh for a %i response', async (status) => {
+    server.use(http.get(core('/other'), () => new HttpResponse(null, { status })))
+
+    await expect(apiHelperCore.get('/other', undefined, { showError: false })).rejects.toThrow()
+
+    expect(mocks.refreshTokens).not.toHaveBeenCalled()
+  })
+
+  it('also refreshes for requests made through the auth instance', async () => {
+    refreshSucceeds()
     server.use(
-      http.get(api('/protected'), () => {
-        hits += 1
-        if (hits <= 2) return HttpResponse.json({}, { status: 401 })
-        return HttpResponse.json({ ok: true })
-      }),
+      http.get(auth('/profile'), ({ request }) =>
+        request.headers.get('authorization') === 'Bearer fresh' ? HttpResponse.json({ ok: true }) : unauthorized(),
+      ),
     )
 
-    const [a, b] = await Promise.all([
-      apiHelperCore.get<{ ok: boolean }>('/protected'),
-      apiHelperCore.get<{ ok: boolean }>('/protected'),
-    ])
-
-    expect(a).toEqual({ ok: true })
-    expect(b).toEqual({ ok: true })
+    await expect(apiHelperAuth.get('/profile')).resolves.toEqual({ ok: true })
     expect(mocks.refreshTokens).toHaveBeenCalledTimes(1)
-    expect(hits).toBe(4)
+  })
+
+  describe('noAuth requests', () => {
+    // There is no access token to refresh for these (e.g. login with a wrong password), so a 401 is just an error.
+    it('do not trigger a refresh or a retry on 401', async () => {
+      mocks.refreshTokens.mockResolvedValue(true)
+      let hits = 0
+      server.use(
+        http.post(auth('/login'), () => {
+          hits += 1
+          return unauthorized()
+        }),
+      )
+
+      await expect(apiHelperAuth.post('/login', { user: 'a' }, { noAuth: true })).rejects.toMatchObject({
+        response: { status: 401 },
+      })
+
+      expect(mocks.refreshTokens).not.toHaveBeenCalled()
+      expect(hits).toBe(1)
+    })
+
+    it('still show the error alert on 401', async () => {
+      server.use(http.post(auth('/login'), unauthorized))
+
+      await expect(apiHelperAuth.post('/login', {}, { noAuth: true })).rejects.toThrow()
+
+      expect(mocks.showAlert).toHaveBeenCalledWith('error', 'Unauthorized - Please login again')
+    })
+
+    it('do not stop other requests from refreshing', async () => {
+      refreshSucceeds()
+      protectedRoute('/secure')
+
+      await expect(apiHelperCore.get('/secure')).resolves.toEqual({ secret: true })
+
+      expect(mocks.refreshTokens).toHaveBeenCalledTimes(1)
+    })
   })
 })
 
-describe('setBaseURL', () => {
-  it('changes where requests go', async () => {
-    try {
-      apiHelperCore.setBaseURL('http://localhost:3000/other-base')
-      server.use(
-        http.get('http://localhost:3000/other-base/users', () => HttpResponse.json([{ id: 99, name: 'Other Base' }])),
-      )
-      await expect(apiHelperCore.get('/users')).resolves.toEqual([{ id: 99, name: 'Other Base' }])
-    } finally {
-      apiHelperCore.setBaseURL(BASE_URL)
-    }
+describe('axios is the real implementation', () => {
+  it('uses axios.isAxiosError semantics for errors raised by the helper', async () => {
+    server.use(http.get(core('/boom'), () => new HttpResponse(null, { status: 500 })))
 
-    // Sanity check that restore worked
-    await expect(apiHelperCore.get('/users')).resolves.toEqual([{ id: 1, name: 'Ada Lovelace' }])
+    const error = await apiHelperCore.get('/boom', undefined, { showError: false }).catch((e: unknown) => e)
+
+    expect(axios.isAxiosError(error)).toBe(true)
   })
 })

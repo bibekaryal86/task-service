@@ -247,19 +247,80 @@ describe('send time conversion', () => {
 })
 
 describe('leadTimeLabel', () => {
-  it('returns the input unchanged when it does not match the lead-time format', () => {
-    expect(leadTimeLabel('garbage')).toBe('garbage')
+  // Inputs are Postgres-style intervals, as accepted by LEAD_TIME_REGEX: "2 days", "1 day 02:30:00", "00:00:00".
+
+  it.each([['0 days'], ['00:00:00'], ['0 days 00:00:00']])('returns "Same day" for the zero value %j', (input) => {
+    expect(leadTimeLabel(input)).toBe('Same day')
   })
 
-  // These depend on the real LEAD_TIME_REGEX in '@/constants'. Fill them in once the format is confirmed, e.g.:
-  //   expect(leadTimeLabel('<zero value>')).toBe('Same day')
-  //   expect(leadTimeLabel('<1 day>')).toBe('1 day before')
-  //   expect(leadTimeLabel('<1 day 2 hours 30 minutes>')).toBe('1 day 2 hours 30 minutes before')
-  //   expect(leadTimeLabel('<2 days>')).toBe('2 days before') // pluralization
-  it.todo('returns "Same day" for a zero lead time')
-  it.todo('formats singular and plural units')
-  it.todo('combines days, hours, minutes and seconds in order')
-  it.todo('returns the input when neither days nor hours are present in the match')
+  describe('singular and plural units', () => {
+    it.each([
+      ['1 day', '1 day before'],
+      ['2 days', '2 days before'],
+      ['10 days', '10 days before'],
+      ['01:00:00', '1 hour before'],
+      ['02:00:00', '2 hours before'],
+      ['00:01:00', '1 minute before'],
+      ['00:15:00', '15 minutes before'],
+      ['00:00:01', '1 second before'],
+      ['00:00:45', '45 seconds before'],
+    ])('%j -> %j', (input, expected) => {
+      expect(leadTimeLabel(input)).toBe(expected)
+    })
+
+    it('uses the singular for "1 days", whatever the input grammar', () => {
+      expect(leadTimeLabel('1 days')).toBe('1 day before')
+    })
+  })
+
+  describe('combining units', () => {
+    it.each([
+      ['1 day 02:30:00', '1 day 2 hours 30 minutes before'],
+      ['3 days 04:05:06', '3 days 4 hours 5 minutes 6 seconds before'],
+      ['1 day 00:00:01', '1 day 1 second before'], // zero units are skipped
+      ['2 days 00:30:00', '2 days 30 minutes before'],
+      ['0 days 02:00:00', '2 hours before'],
+    ])('%j -> %j', (input, expected) => {
+      expect(leadTimeLabel(input)).toBe(expected)
+    })
+  })
+
+  describe('normalization', () => {
+    it.each([
+      ['25:00:00', '1 day 1 hour before'],
+      ['0 days 48:00:00', '2 days before'],
+      ['00:90:00', '1 hour 30 minutes before'],
+      ['00:00:90', '1 minute 30 seconds before'],
+    ])('rolls overflowing units up: %j -> %j', (input, expected) => {
+      expect(leadTimeLabel(input)).toBe(expected)
+    })
+  })
+
+  describe('input tolerance', () => {
+    it.each([
+      ['2 DAYS', '2 days before'],
+      ['1 Day', '1 day before'],
+      ['2days', '2 days before'],
+      ['  2 days  ', '2 days before'],
+      ['  1 day 02:30:00 ', '1 day 2 hours 30 minutes before'],
+    ])('%j -> %j', (input, expected) => {
+      expect(leadTimeLabel(input)).toBe(expected)
+    })
+  })
+
+  describe('unrecognized input', () => {
+    it.each([['garbage'], ['1 week'], ['1:2:3'], ['2 days later'], ['-1 day'], [' garbage ']])(
+      'returns %j unchanged',
+      (input) => {
+        expect(leadTimeLabel(input)).toBe(input)
+      },
+    )
+
+    // The pattern also matches an empty string, but with neither days nor a time part there is nothing to describe.
+    it.each([[''], ['   ']])('returns %j unchanged when it holds neither days nor a time', (input) => {
+      expect(leadTimeLabel(input)).toBe(input)
+    })
+  })
 })
 
 describe('query param builders', () => {

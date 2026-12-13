@@ -109,6 +109,7 @@ const createAxiosInstance = (baseUrl: string): AxiosInstance => {
       console.log(`Error RequestUrl: ${requestUrl}, Response: ${responseStatus}`)
 
       const originalRequest = error.config as RequestConfig
+      const noAuth = originalRequest.noAuth ?? false
       if (!originalRequest._retryCount) {
         originalRequest._retryCount = 0
       }
@@ -118,6 +119,7 @@ const createAxiosInstance = (baseUrl: string): AxiosInstance => {
         responseStatus &&
         requestUrl &&
         responseStatus === 401 &&
+        !noAuth &&
         !(requestUrl.endsWith('logout') || requestUrl.endsWith('refresh'))
       ) {
         originalRequest._retryCount += 1
