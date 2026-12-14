@@ -5,11 +5,8 @@ import { membersService } from '@/services'
 
 export const membersQueryKeys = {
   all: ['members'] as const,
-
   lists: () => [...membersQueryKeys.all, 'list'] as const,
-
   details: () => [...membersQueryKeys.all, 'detail'] as const,
-
   detail: (id: string, includeHistory: boolean) => [...membersQueryKeys.details(), id, { includeHistory }] as const,
 }
 
