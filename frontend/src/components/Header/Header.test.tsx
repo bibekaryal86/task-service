@@ -10,9 +10,18 @@ const mockState = vi.hoisted(() => ({
   toggleTheme: vi.fn(),
   showAlert: vi.fn(),
   isAuthenticated: true,
-  authToken: null as { isSuperUser: boolean; permissions: { permissionName: string }[] } | null,
+  authToken: null as {
+    isSuperUser: boolean
+    permissions: { permissionName: string }[]
+    profile: { id: number }
+  } | null,
   logout: vi.fn(),
   isMobile: false,
+  memberName: 'John Doe',
+  formattedDate: '14 Dec 2026',
+  getMember: vi.fn(),
+  formatDate: vi.fn(),
+  getNumber: vi.fn(),
 }))
 
 vi.mock('@/stores', () => ({
@@ -67,6 +76,26 @@ vi.mock('@/routes', () => ({
   ],
 }))
 
+vi.mock('@/contexts', () => ({
+  useMembers: () => ({
+    getMember: (id: unknown) => {
+      mockState.getMember(id)
+      return { member: { name: mockState.memberName } }
+    },
+  }),
+}))
+
+vi.mock('@/utils', () => ({
+  formatDate: (...args: unknown[]) => {
+    mockState.formatDate(...args)
+    return mockState.formattedDate
+  },
+  getNumber: (value: unknown) => {
+    mockState.getNumber(value)
+    return typeof value === 'number' ? value : Number(value ?? 0)
+  },
+}))
+
 function LocationDisplay() {
   const { pathname } = useLocation()
   return <div data-testid='location'>{pathname}</div>
@@ -81,6 +110,13 @@ function renderHeader(initialPath = '/home') {
   )
 }
 
+// Title is the only link with href="/". Its textContent is
+// "Tasks Mgmt System · John Doe · 14 Dec 2026" when authenticated,
+// so exact getByText('Tasks Mgmt System') no longer matches.
+function getTitleLink() {
+  return document.querySelector('a[href="/"]') as HTMLElement
+}
+
 describe('Header', () => {
   let user: ReturnType<typeof userEvent.setup>
 
@@ -89,31 +125,57 @@ describe('Header', () => {
     mockState.mode = 'light'
     mockState.isAuthenticated = true
     mockState.isMobile = false
+    mockState.memberName = 'John Doe'
+    mockState.formattedDate = '14 Dec 2026'
     mockState.authToken = {
       isSuperUser: false,
       permissions: [{ permissionName: 'view_home' }, { permissionName: 'view_tasks' }],
+      profile: { id: 42 },
     }
     vi.clearAllMocks()
   })
 
-  it('renders the full title on desktop', () => {
+  it('renders the full title with member name and date on desktop when authenticated', () => {
     renderHeader()
-    expect(screen.getByText('Tasks Mgmt System')).toBeInTheDocument()
-    expect(screen.getByText('Tasks Mgmt System').closest('a')).toHaveAttribute('href', '/')
+    const title = getTitleLink()
+    expect(title).toHaveTextContent('Tasks Mgmt System')
+    expect(title).toHaveTextContent('John Doe')
+    expect(title).toHaveTextContent('14 Dec 2026')
+    expect(title).toHaveAttribute('href', '/')
   })
 
-  it('renders the short title on mobile', () => {
+  it('renders the short title with member name and date on mobile when authenticated', () => {
     mockState.isMobile = true
     renderHeader()
-    expect(screen.getByText('Tasks')).toBeInTheDocument()
-    expect(screen.queryByText('Tasks Mgmt System')).not.toBeInTheDocument()
+    const title = getTitleLink()
+    expect(title).toHaveTextContent('Tasks')
+    expect(title).not.toHaveTextContent('Tasks Mgmt System')
+    expect(title).toHaveTextContent('John Doe')
+    expect(title).toHaveTextContent('14 Dec 2026')
+  })
+
+  it('does not show member name or date in the title when unauthenticated', () => {
+    mockState.isAuthenticated = false
+    mockState.authToken = null
+    renderHeader()
+    const title = getTitleLink()
+    expect(title).toHaveTextContent('Tasks Mgmt System')
+    expect(title).not.toHaveTextContent('John Doe')
+    expect(title).not.toHaveTextContent('14 Dec 2026')
+  })
+
+  it('looks up the member from the profile id and formats today', () => {
+    renderHeader()
+    expect(mockState.getNumber).toHaveBeenCalledWith(42)
+    expect(mockState.getMember).toHaveBeenCalledWith(42)
+    expect(mockState.formatDate).toHaveBeenCalled()
   })
 
   it('hides navigation, theme toggle and logout when unauthenticated', () => {
     mockState.isAuthenticated = false
     mockState.authToken = null
     renderHeader()
-    expect(screen.getByText('Tasks Mgmt System')).toBeInTheDocument()
+    expect(getTitleLink()).toHaveTextContent('Tasks Mgmt System')
     expect(screen.queryByText('Home')).not.toBeInTheDocument()
     expect(screen.queryByText('Tasks')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Logout' })).not.toBeInTheDocument()
@@ -129,7 +191,11 @@ describe('Header', () => {
   })
 
   it('shows only items matching a single permission', () => {
-    mockState.authToken = { isSuperUser: false, permissions: [{ permissionName: 'view_home' }] }
+    mockState.authToken = {
+      isSuperUser: false,
+      permissions: [{ permissionName: 'view_home' }],
+      profile: { id: 42 },
+    }
     renderHeader()
     expect(screen.getByText('Home')).toBeInTheDocument()
     expect(screen.queryByText('Tasks')).not.toBeInTheDocument()
@@ -137,7 +203,7 @@ describe('Header', () => {
   })
 
   it('shows all navigation items for a superuser', () => {
-    mockState.authToken = { isSuperUser: true, permissions: [] }
+    mockState.authToken = { isSuperUser: true, permissions: [], profile: { id: 42 } }
     renderHeader()
     expect(screen.getByText('Home')).toBeInTheDocument()
     expect(screen.getByText('Tasks')).toBeInTheDocument()
@@ -146,6 +212,7 @@ describe('Header', () => {
 
   it('highlights the current route on desktop', () => {
     renderHeader('/tasks')
+    // Desktop nav Button uses component={Link}, so it renders as <a>, not <button>.
     const tasksButton = screen.getByText('Tasks').closest('a') as HTMLElement
     const homeButton = screen.getByText('Home').closest('a') as HTMLElement
     expect(tasksButton).toHaveClass('MuiButton-outlined')
@@ -212,12 +279,14 @@ describe('Header', () => {
       expect(screen.getByTestId('MenuIcon')).toBeInTheDocument()
     })
 
-    it('shows Tasks, theme and logout shortcut buttons on mobile', () => {
+    it('does not show shortcut buttons on mobile, only the hamburger', () => {
       renderHeader()
-      const tasksLinks = screen.getAllByRole('link', { name: 'Tasks' })
-      expect(tasksLinks.some((el) => el.getAttribute('href') === '/tasks')).toBe(true)
-      expect(screen.getByRole('button', { name: 'Dark Mode' })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument()
+      // The mobile Box with Tasks / theme / logout IconButtons was removed.
+      // Only the hamburger exists until the menu is opened.
+      expect(screen.getByTestId('MenuIcon')).toBeInTheDocument()
+      expect(screen.queryByTestId('ReceiptIcon')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Dark Mode' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Logout' })).not.toBeInTheDocument()
     })
 
     it('opens the mobile menu with nav items, theme and logout', async () => {

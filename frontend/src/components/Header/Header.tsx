@@ -1,4 +1,4 @@
-import { Brightness4, Brightness7, Receipt, Logout, Menu as MenuIcon } from '@mui/icons-material'
+import { Brightness4, Brightness7, Logout, Menu as MenuIcon } from '@mui/icons-material'
 import {
   AppBar,
   Toolbar,
@@ -17,8 +17,10 @@ import React, { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { ANIMATION, COLORS, THEME_MODES } from '@/constants'
+import { useMembers } from '@/contexts'
 import { routes } from '@/routes'
 import { useAlertStore, useAuthStore, useMobileStore, useThemeStore } from '@/stores'
+import { formatDate, getNumber } from '@/utils'
 
 export const Header: React.FC = () => {
   const location = useLocation()
@@ -28,6 +30,9 @@ export const Header: React.FC = () => {
   const { authToken, isAuthenticated, logout } = useAuthStore()
   const { isMobile } = useMobileStore()
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
+
+  const member = useMembers().getMember(getNumber(authToken?.profile.id))
+  const today = formatDate(new Date(), undefined, false)
 
   const handleMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget)
@@ -73,6 +78,14 @@ export const Header: React.FC = () => {
           }}
         >
           {isMobile ? 'Tasks' : 'Tasks Mgmt System'}
+          {isAuthenticated ? (
+            <>
+              {' '}
+              · {member.member.name} · {today}{' '}
+            </>
+          ) : (
+            ''
+          )}
         </Typography>
 
         {isAuthenticated && (
@@ -140,51 +153,6 @@ export const Header: React.FC = () => {
                     Logout
                   </MenuItem>
                 </Menu>
-
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Tooltip title='Tasks'>
-                    <IconButton
-                      color='inherit'
-                      component={Link}
-                      to='/tasks'
-                      sx={{
-                        '&:hover': {
-                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                        },
-                      }}
-                    >
-                      <Receipt />
-                    </IconButton>
-                  </Tooltip>
-
-                  <Tooltip title={`${mode === THEME_MODES.LIGHT ? 'Dark' : 'Light'} Mode`}>
-                    <IconButton
-                      onClick={toggleTheme}
-                      color='inherit'
-                      sx={{
-                        '&:hover': {
-                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                        },
-                      }}
-                    >
-                      {mode === THEME_MODES.LIGHT ? <Brightness4 /> : <Brightness7 />}
-                    </IconButton>
-                  </Tooltip>
-
-                  <Tooltip title='Logout'>
-                    <IconButton
-                      onClick={handleLogout}
-                      color='inherit'
-                      sx={{
-                        '&:hover': {
-                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                        },
-                      }}
-                    >
-                      <Logout />
-                    </IconButton>
-                  </Tooltip>
-                </Box>
               </>
             ) : (
               // Desktop navigation

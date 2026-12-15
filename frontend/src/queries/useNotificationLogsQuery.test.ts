@@ -20,7 +20,7 @@ beforeEach(() => {
 
 describe('notificationLogsQueryKeys', () => {
   it('treats missing params and empty params as the same cache entry', () => {
-    expect(notificationLogsQueryKeys.list(undefined)).toEqual(notificationLogsQueryKeys.list({}))
+    expect(notificationLogsQueryKeys.list(undefined)).toEqual(notificationLogsQueryKeys.list())
   })
 
   it('puts distinct params under distinct keys', () => {

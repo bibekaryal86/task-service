@@ -232,7 +232,7 @@ describe('task instance mutations', () => {
   ]
 
   const affected = [taskInstancesQueryKeys.list(listParams('a')), taskInstancesQueryKeys.detail('ti1', detailParams)]
-  const unaffected = [membersQueryKeys.lists(), notificationLogsQueryKeys.list({}), refQueryKeys.taskAreas()]
+  const unaffected = [membersQueryKeys.lists(), notificationLogsQueryKeys.list(), refQueryKeys.taskAreas()]
 
   const seedAll = (client: QueryClient) => {
     for (const key of [...affected, ...unaffected]) seedQuery(client, key)
