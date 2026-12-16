@@ -1,9 +1,9 @@
 import { z } from 'zod'
 
-import { AuditLogDtoSchema } from './audit'
-import { LeadTimeSchema, TaskEffortSchema, TaskInstanceStatusSchema, TaskPrioritySchema } from './enums'
-import type { NotificationConfigDtoClean } from './notifications'
-import { IdStringSchema, SendTimeSchema } from './request'
+import { AuditLogDtoSchema } from './audit.ts'
+import { LeadTimeSchema, TaskEffortSchema, TaskInstanceStatusSchema, TaskPrioritySchema } from './enums.ts'
+import type { NotificationConfigDtoClean } from './notifications.ts'
+import { IdStringSchema, SendTimeSchema } from './request.ts'
 
 export const TaskDtoSchema = z.object({
   id: IdStringSchema,

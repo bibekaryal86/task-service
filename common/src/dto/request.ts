@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { NotificationStatusSchema, NotificationTypeSchema, TaskInstanceStatusSchema } from './enums'
+import { NotificationStatusSchema, NotificationTypeSchema, TaskInstanceStatusSchema } from './enums.ts'
 
 const PG_BIGINT_MAX = 9223372036854775807n
 export const PAGE_MIN_DEFAULT = 1
