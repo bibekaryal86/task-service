@@ -8,7 +8,7 @@ import { MemberAvatar, PriorityLabel, StatusDot } from '@/components'
 import { STATUS_META, STATUS_ORDER } from '@/constants'
 import { useMembers } from '@/contexts'
 import type { CalendarItem } from '@/types'
-import { calendarSummarize, findMember, formatDayTitle, formatTime, formatTimeDate, statusOf } from '@/utils'
+import { calendarSummarize, findMember, formatDate, formatDayTitle, statusOf } from '@/utils'
 
 type ItemCardProps = { item: CalendarItem; nowMs: number }
 
@@ -41,7 +41,7 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, nowMs }) => {
         <StatusDot color={meta.color} />
         <MemberAvatar id={item.assignee} />
         <Typography variant='body2' color='text.secondary'>
-          Due {formatTime(item.due)}
+          Due {formatDate(item.due)}
         </Typography>
         <PriorityLabel priority={item.priority} />
       </Stack>
@@ -49,7 +49,7 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, nowMs }) => {
       {status === 'done' && item.completedAt && (
         <Typography variant='body2' sx={{ mt: 0.75 }}>
           Completed{item.completedBy ? ` by ${findMember(members, item.completedBy)?.name}` : ''} ·{' '}
-          {formatTimeDate(item.completedAt)}
+          {formatDate(item.due)}
         </Typography>
       )}
 

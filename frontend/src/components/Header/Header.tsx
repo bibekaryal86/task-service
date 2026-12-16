@@ -32,7 +32,7 @@ export const Header: React.FC = () => {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
 
   const member = useMembers().getMember(getNumber(authToken?.profile.id))
-  const today = formatDate(new Date(), undefined, false)
+  const today = formatDate(new Date())
 
   const handleMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget)

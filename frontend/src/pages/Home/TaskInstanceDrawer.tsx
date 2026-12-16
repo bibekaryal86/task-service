@@ -27,7 +27,7 @@ import type { TaskInstanceActions } from '@/actions'
 import { Heading, LogLine, PriorityLabel, TaskCheckList } from '@/components'
 import { useMembers } from '@/contexts'
 import { useReadTaskInstance } from '@/queries'
-import { buildTaskInstanceDetailParams, formatDate, formatDateTime, getDate, useHasPermission } from '@/utils'
+import { buildTaskInstanceDetailParams, formatDate, getDate, useHasPermission } from '@/utils'
 
 type Handlers = Pick<TaskInstanceActions, 'assign' | 'saveNotes' | 'skip' | 'reopen' | 'reschedule' | 'remind'> & {
   onComplete: (taskInstance: TaskInstanceDto) => void
@@ -108,19 +108,20 @@ const DrawerBody: React.FC<BodyProps> = ({
   }
 
   const dueDate = getDate(t.dueDate)
+  const assignedTo = getMember(t.assignedTo)
   const originalDueDate = getDate(t.originalDueDate)
+  const originalAssignedTo = getMember(t.originalAssignedTo)
 
   const late = t.status === TaskInstanceStatusSchema.enum.pending && dueDate < new Date()
   const markers: string[] = []
-  if (+dueDate !== +originalDueDate) markers.push(`Rescheduled from ${formatDate(originalDueDate, undefined, false)}`)
-  if (t.assignedTo !== t.originalAssignedTo)
-    markers.push(`Reassigned from ${getMember(t.originalAssignedTo).member.name}`)
+  if (+dueDate !== +originalDueDate) markers.push(`Rescheduled from ${formatDate(originalDueDate)}`)
+  if (t.assignedTo !== t.originalAssignedTo) markers.push(`Reassigned from ${originalAssignedTo.member.name}`)
 
   const readOnly = !canComplete && !canUpdate && !canNotify
   const memberItems = members.map(({ member }) => member)
   const assigneeOptions = memberItems.some((m) => m.id === t.assignedTo)
     ? memberItems
-    : [getMember(t.assignedTo).member, ...memberItems]
+    : [assignedTo.member, ...memberItems]
 
   const getRecurrenceLabel = (recurrence: number) => `Every ${recurrence} day(s)`
 
@@ -233,7 +234,7 @@ const DrawerBody: React.FC<BodyProps> = ({
               <Typography key={i.id} variant='body2'>
                 {' '}
                 {i.status.toUpperCase()} · {member(i.completedBy ?? i.assignedTo)?.name ?? 'Unknown Member'} ·{' '}
-                {formatDateTime(i.dueDate, undefined, true)} · {formatDateTime(i.completedAt, undefined, true)}
+                {formatDate(i.dueDate)} · {formatDate(i.completedAt)}
               </Typography>
             ))}
           </>

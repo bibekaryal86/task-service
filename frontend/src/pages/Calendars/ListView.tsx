@@ -5,7 +5,7 @@ import { MemberAvatar, PriorityLabel, StatusDot } from '@/components'
 import { STATUS_META, STATUS_ORDER } from '@/constants'
 import { useMembers } from '@/contexts'
 import type { CalendarItem, Cursor } from '@/types'
-import { calendarSummarize, findMember, formatTime, formatTimeDate, startOfDayMs, statusOf } from '@/utils'
+import { calendarSummarize, findMember, formatDate, startOfDayMs, statusOf } from '@/utils'
 
 const formatDayHeader = (d: Date): string =>
   d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
@@ -22,7 +22,7 @@ const ListRow: React.FC<RowProps> = ({ item, nowMs }) => {
   const details: string[] = []
   if (status === 'done' && item.completedAt) {
     const by = item.completedBy ? ` by ${findMember(members, item.completedBy)?.name}` : ''
-    details.push(`Completed${by} · ${formatTimeDate(item.completedAt)}`)
+    details.push(`Completed${by} · ${formatDate(item.due)}`)
   }
   if (item.items.length > 0) details.push(`Checklist ${doneItems}/${item.items.length}`)
   if (item.notes) details.push(item.notes)
@@ -44,7 +44,7 @@ const ListRow: React.FC<RowProps> = ({ item, nowMs }) => {
         </Typography>
         <MemberAvatar id={item.assignee} />
         <Typography variant='body2' color='text.secondary'>
-          Due {formatTime(item.due)}
+          Due {formatDate(item.due)}
         </Typography>
         <PriorityLabel priority={item.priority} />
         <Typography variant='body2' sx={{ color: meta.color, fontWeight: 600, minWidth: 56, textAlign: 'right' }}>
