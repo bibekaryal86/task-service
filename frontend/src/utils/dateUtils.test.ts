@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatDate, formatDayTitle, parseApiDate } from './dateUtils.ts'
-
+import { addDaysISO, formatDate, formatDayTitle, parseApiDate, toISODate } from './dateUtils.ts'
 // All zone-based assertions pass an explicit IANA zone, so results never depend on the machine's timezone.
 // Tests that use local-time Dates (formatTime etc.) build them with the local constructor for the same reason.
 
@@ -107,5 +106,216 @@ describe('formatDate', () => {
 describe('formatDayTitle', () => {
   it('formats weekday, month, day and year', () => {
     expect(formatDayTitle(new Date(2026, 0, 14))).toBe('Wednesday, January 14, 2026')
+  })
+})
+
+describe('toISODate', () => {
+  it('formats a date as YYYY-MM-DD', () => {
+    expect(toISODate(new Date(2026, 2, 5))).toBe('2026-03-05')
+  })
+
+  it.each([
+    [new Date(2026, 0, 5), '2026-01-05'],
+    [new Date(2026, 0, 15), '2026-01-15'],
+    [new Date(2026, 8, 9), '2026-09-09'],
+    [new Date(2026, 11, 31), '2026-12-31'],
+    [new Date(2024, 1, 29), '2024-02-29'],
+  ])('pads single-digit month and day: %s -> %s', (date, expected) => {
+    expect(toISODate(date)).toBe(expected)
+  })
+
+  it('uses the local calendar date, not UTC', () => {
+    // 23:30 local can be the next day in UTC, but the local date wins
+    expect(toISODate(new Date(2026, 2, 5, 23, 30))).toBe('2026-03-05')
+    expect(toISODate(new Date(2026, 2, 5, 0, 30))).toBe('2026-03-05')
+  })
+
+  it('returns the same date regardless of time of day', () => {
+    const hours = [0, 1, 11, 12, 23]
+    for (const hour of hours) {
+      expect(toISODate(new Date(2026, 5, 15, hour, 59, 59))).toBe('2026-06-15')
+    }
+  })
+
+  it('handles year boundaries', () => {
+    expect(toISODate(new Date(2025, 11, 31))).toBe('2025-12-31')
+    expect(toISODate(new Date(2026, 0, 1))).toBe('2026-01-01')
+  })
+
+  it('handles leap day', () => {
+    expect(toISODate(new Date(2024, 1, 29))).toBe('2024-02-29')
+  })
+
+  it('does not mutate the input date', () => {
+    const date = new Date(2026, 2, 5, 12, 0, 0)
+    toISODate(date)
+    expect(date.getTime()).toBe(new Date(2026, 2, 5, 12, 0, 0).getTime())
+  })
+
+  it('returns NaN-NaN-NaN for an invalid Date', () => {
+    expect(toISODate(new Date('invalid'))).toBe('NaN-NaN-NaN')
+  })
+})
+
+describe('addDaysISO', () => {
+  it('returns the same date for 0 days', () => {
+    expect(addDaysISO('2026-03-05', 0)).toBe('2026-03-05')
+    expect(addDaysISO('2026-01-05', 0)).toBe('2026-01-05')
+  })
+
+  it.each([
+    ['2026-03-05', 1, '2026-03-06'],
+    ['2026-03-05', 7, '2026-03-12'],
+    ['2026-03-05', 30, '2026-04-04'],
+    ['2026-01-05', 1, '2026-01-06'],
+    ['2026-12-15', 7, '2026-12-22'],
+  ])('adds %i days: %s -> %s', (iso, days, expected) => {
+    expect(addDaysISO(iso, days)).toBe(expected)
+  })
+
+  it.each([
+    ['2026-03-05', -1, '2026-03-04'],
+    ['2026-03-05', -7, '2026-02-26'],
+    ['2026-03-05', -30, '2026-02-03'],
+    ['2026-12-15', -7, '2026-12-08'],
+    ['2026-12-15', -1, '2026-12-14'],
+  ])('subtracts %i days: %s -> %s', (iso, days, expected) => {
+    expect(addDaysISO(iso, days)).toBe(expected)
+  })
+
+  describe('month boundaries', () => {
+    it.each([
+      ['2026-01-31', 1, '2026-02-01'],
+      ['2026-02-28', 1, '2026-03-01'],
+      ['2026-03-01', -1, '2026-02-28'],
+      ['2026-04-30', 1, '2026-05-01'],
+      ['2026-05-01', -1, '2026-04-30'],
+      ['2026-01-31', -1, '2026-01-30'],
+    ])('crosses month: %s + %i -> %s', (iso, days, expected) => {
+      expect(addDaysISO(iso, days)).toBe(expected)
+    })
+  })
+
+  describe('year boundaries', () => {
+    it.each([
+      ['2026-12-31', 1, '2027-01-01'],
+      ['2026-01-01', -1, '2025-12-31'],
+      ['2025-12-31', 1, '2026-01-01'],
+      ['2027-01-01', -1, '2026-12-31'],
+    ])('crosses year: %s + %i -> %s', (iso, days, expected) => {
+      expect(addDaysISO(iso, days)).toBe(expected)
+    })
+  })
+
+  describe('leap years', () => {
+    it.each([
+      ['2024-02-28', 1, '2024-02-29'],
+      ['2024-02-29', 1, '2024-03-01'],
+      ['2024-03-01', -1, '2024-02-29'],
+      ['2024-02-29', -1, '2024-02-28'],
+      ['2026-02-28', 1, '2026-03-01'],
+      ['2024-02-29', 365, '2025-02-28'],
+    ])('handles leap day: %s + %i -> %s', (iso, days, expected) => {
+      expect(addDaysISO(iso, days)).toBe(expected)
+    })
+  })
+
+  describe('daylight saving transitions', () => {
+    // The implementation parses at noon local time, so a 23h or 25h DST
+    // day must not shift the calendar date. These cover US, EU, and AU.
+    it.each([
+      // US spring forward 2026-03-08
+      ['2026-03-07', 1, '2026-03-08'],
+      ['2026-03-07', 2, '2026-03-09'],
+      ['2026-03-09', -1, '2026-03-08'],
+      // US fall back 2026-11-01
+      ['2026-10-31', 1, '2026-11-01'],
+      ['2026-10-31', 2, '2026-11-02'],
+      ['2026-11-02', -1, '2026-11-01'],
+      // EU spring forward 2026-03-29
+      ['2026-03-28', 1, '2026-03-29'],
+      ['2026-03-28', 2, '2026-03-30'],
+      // EU fall back 2026-10-25
+      ['2026-10-24', 1, '2026-10-25'],
+      ['2026-10-24', 2, '2026-10-26'],
+      // AU fall back 2026-04-05, spring forward 2026-10-04
+      ['2026-04-04', 1, '2026-04-05'],
+      ['2026-10-03', 1, '2026-10-04'],
+      ['2026-10-03', 2, '2026-10-05'],
+    ])('stays correct across DST: %s + %i -> %s', (iso, days, expected) => {
+      expect(addDaysISO(iso, days)).toBe(expected)
+    })
+  })
+
+  describe('large offsets', () => {
+    it.each([
+      ['2026-01-01', 365, '2027-01-01'],
+      ['2026-01-01', -365, '2025-01-01'],
+      ['2026-03-05', 365, '2027-03-05'],
+      ['2026-03-05', -365, '2025-03-05'],
+    ])('handles %i days: %s -> %s', (iso, days, expected) => {
+      expect(addDaysISO(iso, days)).toBe(expected)
+    })
+  })
+
+  describe('round-trip', () => {
+    it.each([
+      ['2026-03-05', 7],
+      ['2026-02-28', 1],
+      ['2024-02-29', 365],
+      ['2026-12-31', 1],
+      ['2026-01-01', -30],
+    ])('adding then subtracting %i returns %s', (iso, days) => {
+      expect(addDaysISO(addDaysISO(iso, days), -days)).toBe(iso)
+    })
+  })
+
+  describe('recurrence windows used by the task picker', () => {
+    const today = '2026-12-15'
+
+    it('complete window is today minus recurrence to today', () => {
+      expect(addDaysISO(today, -7)).toBe('2026-12-08')
+      expect(addDaysISO(today, 0)).toBe('2026-12-15')
+    })
+
+    it('reschedule window is tomorrow to today plus recurrence', () => {
+      expect(addDaysISO(today, 1)).toBe('2026-12-16')
+      expect(addDaysISO(today, 7)).toBe('2026-12-22')
+    })
+
+    it('recurrence of 1 only allows tomorrow for reschedule', () => {
+      expect(addDaysISO(today, -1)).toBe('2026-12-14')
+      expect(addDaysISO(today, 1)).toBe('2026-12-16')
+    })
+
+    it('recurrence of 30 crosses the year', () => {
+      expect(addDaysISO(today, -30)).toBe('2026-11-15')
+      expect(addDaysISO(today, 30)).toBe('2027-01-14')
+    })
+  })
+
+  describe('format and purity', () => {
+    it('always returns YYYY-MM-DD with leading zeros', () => {
+      expect(addDaysISO('2026-01-05', 1)).toBe('2026-01-06')
+      expect(addDaysISO('2026-01-05', 1)).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(addDaysISO('2026-09-09', 1)).toBe('2026-09-10')
+    })
+
+    it('is pure - same input gives same output', () => {
+      expect(addDaysISO('2026-03-05', 7)).toBe(addDaysISO('2026-03-05', 7))
+    })
+
+    it('composes with toISODate', () => {
+      const local = toISODate(new Date(2026, 11, 15))
+      expect(local).toBe('2026-12-15')
+      expect(addDaysISO(local, 1)).toBe('2026-12-16')
+      expect(addDaysISO(local, -7)).toBe('2026-12-08')
+    })
+  })
+
+  describe('invalid input', () => {
+    it.each(['not-a-date', '', 'garbage'])('returns NaN-NaN-NaN for %j', (value) => {
+      expect(addDaysISO(value, 1)).toBe('NaN-NaN-NaN')
+    })
   })
 })

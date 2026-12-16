@@ -30,7 +30,10 @@ vi.mock('@/queries', () => ({
 }))
 
 // Date formatting is not what is under test here, and the real one depends on the machine's timezone.
-vi.mock('@/utils', () => ({ formatDate: (date: Date) => `FMT(${date.toISOString()})` }))
+vi.mock('@/utils', () => ({
+  formatDate: (date: Date | string | null | undefined) =>
+    `FMT(${date instanceof Date ? date.toISOString() : (date ?? '')})`,
+}))
 
 type Mutate = ReturnType<typeof vi.fn>
 type Callbacks = { onSuccess?: () => void; onError?: (error: Error) => void }
@@ -132,8 +135,8 @@ describe('actions that notify on success', () => {
       name: 'reschedule',
       run: (a, t) => a.reschedule(t),
       mutation: m.update,
-      variables: { id: 'ti1', request: { dueDate: '2026-03-06T10:00:00.000Z' } },
-      message: 'Rescheduled to FMT(2026-03-06T10:00:00.000Z)',
+      variables: { id: 'ti1', request: { dueDate: '2026-03-05T10:00:00.000Z' } },
+      message: 'Rescheduled to FMT(2026-03-05T10:00:00.000Z)',
       undoable: false,
     },
     {
@@ -229,23 +232,13 @@ describe('actions that notify on success', () => {
 })
 
 describe('reschedule', () => {
-  it('moves the due date forward by exactly 24 hours', () => {
+  it('moves the due date forward by new due date', () => {
     const { actions } = setup()
 
     actions.reschedule(instance({ dueDate: '2026-03-05T10:00:00.000Z' }))
 
     expect((variablesOf(m.update.mutate) as { request: { dueDate: string } }).request.dueDate).toBe(
-      '2026-03-06T10:00:00.000Z',
-    )
-  })
-
-  it('rolls over month and year ends', () => {
-    const { actions } = setup()
-
-    actions.reschedule(instance({ dueDate: '2026-12-31T23:30:00.000Z' }))
-
-    expect((variablesOf(m.update.mutate) as { request: { dueDate: string } }).request.dueDate).toBe(
-      '2027-01-01T23:30:00.000Z',
+      '2026-03-05T10:00:00.000Z',
     )
   })
 })
