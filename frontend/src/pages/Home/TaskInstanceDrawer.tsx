@@ -4,14 +4,11 @@ import {
   Box,
   Button,
   Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Drawer,
   FormControl,
   IconButton,
   MenuItem,
+  Popover,
   Select,
   Stack,
   TextField,
@@ -104,6 +101,7 @@ const DrawerBody: React.FC<BodyProps> = ({
   const canAudit = useHasPermission(permissions.taskInstances.audit)
 
   const [notes, setNotes] = useState(t?.notes ?? '')
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
   const [pickerMode, setPickerMode] = useState<PickerMode>(null)
   const [selectedDate, setSelectedDate] = useState(toISODate(new Date()))
 
@@ -122,12 +120,16 @@ const DrawerBody: React.FC<BodyProps> = ({
   const maxDate =
     pickerMode === 'reschedule' ? (t.task?.recurrence ? addDaysISO(today, t.task.recurrence) : undefined) : today
 
-  const openDatePicker = (mode: Exclude<PickerMode, null>) => {
+  const openDatePicker = (e: React.MouseEvent<HTMLElement>, mode: 'complete' | 'reschedule') => {
+    setAnchorEl(e.currentTarget) // anchor to this button
     setSelectedDate(mode === 'reschedule' ? tomorrow : today)
     setPickerMode(mode)
   }
 
-  const closeDatePicker = () => setPickerMode(null)
+  const closeDatePicker = () => {
+    setAnchorEl(null)
+    setPickerMode(null)
+  }
 
   const isInvalid = !selectedDate || (!!minDate && selectedDate < minDate) || (!!maxDate && selectedDate > maxDate)
 
@@ -236,7 +238,7 @@ const DrawerBody: React.FC<BodyProps> = ({
           {canComplete &&
             (t.status === TaskInstanceStatusSchema.enum.pending ? (
               <>
-                <Button size='small' variant='outlined' color='inherit' onClick={() => openDatePicker('complete')}>
+                <Button size='small' variant='outlined' color='inherit' onClick={(e) => openDatePicker(e, 'complete')}>
                   Complete
                 </Button>
                 <Button size='small' variant='outlined' color='inherit' onClick={() => skip(t)}>
@@ -249,7 +251,7 @@ const DrawerBody: React.FC<BodyProps> = ({
               </Button>
             ))}
           {canUpdate && (
-            <Button size='small' variant='outlined' color='inherit' onClick={() => openDatePicker('reschedule')}>
+            <Button size='small' variant='outlined' color='inherit' onClick={(e) => openDatePicker(e, 'reschedule')}>
               Reschedule
             </Button>
           )}
@@ -261,32 +263,47 @@ const DrawerBody: React.FC<BodyProps> = ({
           {readOnly && <Typography color='text.secondary'>Read-only</Typography>}
         </Stack>
 
-        <Dialog open={!!pickerMode} onClose={closeDatePicker} fullWidth maxWidth='xs'>
-          <DialogTitle>{pickerMode === 'complete' ? 'Select completion date' : 'Select new due date'}</DialogTitle>
-          <DialogContent>
-            <TextField
-              type='date'
-              fullWidth
-              margin='dense'
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              slotProps={{
-                htmlInput: { min: minDate, max: maxDate },
-              }}
-              helperText={
-                pickerMode === 'complete'
-                  ? `Completion date, up to ${t.task?.recurrence} day(s) ago. Future dates are not allowed.`
-                  : `New due date, up to ${t.task?.recurrence} day(s) from today. Past dates are not allowed.`
-              }
-            />
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={closeDatePicker}>Cancel</Button>
-            <Button onClick={handleActionConfirm} variant='contained' disabled={isInvalid}>
+        <Popover
+          open={!!anchorEl && !!pickerMode}
+          anchorEl={anchorEl}
+          onClose={closeDatePicker}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+          slotProps={{
+            paper: { sx: { p: 2, width: 300 } },
+          }}
+        >
+          {/*<Typography variant='subtitle1' sx={{ mb: 1 }}>*/}
+          {/*  {pickerMode === 'complete' ? 'Select completion date' : 'Select new due date'}*/}
+          {/*</Typography>*/}
+
+          <TextField
+            type='date'
+            fullWidth
+            margin='dense'
+            value={selectedDate}
+            onChange={(e) => {
+              if (e.target.value) setSelectedDate(e.target.value)
+            }}
+            slotProps={{
+              htmlInput: { min: minDate, max: maxDate },
+            }}
+            // helperText={
+            //   pickerMode === 'complete'
+            //     ? `Completion date, up to ${t.task?.recurrence} day(s) ago. Future dates are not allowed.`
+            //     : `New due date, up to ${t.task?.recurrence} day(s) from today. Past dates are not allowed.`
+            // }
+          />
+
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2 }}>
+            <Button size='small' onClick={closeDatePicker}>
+              Cancel
+            </Button>
+            <Button size='small' onClick={handleActionConfirm} variant='contained' disabled={isInvalid}>
               {pickerMode === 'complete' ? 'Complete' : 'Reschedule'}
             </Button>
-          </DialogActions>
-        </Dialog>
+          </Box>
+        </Popover>
       </>
 
       <Heading>Previous Instances</Heading>
