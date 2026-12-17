@@ -9,8 +9,8 @@ async function main(): Promise<void> {
   await connectDb()
 
   const app = await createApp(true)
-  const server = await listen(app, env.port)
-  logger.info({ port: env.port, nodeEnv: env.nodeEnv }, 'Server API listening')
+  const server = await listen(app, env.port1)
+  logger.info({ port: env.port1, nodeEnv: env.nodeEnv }, 'Server API listening')
 
   onShutdown(async () => {
     await new Promise<void>((resolve, reject) => {
