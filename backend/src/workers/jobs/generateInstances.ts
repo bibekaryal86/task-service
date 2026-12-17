@@ -7,12 +7,13 @@ export async function generateInstancesJob(tasksRepo: TasksRepository, lifecycle
   let created = 0
   let failed = 0
 
-  for (const id of ids) {
+  for (const [index, id] of ids.entries()) {
     try {
-      created += await lifecycle.materialize(id) // one transaction per task
+      logger.info({ taskId: id.toString(), progress: `${index + 1}/${ids.length}` }, 'Materializing...')
+      created += await lifecycle.materialize(id)
     } catch (err) {
-      failed++ // one bad task (for example an invalid timezone) must not stop the others
-      logger.error({ err, taskId: id.toString() }, 'Materialize failed')
+      failed++
+      logger.error({ err, taskId: id.toString() }, 'Materialize failed...')
     }
   }
   return { tasks: ids.length, created, failed }
