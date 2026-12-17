@@ -1,6 +1,5 @@
 import { type TaskInstanceDto, type TaskInstanceItemDtoClean, TaskInstanceStatusSchema } from 'task-service-common'
 
-import { DAY_MS } from '@/constants'
 import {
   useCompleteTaskInstance,
   useCompleteTaskInstanceItem,
@@ -41,10 +40,9 @@ export const useTaskInstanceActions = (notify: (toast: Toast) => void, me: strin
     })
 
   const reschedule = (t: TaskInstanceDto) => {
-    const next = new Date(Date.parse(t.dueDate) + DAY_MS)
     updateM.mutate(
-      { id: t.id, request: { dueDate: next.toISOString() } },
-      { onSuccess: () => notify({ message: `Rescheduled to ${formatDate(next)}` }), onError: fail },
+      { id: t.id, request: { dueDate: t.dueDate } },
+      { onSuccess: () => notify({ message: `Rescheduled to ${formatDate(t.dueDate)}` }), onError: fail },
     )
   }
 

@@ -39,35 +39,50 @@ export function parseApiDate(value: string | null | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-export function formatDate(value: Date | string | null | undefined, zone?: Zone, includeTime = true): string {
+export function formatDate(
+  value: Date | string | null | undefined,
+  zone: Zone = undefined,
+  includeTime = false,
+  includeSeconds = false,
+): string {
   if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return EMPTY
+
     const p = partsOf(value, zone)
     const date = `${p.year}-${p.month}-${p.day}`
-    return includeTime ? `${date} ${p.hour}:${p.minute}` : date
+
+    if (!includeTime) return date
+
+    const time = `${p.hour}:${p.minute}`
+    return includeSeconds ? `${date} ${time}:${p.second}` : `${date} ${time}`
   }
+
   if (value && DATE_ONLY.test(value)) return value
-  const date = parseApiDate(value)
-  if (!date) return EMPTY
-  const p = partsOf(date, zone)
-  return `${p.year}-${p.month}-${p.day}`
-}
 
-export function formatDateTime(value: string | null | undefined, zone?: Zone, dateOnly = false): string {
   const date = parseApiDate(value)
-  if (!date) return EMPTY
+  if (!date || Number.isNaN(date.getTime())) return EMPTY
 
   const p = partsOf(date, zone)
+  const formattedDate = `${p.year}-${p.month}-${p.day}`
 
-  if (dateOnly) return `${p.year}-${p.month}-${p.day}`
+  if (!includeTime) return formattedDate
 
-  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`
+  const time = `${p.hour}:${p.minute}`
+  return includeSeconds ? `${formattedDate} ${time}:${p.second}` : `${formattedDate} ${time}`
 }
-
-export const formatTime = (d: Date): string =>
-  d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })
-
-export const formatTimeDate = (d: Date): string =>
-  d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
 
 export const formatDayTitle = (d: Date): string =>
   d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+
+export const toISODate = (d: Date) => {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+export const addDaysISO = (iso: string, days: number) => {
+  const d = new Date(`${iso}T12:00:00`)
+  d.setDate(d.getDate() + days)
+  return toISODate(d)
+}

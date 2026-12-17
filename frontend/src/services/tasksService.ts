@@ -46,6 +46,6 @@ export const tasksService = {
   },
 
   deleteTaskItem: async (taskId: string, itemId: string): Promise<ApiResponse<TaskItemDto>> => {
-    return await apiHelperCore.delete<ApiResponse<TaskItemDto>>(`/v1/tasks/${taskId}/${itemId}`)
+    return await apiHelperCore.delete<ApiResponse<TaskItemDto>>(`/v1/tasks/${taskId}/items/${itemId}`)
   },
 }

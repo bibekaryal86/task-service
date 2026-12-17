@@ -1,4 +1,6 @@
 Object.assign(process.env, {
+  PORT1: 7401,
+  PORT2: 7402,
   NODE_ENV: 'production',
   AUTH_API_BASE_URL: 'https://auth.example.test',
   VITE_TSKSVC_APPID: '1',

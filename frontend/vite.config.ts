@@ -1,7 +1,8 @@
 import path from 'path'
 
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+// import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react()],
@@ -17,6 +18,7 @@ export default defineConfig({
       '@/services': path.resolve(__dirname, 'src/services/index.ts'),
       '@/stores': path.resolve(__dirname, 'src/stores/index.ts'),
       '@/styles': path.resolve(__dirname, 'src/styles/index.ts'),
+      '@/tests': path.resolve(__dirname, 'src/tests/index.ts'),
       '@/types': path.resolve(__dirname, 'src/types/index.ts'),
       '@/utils': path.resolve(__dirname, 'src/utils/index.ts'),
     },
@@ -37,6 +39,22 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
+    },
+  },
+  test: {
+    environment: 'jsdom',
+    pool: 'vmThreads',
+    environmentOptions: { jsdom: { url: 'http://localhost:3000' } },
+    globals: true,
+    setupFiles: ['./src/tests/setup.ts'],
+    css: false,
+    exclude: ['e2e/**', 'node_modules/**'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'lcov'],
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/tests/**', 'src/**/*.d.ts', 'src/main.tsx'],
+      thresholds: { lines: 70, functions: 70, branches: 70, statements: 70 },
     },
   },
 })

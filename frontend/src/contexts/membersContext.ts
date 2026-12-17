@@ -9,7 +9,7 @@ export const MembersContext = createContext<MembersContextValue>({
   me: '',
   members: [],
   getMember: (id) => {
-    return { member: { ...unknownMember, id }, color: UNKNOWN_COLOR }
+    return { member: { ...unknownMember, id: String(id) }, color: UNKNOWN_COLOR }
   },
 })
 

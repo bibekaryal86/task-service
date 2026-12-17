@@ -1,18 +1,19 @@
 import { fileURLToPath } from 'node:url'
+import { defineConfig, mergeConfig } from 'vitest/config'
+import { testConfig } from '../vitest.base'
 
-import { defineConfig } from 'vitest/config'
-
-export default defineConfig({
-  resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
+export default mergeConfig(
+  testConfig,
+  defineConfig({
+    resolve: {
+      alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
-  },
-  test: {
-    environment: 'node',
-    include: ['test/**/*.integration.test.ts'],
-    setupFiles: ['./test/support/env.ts'],
-    testTimeout: 30_000,
-    hookTimeout: 30_000,
-  },
-})
+    test: {
+      environment: 'node',
+      include: ['test/**/*.integration.test.ts'],
+      setupFiles: ['./test/support/env.ts'],
+      testTimeout: 30_000,
+      hookTimeout: 30_000,
+    },
+  }),
+)

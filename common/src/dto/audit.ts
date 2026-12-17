@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
-import { AuditActionSchema } from './enums'
-import { IdStringSchema } from './request'
+import { AuditActionSchema } from './enums.ts'
+import { IdStringSchema } from './request.ts'
 
 export const AuditLogDtoSchema = z.object({
   id: IdStringSchema,

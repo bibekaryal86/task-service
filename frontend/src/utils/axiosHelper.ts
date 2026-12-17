@@ -1,15 +1,8 @@
 import axios, { AxiosError, type AxiosInstance, type AxiosResponse } from 'axios'
 
+import { APP_ID, BASE_URL, BASE_URL_AUTH, COMMON_HEADERS } from '@/constants'
 import { getAccessToken, useAlertStore, useAuthStore, useSpinnerStore } from '@/stores'
 import type { RequestConfig } from '@/types'
-
-const BASE_URL = '/api'
-const BASE_URL_AUTH = '/auth/api'
-const APP_ID = import.meta.env.VITE_TSKSVC_APPID || '0'
-const COMMON_HEADERS = {
-  'Content-Type': 'application/json',
-  'x-auth-appid': APP_ID,
-}
 
 let refreshPromise: Promise<boolean> | null = null
 
@@ -116,6 +109,7 @@ const createAxiosInstance = (baseUrl: string): AxiosInstance => {
       console.log(`Error RequestUrl: ${requestUrl}, Response: ${responseStatus}`)
 
       const originalRequest = error.config as RequestConfig
+      const noAuth = originalRequest.noAuth ?? false
       if (!originalRequest._retryCount) {
         originalRequest._retryCount = 0
       }
@@ -125,6 +119,7 @@ const createAxiosInstance = (baseUrl: string): AxiosInstance => {
         responseStatus &&
         requestUrl &&
         responseStatus === 401 &&
+        !noAuth &&
         !(requestUrl.endsWith('logout') || requestUrl.endsWith('refresh'))
       ) {
         originalRequest._retryCount += 1

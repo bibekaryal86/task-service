@@ -13,7 +13,7 @@ export type MembersContextValue = {
   isLoading: boolean
   me: string
   members: MemberDtoWithColor[]
-  getMember: (id: string) => MemberDtoWithColor
+  getMember: (id: string | number) => MemberDtoWithColor
 }
 
 export type DraftTaskItem = { title: string; description: string }

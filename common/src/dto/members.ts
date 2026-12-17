@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
-import { AuditLogDtoSchema } from './audit'
-import { IdStringSchema } from './request'
+import { AuditLogDtoSchema } from './audit.ts'
+import { IdStringSchema } from './request.ts'
 
 const TimezoneSchema = z
   .string()

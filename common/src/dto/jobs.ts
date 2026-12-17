@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { JobStatusSchema } from './enums'
+import { JobStatusSchema } from './enums.ts'
 
 export const JobRunStatusDtoSchema = z.object({
   name: z.string(),

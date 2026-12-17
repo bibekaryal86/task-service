@@ -4,8 +4,8 @@ import { z } from 'zod'
 import { NODE_ENV_PRODUCTION, NODE_ENV_SANDBOX } from '@/config/constants'
 
 const baseSchema = z.object({
-  PORT: z.coerce.number().int().positive().default(7401),
-  PORT2: z.coerce.number().int().positive().default(7402),
+  PORT1: z.coerce.number().int().positive(),
+  PORT2: z.coerce.number().int().positive(),
   NODE_ENV: z.enum([NODE_ENV_SANDBOX, NODE_ENV_PRODUCTION]).default(NODE_ENV_SANDBOX),
   AUTH_API_BASE_URL: z.url('Must be a valid URL'),
   VITE_TSKSVC_APPID: z.coerce.number().int().positive(),
@@ -118,9 +118,12 @@ const config = {
   ...envSpecificConfig,
 }
 
+// for GCP nginx port requirement
+const runtimePort = process.env.PORT ? z.coerce.number().int().positive().parse(process.env.PORT) : undefined
+
 export const env = Object.freeze({
-  port: config.PORT,
-  port2: config.PORT2,
+  port1: runtimePort ?? config.PORT1,
+  port2: runtimePort ?? config.PORT2,
   nodeEnv: config.NODE_ENV,
   isSandbox: config.NODE_ENV === NODE_ENV_SANDBOX,
   isProd: config.NODE_ENV === NODE_ENV_PRODUCTION,

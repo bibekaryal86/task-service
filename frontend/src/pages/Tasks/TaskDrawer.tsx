@@ -31,7 +31,7 @@ import { UPCOMING_INSTANCES } from '@/constants'
 import { useMembers } from '@/contexts'
 import { useReadTask } from '@/queries'
 import type { FormErrors, TaskFormValues } from '@/types'
-import { buildTaskDetailParams, formatDateTime, isoToLocalInput, issuesToErrors, localInputToIso } from '@/utils'
+import { buildTaskDetailParams, formatDate, isoToLocalInput, issuesToErrors, localInputToIso } from '@/utils'
 
 export type DrawerTarget = { kind: 'create'; initial: TaskFormValues } | { kind: 'edit'; id: string }
 
@@ -274,7 +274,7 @@ const EditForm: React.FC<Shared & { task: TaskDto }> = ({ task, taskAreas, actio
       <Divider sx={{ mt: 3 }} />
       <Stack direction='row' sx={{ alignItems: 'center', mt: 1.5 }}>
         <Typography variant='caption' color='text.secondary' sx={{ flex: 1 }}>
-          Updated {formatDateTime(task.updatedAt)}
+          Updated {formatDate(task.updatedAt)}
           {updatedBy}
         </Typography>
         <Button color='error' disabled={busy} onClick={() => setConfirmDelete(true)}>
@@ -356,15 +356,14 @@ const InstancesSection: React.FC<{ task: TaskDto; members: MemberDto[]; actions:
           {upcoming.map((i) => (
             <Typography key={i.id} variant='body2'>
               {' '}
-              {i.status.toUpperCase()} · {member(i.assignedTo)?.name ?? 'Unknown Member'} ·{' '}
-              {formatDateTime(i.dueDate, undefined, true)}
+              {i.status.toUpperCase()} · {member(i.assignedTo)?.name ?? 'Unknown Member'} · {formatDate(i.dueDate)}
             </Typography>
           ))}
           {completed.map((i) => (
             <Typography key={i.id} variant='body2'>
               {' '}
               {i.status.toUpperCase()} · {member(i.completedBy ?? i.assignedTo)?.name ?? 'Unknown Member'} ·{' '}
-              {formatDateTime(i.dueDate, undefined, true)} · {formatDateTime(i.completedAt, undefined, true)}
+              {formatDate(i.dueDate)} · {formatDate(i.completedAt)}
             </Typography>
           ))}
         </>

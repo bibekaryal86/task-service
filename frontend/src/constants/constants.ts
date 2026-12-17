@@ -2,6 +2,14 @@ import type { LeadTime, MemberDto } from 'task-service-common'
 
 import type { GroupKey, ItemStatus } from '@/types'
 
+export const BASE_URL = '/api'
+export const BASE_URL_AUTH = '/auth/api'
+export const APP_ID = import.meta.env.VITE_TSKSVC_APPID || '0'
+export const COMMON_HEADERS = {
+  'Content-Type': 'application/json',
+  'x-auth-appid': APP_ID,
+}
+
 export const INVALID_SESSION = 'Your session has expired. Please log in again.'
 export const ACCESS_TOKEN_KEY = 'access_token'
 
@@ -85,7 +93,6 @@ export const Z_INDEX = {
 } as const
 
 // Displays
-export const DAY_MS = 864e5
 export const UPCOMING_INSTANCES = 25
 
 export const HOME_TASK_GROUPS: { key: GroupKey; label: string; danger?: boolean; empty: string }[] = [
