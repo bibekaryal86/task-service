@@ -2,10 +2,10 @@ import { renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { MembersContext, useMembers } from './membersContext'
+
 import { UNKNOWN_COLOR, unknownMember } from '@/constants'
 import type { MembersContextValue } from '@/types'
-
-import { MembersContext, useMembers } from './membersContext'
 
 describe('MembersContext default value', () => {
   const defaults = () => renderHook(() => useMembers()).result.current

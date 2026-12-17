@@ -2,10 +2,10 @@ import { renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { MEMBER_PALETTE, UNKNOWN_COLOR, unknownMember } from '@/constants'
-
-import { MembersContextProvider } from './MembersContextProvider'
 import { useMembers } from './membersContext'
+import { MembersContextProvider } from './MembersContextProvider'
+
+import { MEMBER_PALETTE, UNKNOWN_COLOR, unknownMember } from '@/constants'
 
 // The provider's two inputs are mocked: the members query and the signed-in user from the auth store.
 const mocks = vi.hoisted(() => ({
