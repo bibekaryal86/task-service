@@ -34,6 +34,18 @@ export const requestLogger = pinoHttp({
     return 'info'
   },
 
+  customProps: () => {
+    const { rss, heapTotal, heapUsed, external, arrayBuffers } = process.memoryUsage()
+    return {
+      memoryUsageMB: Object.fromEntries(
+        Object.entries({ rss, heapTotal, heapUsed, external, arrayBuffers }).map(([key, bytes]) => [
+          key,
+          Number((bytes / 1024 ** 2).toFixed(2)),
+        ]),
+      ),
+    }
+  },
+
   serializers: {
     req: (req) => ({
       id: req.id,
