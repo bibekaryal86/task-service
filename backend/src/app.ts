@@ -41,14 +41,25 @@ export async function createApp(isServer: boolean): Promise<Express> {
   app.use(requestLogger)
 
   // Healthcheck endpoint
-  app.get('/api/tests/ping', async (_req, res) => {
-    res.json({
-      ping: 'successful',
-      isDbReady: await isDbReady(),
-      uptime: process.uptime(),
-      isServer: isServer,
+  if (isServer) {
+    app.get('/api/tests/ping', async (_req, res) => {
+      res.json({
+        ping: 'successful',
+        isDbReady: await isDbReady(),
+        uptime: process.uptime(),
+        isServer: isServer,
+      })
     })
-  })
+  } else {
+    app.get('/job/tests/ping', async (_req, res) => {
+      res.json({
+        ping: 'successful',
+        isDbReady: await isDbReady(),
+        uptime: process.uptime(),
+        isServer: isServer,
+      })
+    })
+  }
 
   if (isServer) {
     app.use('/api', requireAuth)
