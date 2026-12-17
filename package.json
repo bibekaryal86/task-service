@@ -38,7 +38,7 @@
     "gcp:clean": "npm run gcp:clean:backend && npm run gcp:clean:frontend",
     "gcp:clean:backend": "rimraf gcp/backend/dist gcp/backend/common gcp/backend/.env gcp/backend/package.json gcp/backend/package-lock.json",
     "gcp:clean:frontend": "rimraf gcp/frontend/dist",
-    "gcp:prepare": "npm run gcp:prepare:backend && npm run gcp:prepare:frontend",
+    "gcp:prepare": "npm run gcp:clean && npm run clean && npm run build && npm run gcp:prepare:backend && npm run gcp:prepare:frontend",
     "gcp:prepare:backend": "npm run gcp:clean:backend && cpy 'backend/dist/**' gcp/backend/dist && cpy 'common/dist/**' gcp/backend/common/dist && cpy common/package.json gcp/backend/common --flat && cpy backend/.env gcp/backend --flat && cpy backend/package.json gcp/backend --flat && (cd gcp/backend && npm pkg set dependencies.task-service-common=file:./common) && npm install --package-lock-only --prefix gcp/backend",
     "gcp:prepare:frontend": "npm run gcp:clean:frontend && cpy 'frontend/dist/**' gcp/frontend/dist",
     "migrate:up": "npm run migrate:up -w backend",
