@@ -1370,7 +1370,7 @@ describe('jobs HTTP integration', () => {
     })
 
     it('keeps the health check public', async () => {
-      await request(workerApp).get('/api/tests/ping').expect(200)
+      await request(workerApp).get('/job/tests/ping').expect(200)
     })
   })
 
@@ -1390,7 +1390,7 @@ describe('jobs HTTP integration', () => {
 
     it('serves the health check from both', async () => {
       await request(serverApp).get('/api/tests/ping').expect(200)
-      await request(workerApp).get('/api/tests/ping').expect(200)
+      await request(workerApp).get('/job/tests/ping').expect(200)
     })
 
     it('does not authenticate the job endpoints through the auth service', async () => {

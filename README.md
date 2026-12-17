@@ -4,6 +4,7 @@
 
 **Deploy to GCP App Engine**
 
+0. Start from Step 4, 1-3 are included in 4 now
 1. `npm run gcp:clean`
 2. `npm run clean`
 3. `npm run build`
