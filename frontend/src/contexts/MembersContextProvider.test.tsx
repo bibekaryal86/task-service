@@ -119,7 +119,9 @@ describe('MembersContextProvider', () => {
 
   describe('me', () => {
     it('is the id of the member whose email matches the signed-in user', () => {
-      mocks.useReadMembers.mockReturnValue(queryResult([member('m1', 'ada@example.com'), member('m2', 'bob@example.com')]))
+      mocks.useReadMembers.mockReturnValue(
+        queryResult([member('m1', 'ada@example.com'), member('m2', 'bob@example.com')]),
+      )
       signIn('bob@example.com')
 
       expect(renderMembers().result.current.me).toBe('m2')
