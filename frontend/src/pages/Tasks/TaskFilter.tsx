@@ -63,6 +63,7 @@ export const TaskFilter: React.FC<Props> = (props: Props) => {
         fontWeight: 'normal',
         lineHeight: 1,
         borderRadius: 10,
+        mt: 1,
       }}
     >
       Clear filters

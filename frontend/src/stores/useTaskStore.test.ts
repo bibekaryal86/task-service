@@ -6,7 +6,7 @@ const state = () => useTaskStore.getState()
 
 const initialFilters = {
   taskFilterAssignedTo: null,
-  taskFilterActive: null,
+  taskFilterActive: 'active',
   taskFilterRecurrence: null,
   taskFilterTitle: null,
   taskFilterTaskArea: null,
@@ -68,6 +68,6 @@ describe('useTaskStore', () => {
 
     state().resetTaskState()
 
-    expect(state()).toMatchObject({ ...initialFilters, showFilters: false })
+    expect(state()).toMatchObject({ ...initialFilters, taskFilterActive: null, showFilters: false })
   })
 })

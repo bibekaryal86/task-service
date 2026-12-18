@@ -26,7 +26,7 @@ export const useTaskStore = create<TaskState>()(
   devtools(
     (set) => ({
       taskFilterAssignedTo: null,
-      taskFilterActive: null,
+      taskFilterActive: 'active',
       taskFilterRecurrence: null,
       taskFilterTitle: null,
       taskFilterTaskArea: null,
