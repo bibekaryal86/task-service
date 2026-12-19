@@ -22,7 +22,7 @@ const ListRow: React.FC<RowProps> = ({ item, nowMs }) => {
   const details: string[] = []
   if (status === 'done' && item.completedAt) {
     const by = item.completedBy ? ` by ${findMember(members, item.completedBy)?.name}` : ''
-    details.push(`Completed${by} · ${formatDate(item.due)}`)
+    details.push(`Completed${by} · ${formatDate(item.completedAt)}`)
   }
   if (item.items.length > 0) details.push(`Checklist ${doneItems}/${item.items.length}`)
   if (item.notes) details.push(item.notes)

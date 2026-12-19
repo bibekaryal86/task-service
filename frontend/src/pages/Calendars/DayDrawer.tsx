@@ -49,7 +49,7 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, nowMs }) => {
       {status === 'done' && item.completedAt && (
         <Typography variant='body2' sx={{ mt: 0.75 }}>
           Completed{item.completedBy ? ` by ${findMember(members, item.completedBy)?.name}` : ''} ·{' '}
-          {formatDate(item.due)}
+          {formatDate(item.completedAt)}
         </Typography>
       )}
 
