@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type TaskInstanceActions, useTaskInstanceActions } from './useTaskInstanceActions'
 
 import type { Toast } from '@/types'
+import { toIsoDate } from '@/utils'
 
 const m = vi.hoisted(() => {
   const fake = () => ({ mutate: vi.fn(), isPending: false })
@@ -30,7 +31,8 @@ vi.mock('@/queries', () => ({
 }))
 
 // Date formatting is not what is under test here, and the real one depends on the machine's timezone.
-vi.mock('@/utils', () => ({
+vi.mock('@/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils')>()),
   formatDate: (date: Date | string | null | undefined) =>
     `FMT(${date instanceof Date ? date.toISOString() : (date ?? '')})`,
 }))
@@ -239,6 +241,16 @@ describe('reschedule', () => {
 
     expect((variablesOf(m.update.mutate) as { request: { dueDate: string } }).request.dueDate).toBe(
       '2026-03-05T10:00:00.000Z',
+    )
+  })
+
+  it('converts a date-only due date to an ISO timestamp', () => {
+    const { actions } = setup()
+
+    actions.reschedule(instance({ dueDate: '2026-03-05' }))
+
+    expect((variablesOf(m.update.mutate) as { request: { dueDate: string } }).request.dueDate).toBe(
+      toIsoDate('2026-03-05'),
     )
   })
 })

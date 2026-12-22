@@ -86,3 +86,10 @@ export const addDaysISO = (iso: string, days: number) => {
   d.setDate(d.getDate() + days)
   return toISODate(d)
 }
+
+export const toIsoDate = (dateValue: string | undefined) => {
+  if (!dateValue) return undefined
+
+  const date = DATE_ONLY.test(dateValue) ? new Date(`${dateValue}T00:00:00`) : new Date(dateValue)
+  return date.toISOString()
+}

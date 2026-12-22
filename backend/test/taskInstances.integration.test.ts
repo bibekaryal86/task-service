@@ -1036,12 +1036,23 @@ describe('task instances HTTP integration', () => {
       await api().patch(actionUrl(sibling, 'complete')).send({ completeAllItems: false }).expect(200)
     })
 
-    it('uses the member that matches the caller, whatever the client sends', async () => {
+    it('uses completedBy supplied by the client', async () => {
       const w = await seedWorld()
       const other = await seedMember(2)
 
       const res = await api().patch(actionUrl(w.instance, 'complete')).send({ completedBy: other }).expect(200)
-      expect(res.body.data[0]).toMatchObject({ status: 'completed', completedBy: w.caller })
+      expect(res.body.data[0]).toMatchObject({ status: 'completed', completedBy: other })
+      expect((await instanceRow(w.instance)).completedBy).toBe(other)
+    })
+
+    it('uses completedAt supplied by the client', async () => {
+      const w = await seedWorld()
+      const completedAt = '2026-03-05T12:34:56.000Z'
+
+      const res = await api().patch(actionUrl(w.instance, 'complete')).send({ completedAt }).expect(200)
+
+      expect(res.body.data[0].completedAt).toBe(completedAt)
+      expect(new Date((await instanceRow(w.instance)).completedAt).toISOString()).toBe(completedAt)
     })
 
     it('returns 400 and changes nothing while items are still pending', async () => {

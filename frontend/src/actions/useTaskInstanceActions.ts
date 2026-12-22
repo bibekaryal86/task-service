@@ -10,7 +10,7 @@ import {
   useUpdateTaskInstance,
 } from '@/queries'
 import type { Toast } from '@/types'
-import { formatDate } from '@/utils'
+import { formatDate, toIsoDate } from '@/utils'
 
 export type TaskInstanceActions = ReturnType<typeof useTaskInstanceActions>
 
@@ -29,7 +29,7 @@ export const useTaskInstanceActions = (notify: (toast: Toast) => void, me: strin
 
   const complete = (t: TaskInstanceDto, completeAllItems: boolean) =>
     completeM.mutate(
-      { id: t.id, request: { completeAllItems } },
+      { id: t.id, request: { completeAllItems, completedAt: toIsoDate(t.completedAt) } },
       { onSuccess: () => notify({ message: `Completed “${t.task?.title}”`, undo: () => reopen(t) }), onError: fail },
     )
 
@@ -41,7 +41,7 @@ export const useTaskInstanceActions = (notify: (toast: Toast) => void, me: strin
 
   const reschedule = (t: TaskInstanceDto) => {
     updateM.mutate(
-      { id: t.id, request: { dueDate: t.dueDate } },
+      { id: t.id, request: { dueDate: toIsoDate(t.dueDate) } },
       { onSuccess: () => notify({ message: `Rescheduled to ${formatDate(t.dueDate)}` }), onError: fail },
     )
   }
