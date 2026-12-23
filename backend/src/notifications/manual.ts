@@ -38,7 +38,7 @@ export class ManualNotificationService {
     const message = buildReminder({
       taskTitle: task.title,
       dueDate: instance.dueDate,
-      recipientEmail: recipient.email,
+      recipientEmail: recipient.notificationEmail ?? recipient.email,
       recipientTimezone: recipient.timezone,
     })
     const logId = await this.dispatchRepo.createManual(task.id, instanceId, recipient.id, message.subject, now)
