@@ -4,18 +4,19 @@ import type { TaskInstanceDto } from 'task-service-common'
 
 import { CalendarItemsChecklist } from './CalendarItemsChecklist.tsx'
 
-import { MemberAvatar, PriorityLabel, StatusDot } from '@/components'
+import { Heading, MemberAvatar, PriorityLabel, StatusDot } from '@/components'
 import { STATUS_META, STATUS_ORDER } from '@/constants'
 import { useMembers } from '@/contexts'
-import type { Cursor } from '@/types'
+import { TaskInstanceActionBar } from '@/pages'
+import type { Cursor, TaskInstanceHandlers } from '@/types'
 import { calendarSummarize, findMember, formatDate, startOfDayMs, statusOf } from '@/utils'
 
 const formatDayHeader = (d: Date): string =>
   d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
-type RowProps = { item: TaskInstanceDto; nowMs: number }
+type RowProps = TaskInstanceHandlers & { item: TaskInstanceDto; nowMs: number }
 
-const ListRow: React.FC<RowProps> = ({ item, nowMs }) => {
+const ListRow: React.FC<RowProps> = ({ item, nowMs, ...handlers }) => {
   const status = statusOf(item, nowMs)
   const meta = STATUS_META[status]
   const muted = status === 'done' || status === 'skipped'
@@ -60,18 +61,28 @@ const ListRow: React.FC<RowProps> = ({ item, nowMs }) => {
       )}
 
       <CalendarItemsChecklist items={item.taskInstanceItems} />
+      <Heading>Actions</Heading>
+      <TaskInstanceActionBar
+        key={item.id}
+        taskInstance={item}
+        onComplete={handlers.onComplete}
+        skip={handlers.skip}
+        reopen={handlers.reopen}
+        reschedule={handlers.reschedule}
+        remind={handlers.remind}
+      />
     </Box>
   )
 }
 
-type SectionProps = {
+type SectionProps = TaskInstanceHandlers & {
   date: Date
   items: TaskInstanceDto[]
   isToday: boolean
   nowMs: number
 }
 
-const DaySection: React.FC<SectionProps> = ({ date, items, isToday, nowMs }) => {
+const DaySection: React.FC<SectionProps> = ({ date, items, isToday, nowMs, ...handlers }) => {
   const counts = calendarSummarize(items, nowMs)
 
   return (
@@ -100,21 +111,21 @@ const DaySection: React.FC<SectionProps> = ({ date, items, isToday, nowMs }) => 
       {items.map((item) => (
         <React.Fragment key={item.id}>
           <Divider />
-          <ListRow item={item} nowMs={nowMs} />
+          <ListRow item={item} nowMs={nowMs} {...handlers} />
         </React.Fragment>
       ))}
     </Paper>
   )
 }
 
-type Props = {
+type Props = TaskInstanceHandlers & {
   cursor: Cursor
   byDay: Map<number, TaskInstanceDto[]>
   todayMs: number
   nowMs: number
 }
 
-export const ListView: React.FC<Props> = ({ cursor, byDay, todayMs, nowMs }) => {
+export const ListView: React.FC<Props> = ({ cursor, byDay, todayMs, nowMs, ...handlers }) => {
   const days = [...byDay.keys()].sort((a, b) => a - b)
 
   if (days.length === 0) {
@@ -136,6 +147,7 @@ export const ListView: React.FC<Props> = ({ cursor, byDay, todayMs, nowMs }) => 
             items={byDay.get(day) ?? []}
             isToday={startOfDayMs(date) === todayMs}
             nowMs={nowMs}
+            {...handlers}
           />
         )
       })}

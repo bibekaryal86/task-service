@@ -180,7 +180,26 @@ export const Calendars: React.FC = () => {
           }}
         />
       ) : (
-        <ListView cursor={cursor} byDay={byDay} todayMs={todayMs} nowMs={nowMs} />
+        <ListView
+          cursor={cursor}
+          byDay={byDay}
+          todayMs={todayMs}
+          nowMs={nowMs}
+          onComplete={tick}
+          skip={actions.skip}
+          reopen={actions.reopen}
+          reschedule={actions.reschedule}
+          remind={actions.remind}
+          assign={function (_taskInstance: TaskInstanceDto, _assignedTo: string): void {
+            throw new Error('Function not implemented.')
+          }}
+          saveNotes={function (_taskInstance: TaskInstanceDto, _notes: string): void {
+            throw new Error('Function not implemented.')
+          }}
+          onToggleItem={function (_taskInstance: TaskInstanceDto, _taskInstanceItem: TaskInstanceItemDtoClean): void {
+            throw new Error('Function not implemented.')
+          }}
+        />
       )}
 
       <Stack direction='row' sx={{ gap: 2, mt: 1.5, flexWrap: 'wrap' }}>
