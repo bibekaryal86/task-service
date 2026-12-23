@@ -14,8 +14,14 @@ import {
   IconButton,
   MenuItem,
   Stack,
+  Table,
+  TableContainer,
+  TableHead,
+  TableCell,
+  TableRow,
   TextField,
   Typography,
+  TableBody,
 } from '@mui/material'
 import React, { useMemo, useState } from 'react'
 import { type MemberDto, TaskCreateSchema, type TaskDtoClean, TaskUpdateSchema } from 'task-service-common'
@@ -353,19 +359,36 @@ const InstancesSection: React.FC<{ task: TaskDto; members: MemberDto[]; actions:
           <Typography variant='body2' color='text.secondary'>
             {pending} pending · {done} completed
           </Typography>
-          {upcoming.map((i) => (
-            <Typography key={i.id} variant='body2'>
-              {' '}
-              {i.status.toUpperCase()} · {member(i.assignedTo)?.name ?? 'Unknown Member'} · {formatDate(i.dueDate)}
-            </Typography>
-          ))}
-          {completed.map((i) => (
-            <Typography key={i.id} variant='body2'>
-              {' '}
-              {i.status.toUpperCase()} · {member(i.completedBy ?? i.assignedTo)?.name ?? 'Unknown Member'} ·{' '}
-              {formatDate(i.dueDate)} · {formatDate(i.completedAt)}
-            </Typography>
-          ))}
+
+          <TableContainer sx={{ mt: 1, variant: 'outlined' }}>
+            <Table size='small' aria-label='Task instances'>
+              <TableHead>
+                <TableRow>
+                  <TableCell>Assigned To</TableCell>
+                  <TableCell>Status</TableCell>
+                  <TableCell>Due Date</TableCell>
+                  <TableCell>Completed Date</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {[...upcoming, ...completed].map((i) => (
+                  <TableRow key={i.id} hover>
+                    <TableCell>
+                      {member(i.assignedTo)?.name ?? 'Unknown Member'}
+                      {i.completedBy && i.completedBy !== i.assignedTo && (
+                        <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
+                          Completed by {member(i.completedBy)?.name ?? 'Unknown Member'}
+                        </Typography>
+                      )}
+                    </TableCell>
+                    <TableCell>{i.status.toUpperCase()}</TableCell>
+                    <TableCell>{formatDate(i.dueDate)}</TableCell>
+                    <TableCell>{i.completedAt ? formatDate(i.completedAt) : '-'}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
         </>
       ) : (
         <Typography color='text.secondary'>No instances yet.</Typography>
