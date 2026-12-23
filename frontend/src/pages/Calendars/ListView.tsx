@@ -2,6 +2,8 @@ import { Box, Chip, Divider, Paper, Stack, Typography } from '@mui/material'
 import React from 'react'
 import type { TaskInstanceDto } from 'task-service-common'
 
+import { CalendarItemsChecklist } from './CalendarItemsChecklist.tsx'
+
 import { MemberAvatar, PriorityLabel, StatusDot } from '@/components'
 import { STATUS_META, STATUS_ORDER } from '@/constants'
 import { useMembers } from '@/contexts'
@@ -16,7 +18,6 @@ type RowProps = { item: TaskInstanceDto; nowMs: number }
 const ListRow: React.FC<RowProps> = ({ item, nowMs }) => {
   const status = statusOf(item, nowMs)
   const meta = STATUS_META[status]
-  const doneItems = item.taskInstanceItems.filter((x) => x.isCompleted).length
   const muted = status === 'done' || status === 'skipped'
   const { members } = useMembers()
 
@@ -25,7 +26,6 @@ const ListRow: React.FC<RowProps> = ({ item, nowMs }) => {
     const by = item.completedBy ? ` by ${findMember(members, item.completedBy)?.name}` : ''
     details.push(`Completed${by} · ${formatDate(item.completedAt)}`)
   }
-  if (item.taskInstanceItems.length > 0) details.push(`Checklist ${doneItems}/${item.taskInstanceItems.length}`)
   if (item.notes) details.push(item.notes)
 
   return (
@@ -58,6 +58,8 @@ const ListRow: React.FC<RowProps> = ({ item, nowMs }) => {
           {details.join('  ·  ')}
         </Typography>
       )}
+
+      <CalendarItemsChecklist items={item.taskInstanceItems} />
     </Box>
   )
 }

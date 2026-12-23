@@ -1,9 +1,9 @@
-import CheckBoxIcon from '@mui/icons-material/CheckBox'
-import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank'
 import CloseIcon from '@mui/icons-material/Close'
 import { Drawer, IconButton, Paper, Stack, Typography } from '@mui/material'
 import React from 'react'
 import type { TaskInstanceDto } from 'task-service-common'
+
+import { CalendarItemsChecklist } from './CalendarItemsChecklist.tsx'
 
 import { Heading, MemberAvatar, PriorityLabel, StatusDot } from '@/components'
 import { STATUS_META, STATUS_ORDER } from '@/constants'
@@ -17,7 +17,6 @@ type ItemCardProps = TaskInstanceHandlers & { item: TaskInstanceDto; nowMs: numb
 const ItemCard: React.FC<ItemCardProps> = ({ item, nowMs, ...handlers }) => {
   const status = statusOf(item, nowMs)
   const meta = STATUS_META[status]
-  const doneItems = item.taskInstanceItems.filter((x) => x.isCompleted).length
   const { members } = useMembers()
 
   return (
@@ -55,25 +54,7 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, nowMs, ...handlers }) => {
         </Typography>
       )}
 
-      {item.taskInstanceItems.length > 0 && (
-        <Stack sx={{ mt: 0.75 }}>
-          <Typography variant='caption' color='text.secondary'>
-            Checklist {doneItems}/{item.taskInstanceItems.length}
-          </Typography>
-          {item.taskInstanceItems.map((x) => (
-            <Stack key={x.id} direction='row' sx={{ alignItems: 'center' }} spacing={0.75}>
-              {x.isCompleted ? (
-                <CheckBoxIcon sx={{ fontSize: 16, color: 'success.main' }} />
-              ) : (
-                <CheckBoxOutlineBlankIcon sx={{ fontSize: 16, color: 'text.disabled' }} />
-              )}
-              <Typography variant='body2' color={x.isCompleted ? 'text.secondary' : 'text.primary'}>
-                {x.title}
-              </Typography>
-            </Stack>
-          ))}
-        </Stack>
-      )}
+      <CalendarItemsChecklist items={item.taskInstanceItems} />
 
       {item.notes && (
         <Typography variant='body2' color='text.secondary' sx={{ mt: 0.75, fontStyle: 'italic' }}>
