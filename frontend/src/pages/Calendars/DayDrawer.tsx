@@ -5,14 +5,16 @@ import { Drawer, IconButton, Paper, Stack, Typography } from '@mui/material'
 import React from 'react'
 import type { TaskInstanceDto } from 'task-service-common'
 
-import { MemberAvatar, PriorityLabel, StatusDot } from '@/components'
+import { Heading, MemberAvatar, PriorityLabel, StatusDot } from '@/components'
 import { STATUS_META, STATUS_ORDER } from '@/constants'
 import { useMembers } from '@/contexts'
+import { TaskInstanceActionBar } from '@/pages'
+import type { TaskInstanceHandlers } from '@/types'
 import { calendarSummarize, findMember, formatDate, formatDayTitle, statusOf } from '@/utils'
 
-type ItemCardProps = { item: TaskInstanceDto; nowMs: number }
+type ItemCardProps = TaskInstanceHandlers & { item: TaskInstanceDto; nowMs: number }
 
-const ItemCard: React.FC<ItemCardProps> = ({ item, nowMs }) => {
+const ItemCard: React.FC<ItemCardProps> = ({ item, nowMs, ...handlers }) => {
   const status = statusOf(item, nowMs)
   const meta = STATUS_META[status]
   const doneItems = item.taskInstanceItems.filter((x) => x.isCompleted).length
@@ -78,11 +80,22 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, nowMs }) => {
           {item.notes}
         </Typography>
       )}
+
+      <Heading>Actions</Heading>
+      <TaskInstanceActionBar
+        key={item.id}
+        taskInstance={item}
+        onComplete={handlers.onComplete}
+        skip={handlers.skip}
+        reopen={handlers.reopen}
+        reschedule={handlers.reschedule}
+        remind={handlers.remind}
+      />
     </Paper>
   )
 }
 
-type Props = {
+type Props = TaskInstanceHandlers & {
   open: boolean
   date: Date | null
   items: TaskInstanceDto[]
@@ -90,7 +103,7 @@ type Props = {
   onClose: () => void
 }
 
-export const DayDrawer: React.FC<Props> = ({ open, date, items, nowMs, onClose }) => {
+export const DayDrawer: React.FC<Props> = ({ open, date, items, nowMs, onClose, ...handlers }) => {
   const counts = calendarSummarize(items, nowMs)
 
   return (
@@ -129,7 +142,7 @@ export const DayDrawer: React.FC<Props> = ({ open, date, items, nowMs, onClose }
               Nothing scheduled on this day.
             </Typography>
           ) : (
-            items.map((item) => <ItemCard key={item.id} item={item} nowMs={nowMs} />)
+            items.map((item) => <ItemCard key={item.id} item={item} nowMs={nowMs} {...handlers} />)
           )}
         </>
       )}

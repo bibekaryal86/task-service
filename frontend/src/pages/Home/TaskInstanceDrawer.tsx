@@ -2,13 +2,11 @@ import CloseIcon from '@mui/icons-material/Close'
 import {
   Alert,
   Box,
-  Button,
   Chip,
   Drawer,
   FormControl,
   IconButton,
   MenuItem,
-  Popover,
   Select,
   Stack,
   TextField,
@@ -16,28 +14,17 @@ import {
 } from '@mui/material'
 import CircularProgress from '@mui/material/CircularProgress'
 import React, { useMemo, useState } from 'react'
-import {
-  AuditActionSchema,
-  permissions,
-  type TaskInstanceDto,
-  type TaskInstanceItemDtoClean,
-  TaskInstanceStatusSchema,
-} from 'task-service-common'
+import { AuditActionSchema, permissions, type TaskInstanceDto, TaskInstanceStatusSchema } from 'task-service-common'
 
-import type { TaskInstanceActions } from '@/actions'
+import { TaskInstanceActionBar } from './TaskInstanceActionBar.tsx'
+
 import { Heading, LogLine, PriorityLabel, TaskCheckList } from '@/components'
 import { useMembers } from '@/contexts'
 import { useReadTaskInstance } from '@/queries'
-import { addDaysISO, buildTaskInstanceDetailParams, formatDate, getDate, toISODate, useHasPermission } from '@/utils'
+import type { TaskInstanceHandlers } from '@/types'
+import { buildTaskInstanceDetailParams, formatDate, getDate, useHasPermission } from '@/utils'
 
-type Handlers = Pick<TaskInstanceActions, 'assign' | 'saveNotes' | 'skip' | 'reopen' | 'reschedule' | 'remind'> & {
-  onComplete: (taskInstance: TaskInstanceDto) => void
-  onToggleItem: (taskInstance: TaskInstanceDto, taskInstanceItem: TaskInstanceItemDtoClean) => void
-}
-
-type PickerMode = 'complete' | 'reschedule' | null
-
-type Props = Handlers & {
+type Props = TaskInstanceHandlers & {
   open: boolean
   taskInstanceId: string | null
   listTaskInstance: TaskInstanceDto | undefined
@@ -69,7 +56,7 @@ export const TaskInstanceDrawer: React.FC<Props> = ({
   </Drawer>
 )
 
-type BodyProps = Handlers & {
+type BodyProps = TaskInstanceHandlers & {
   id: string
   fallback: TaskInstanceDto | undefined
   onClose: () => void
@@ -97,13 +84,9 @@ const DrawerBody: React.FC<BodyProps> = ({
 
   const canComplete = useHasPermission(permissions.taskInstances.complete)
   const canUpdate = useHasPermission(permissions.taskInstances.update)
-  const canNotify = useHasPermission(permissions.taskInstances.notify)
   const canAudit = useHasPermission(permissions.taskInstances.audit)
 
   const [notes, setNotes] = useState(t?.notes ?? '')
-  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
-  const [pickerMode, setPickerMode] = useState<PickerMode>(null)
-  const [selectedDate, setSelectedDate] = useState(toISODate(new Date()))
 
   if (!t) {
     return (
@@ -111,36 +94,6 @@ const DrawerBody: React.FC<BodyProps> = ({
         {error ? <Alert severity='error'>Couldn’t load this task.</Alert> : <CircularProgress />}
       </Box>
     )
-  }
-
-  const today = toISODate(new Date())
-  const tomorrow = addDaysISO(today, 1)
-  const minDate =
-    pickerMode === 'reschedule' ? tomorrow : t.task?.recurrence ? addDaysISO(today, -t.task.recurrence) : undefined
-  const maxDate =
-    pickerMode === 'reschedule' ? (t.task?.recurrence ? addDaysISO(today, t.task.recurrence) : undefined) : today
-
-  const openDatePicker = (e: React.MouseEvent<HTMLElement>, mode: 'complete' | 'reschedule') => {
-    setAnchorEl(e.currentTarget) // anchor to this button
-    setSelectedDate(mode === 'reschedule' ? tomorrow : today)
-    setPickerMode(mode)
-  }
-
-  const closeDatePicker = () => {
-    setAnchorEl(null)
-    setPickerMode(null)
-  }
-
-  const isInvalid = !selectedDate || (!!minDate && selectedDate < minDate) || (!!maxDate && selectedDate > maxDate)
-
-  const handleActionConfirm = () => {
-    if (isInvalid || !pickerMode) return
-    if (pickerMode === 'complete') {
-      onComplete({ ...t, completedAt: selectedDate })
-    } else {
-      reschedule({ ...t, dueDate: selectedDate })
-    }
-    closeDatePicker()
   }
 
   const dueDate = getDate(t.dueDate)
@@ -153,7 +106,6 @@ const DrawerBody: React.FC<BodyProps> = ({
   if (+dueDate !== +originalDueDate) markers.push(`Rescheduled from ${formatDate(originalDueDate)}`)
   if (t.assignedTo !== t.originalAssignedTo) markers.push(`Reassigned from ${originalAssignedTo.member.name}`)
 
-  const readOnly = !canComplete && !canUpdate && !canNotify
   const memberItems = members.map(({ member }) => member)
   const assigneeOptions = memberItems.some((m) => m.id === t.assignedTo)
     ? memberItems
@@ -233,78 +185,15 @@ const DrawerBody: React.FC<BodyProps> = ({
       />
 
       <Heading>Actions</Heading>
-      <>
-        <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 0.75 }}>
-          {canComplete &&
-            (t.status === TaskInstanceStatusSchema.enum.pending ? (
-              <>
-                <Button size='small' variant='outlined' color='inherit' onClick={(e) => openDatePicker(e, 'complete')}>
-                  Complete
-                </Button>
-                <Button size='small' variant='outlined' color='inherit' onClick={() => skip(t)}>
-                  Skip
-                </Button>
-              </>
-            ) : (
-              <Button size='small' variant='outlined' color='inherit' onClick={() => reopen(t)}>
-                Reopen
-              </Button>
-            ))}
-          {canUpdate && (
-            <Button size='small' variant='outlined' color='inherit' onClick={(e) => openDatePicker(e, 'reschedule')}>
-              Reschedule
-            </Button>
-          )}
-          {canNotify && t.status === TaskInstanceStatusSchema.enum.pending && (
-            <Button size='small' variant='outlined' color='inherit' onClick={() => remind(t)}>
-              Send reminder
-            </Button>
-          )}
-          {readOnly && <Typography color='text.secondary'>Read-only</Typography>}
-        </Stack>
-
-        <Popover
-          open={!!anchorEl && !!pickerMode}
-          anchorEl={anchorEl}
-          onClose={closeDatePicker}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-          transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-          slotProps={{
-            paper: { sx: { p: 2, width: 300 } },
-          }}
-        >
-          {/*<Typography variant='subtitle1' sx={{ mb: 1 }}>*/}
-          {/*  {pickerMode === 'complete' ? 'Select completion date' : 'Select new due date'}*/}
-          {/*</Typography>*/}
-
-          <TextField
-            type='date'
-            fullWidth
-            margin='dense'
-            value={selectedDate}
-            onChange={(e) => {
-              if (e.target.value) setSelectedDate(e.target.value)
-            }}
-            slotProps={{
-              htmlInput: { min: minDate, max: maxDate },
-            }}
-            // helperText={
-            //   pickerMode === 'complete'
-            //     ? `Completion date, up to ${t.task?.recurrence} day(s) ago. Future dates are not allowed.`
-            //     : `New due date, up to ${t.task?.recurrence} day(s) from today. Past dates are not allowed.`
-            // }
-          />
-
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2 }}>
-            <Button size='small' onClick={closeDatePicker}>
-              Cancel
-            </Button>
-            <Button size='small' onClick={handleActionConfirm} variant='contained' disabled={isInvalid}>
-              {pickerMode === 'complete' ? 'Complete' : 'Reschedule'}
-            </Button>
-          </Box>
-        </Popover>
-      </>
+      <TaskInstanceActionBar
+        key={t.id}
+        taskInstance={t}
+        onComplete={onComplete}
+        skip={skip}
+        reopen={reopen}
+        reschedule={reschedule}
+        remind={remind}
+      />
 
       <Heading>Previous Instances</Heading>
       <Stack spacing={1}>

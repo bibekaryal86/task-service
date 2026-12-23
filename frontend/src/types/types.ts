@@ -1,4 +1,13 @@
-import type { LeadTime, MemberDto, TaskEffort, TaskInstanceDto, TaskPriority } from 'task-service-common'
+import type {
+  LeadTime,
+  MemberDto,
+  TaskEffort,
+  TaskInstanceDto,
+  TaskInstanceItemDtoClean,
+  TaskPriority,
+} from 'task-service-common'
+
+import type { TaskInstanceActions } from '@/actions'
 
 export type FormErrors = Record<string, string>
 
@@ -42,3 +51,11 @@ export type CalSummary = Record<ItemStatus, number> & { total: number }
 
 export type ActiveFilter = 'all' | 'active' | 'inactive'
 export type RecurrenceFilter = 'all' | 'once' | 'recurring'
+
+export type TaskInstanceHandlers = Pick<
+  TaskInstanceActions,
+  'assign' | 'saveNotes' | 'skip' | 'reopen' | 'reschedule' | 'remind'
+> & {
+  onComplete: (taskInstance: TaskInstanceDto) => void
+  onToggleItem: (taskInstance: TaskInstanceDto, taskInstanceItem: TaskInstanceItemDtoClean) => void
+}
