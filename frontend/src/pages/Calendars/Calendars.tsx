@@ -15,7 +15,7 @@ import {
   Typography,
 } from '@mui/material'
 import React, { useMemo, useState } from 'react'
-import { type TaskInstanceDto } from 'task-service-common'
+import type { TaskInstanceDto } from 'task-service-common'
 
 import { DayDrawer } from './DayDrawer'
 import { ListView } from './ListView'
@@ -25,7 +25,7 @@ import { EnumSelect, StatusDot } from '@/components'
 import { STATUS_META, STATUS_ORDER } from '@/constants'
 import { useMembers } from '@/contexts'
 import { useReadTaskInstances } from '@/queries'
-import type { CalendarItem, Cursor } from '@/types'
+import type { Cursor } from '@/types'
 import {
   calendarSummarize,
   currentMonth,
@@ -38,25 +38,10 @@ import {
 
 type View = 'calendar' | 'list'
 
-const toCalendarItem = (ti: TaskInstanceDto): CalendarItem => ({
-  id: ti.id,
-  title: ti.task?.title ?? 'Untitled task',
-  priority: (ti.task?.priority ?? 'low').toLowerCase(),
-  assignee: ti.assignedTo,
-  rawStatus: ti.status,
-  due: new Date(ti.dueDate),
-  completedAt: ti.completedAt ? new Date(ti.completedAt) : null,
-  completedBy: ti.completedBy ?? null,
-  notes: ti.notes ?? '',
-  items: [...(ti.taskInstanceItems ?? [])]
-    .sort((a, b) => a.position - b.position)
-    .map((x) => ({ id: x.id, title: x.title, done: x.isCompleted })),
-})
+const anchorDate = (item: TaskInstanceDto): Date => new Date(item.dueDate)
 
-const anchorDate = (item: CalendarItem): Date => item.due
-
-const groupByDay = (items: CalendarItem[], year: number, month: number): Map<number, CalendarItem[]> => {
-  const byDay = new Map<number, CalendarItem[]>()
+const groupByDay = (items: TaskInstanceDto[], year: number, month: number): Map<number, TaskInstanceDto[]> => {
+  const byDay = new Map<number, TaskInstanceDto[]>()
 
   for (const item of items) {
     const d = anchorDate(item)
@@ -66,7 +51,7 @@ const groupByDay = (items: CalendarItem[], year: number, month: number): Map<num
     else byDay.set(d.getDate(), [item])
   }
 
-  for (const list of byDay.values()) list.sort((a, b) => +a.due - +b.due)
+  for (const list of byDay.values()) list.sort((a, b) => +a.dueDate - +b.dueDate)
   return byDay
 }
 
@@ -82,12 +67,12 @@ export const Calendars: React.FC = () => {
 
   const { members } = useMembers()
 
-  const items = useMemo(() => (data?.taskInstances ?? []).map(toCalendarItem), [data])
+  const items = useMemo(() => data?.taskInstances ?? [], [data])
 
   const byDay = useMemo(
     () =>
       groupByDay(
-        items.filter((i) => assignee === 'all' || i.assignee === assignee),
+        items.filter((i) => assignee === 'all' || i.assignedTo === assignee),
         cursor.year,
         cursor.month,
       ),

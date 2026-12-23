@@ -40,18 +40,5 @@ export type Cursor = { year: number; month: number }
 export type GridCell = { date: Date; inMonth: boolean }
 export type CalSummary = Record<ItemStatus, number> & { total: number }
 
-export type CalendarItem = {
-  id: string
-  title: string
-  priority: string
-  assignee: string
-  rawStatus: string
-  due: Date
-  completedAt: Date | null
-  completedBy: string | null
-  notes: string
-  items: { id: string; title: string; done: boolean }[]
-}
-
 export type ActiveFilter = 'all' | 'active' | 'inactive'
 export type RecurrenceFilter = 'all' | 'once' | 'recurring'

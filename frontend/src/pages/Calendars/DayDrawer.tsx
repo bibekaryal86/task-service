@@ -3,19 +3,19 @@ import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank'
 import CloseIcon from '@mui/icons-material/Close'
 import { Drawer, IconButton, Paper, Stack, Typography } from '@mui/material'
 import React from 'react'
+import type { TaskInstanceDto } from 'task-service-common'
 
 import { MemberAvatar, PriorityLabel, StatusDot } from '@/components'
 import { STATUS_META, STATUS_ORDER } from '@/constants'
 import { useMembers } from '@/contexts'
-import type { CalendarItem } from '@/types'
 import { calendarSummarize, findMember, formatDate, formatDayTitle, statusOf } from '@/utils'
 
-type ItemCardProps = { item: CalendarItem; nowMs: number }
+type ItemCardProps = { item: TaskInstanceDto; nowMs: number }
 
 const ItemCard: React.FC<ItemCardProps> = ({ item, nowMs }) => {
   const status = statusOf(item, nowMs)
   const meta = STATUS_META[status]
-  const doneItems = item.items.filter((x) => x.done).length
+  const doneItems = item.taskInstanceItems.filter((x) => x.isCompleted).length
   const { members } = useMembers()
 
   return (
@@ -30,7 +30,7 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, nowMs }) => {
             textDecoration: status === 'done' ? 'line-through' : 'none',
           }}
         >
-          {item.title}
+          {item.task?.title}
         </Typography>
         <Typography variant='body2' sx={{ color: meta.color, fontWeight: 600 }}>
           {meta.label}
@@ -39,11 +39,11 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, nowMs }) => {
 
       <Stack direction='row' sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1, mt: 0.75 }}>
         <StatusDot color={meta.color} />
-        <MemberAvatar id={item.assignee} />
+        <MemberAvatar id={item.assignedTo} />
         <Typography variant='body2' color='text.secondary'>
-          Due {formatDate(item.due)}
+          Due {formatDate(item.dueDate)}
         </Typography>
-        <PriorityLabel priority={item.priority} />
+        <PriorityLabel priority={item.task?.priority ?? ''} />
       </Stack>
 
       {status === 'done' && item.completedAt && (
@@ -53,19 +53,19 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, nowMs }) => {
         </Typography>
       )}
 
-      {item.items.length > 0 && (
+      {item.taskInstanceItems.length > 0 && (
         <Stack sx={{ mt: 0.75 }}>
           <Typography variant='caption' color='text.secondary'>
-            Checklist {doneItems}/{item.items.length}
+            Checklist {doneItems}/{item.taskInstanceItems.length}
           </Typography>
-          {item.items.map((x) => (
+          {item.taskInstanceItems.map((x) => (
             <Stack key={x.id} direction='row' sx={{ alignItems: 'center' }} spacing={0.75}>
-              {x.done ? (
+              {x.isCompleted ? (
                 <CheckBoxIcon sx={{ fontSize: 16, color: 'success.main' }} />
               ) : (
                 <CheckBoxOutlineBlankIcon sx={{ fontSize: 16, color: 'text.disabled' }} />
               )}
-              <Typography variant='body2' color={x.done ? 'text.secondary' : 'text.primary'}>
+              <Typography variant='body2' color={x.isCompleted ? 'text.secondary' : 'text.primary'}>
                 {x.title}
               </Typography>
             </Stack>
@@ -84,9 +84,8 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, nowMs }) => {
 
 type Props = {
   open: boolean
-  /** Kept after closing so the content doesn't vanish during the slide-out. */
   date: Date | null
-  items: CalendarItem[]
+  items: TaskInstanceDto[]
   nowMs: number
   onClose: () => void
 }
