@@ -42,7 +42,7 @@ export async function createApp(isServer: boolean): Promise<Express> {
 
   // Healthcheck endpoint
   if (isServer) {
-    app.get('/api/tests/ping', async (_req, res) => {
+    app.get('/api/v1/tests/ping', async (_req, res) => {
       res.json({
         ping: 'successful',
         isDbReady: await isDbReady(),
@@ -51,7 +51,7 @@ export async function createApp(isServer: boolean): Promise<Express> {
       })
     })
   } else {
-    app.get('/job/tests/ping', async (_req, res) => {
+    app.get('/job/v1/tests/ping', async (_req, res) => {
       res.json({
         ping: 'successful',
         isDbReady: await isDbReady(),
