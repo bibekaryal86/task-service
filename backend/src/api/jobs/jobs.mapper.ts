@@ -1,6 +1,6 @@
-import { type JobRunOutcomeDto, type JobRunStatusDto, type JobStatus } from 'task-service-common'
+import { type JobRunStatusDto, type JobStatus } from 'task-service-common'
 
-import type { JobRunOutcome, JobRunStatus } from '@/api/jobs/jobs.types'
+import type { JobRunStatus } from '@/api/jobs/jobs.types'
 import { toIsoString, toNumber, toObject } from '@/utils/common'
 
 export const toJobRunStatusDTOs = (entities: JobRunStatus[]) => entities.map(toJobRunStatusDTO)
@@ -17,11 +17,4 @@ export const toJobRunStatusDTO = (entity: JobRunStatus): JobRunStatusDto => ({
   lastError: entity.lastError ?? '',
   runCount: toNumber(entity.runCount),
   failureCount: toNumber(entity.failureCount),
-})
-
-export const toJobRunOutcomeDTO = (entity: JobRunOutcome): JobRunOutcomeDto => ({
-  job: entity.job,
-  ran: entity.ran,
-  result: toObject(entity.result),
-  nextRunAt: toIsoString(entity.nextRunAt),
 })

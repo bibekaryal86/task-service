@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, lt, lte, ne, or } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import type { NotificationStatus } from 'task-service-common'
 
 import { MAX_ATTEMPTS, STALE_PENDING_MS } from '@/config/notification'
@@ -24,7 +24,8 @@ const DAY = 86_400_000
 export class NotificationDispatchRepository {
   constructor(private readonly database: typeof db = db) {}
 
-  /** Cheap prefilter. The exact fire time is computed in code, so the due-date window is generous. */
+  /** Cheap prefilter. The exact fire time is computed in code, so the due-date window is generous:
+   *  two days on top of the lead time covers the send time, the recipient's timezone and DST. */
   async readCandidates(now: Date, limit = 1000): Promise<Candidate[]> {
     const rows = await this.database
       .select({
@@ -64,7 +65,7 @@ export class NotificationDispatchRepository {
           eq(taskInstances.status, 'pending'),
           eq(tasks.isActive, true),
           gte(taskInstances.dueDate, new Date(now.getTime() - 2 * DAY)),
-          lte(taskInstances.dueDate, new Date(now.getTime() + 8 * DAY)),
+          sql`${taskInstances.dueDate} <= ${now.toISOString()}::timestamptz + ${notificationConfigs.leadTime} + interval '2 days'`,
           or(
             isNull(notificationLogs.id),
             and(

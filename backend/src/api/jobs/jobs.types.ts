@@ -14,3 +14,8 @@ export type JobSpec = {
   minGapMs: number
   maxRuntimeMs: number
 }
+
+export type ScheduledJob = JobSpec & {
+  cron: string
+  execute: () => Promise<Record<string, unknown>>
+}

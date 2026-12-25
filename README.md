@@ -82,6 +82,19 @@ gcloud app deploy gcp/frontend/app.yaml
 gcloud app deploy gcp/dispatch.yaml
 ```
 
+## Scheduled Jobs
+
+The worker runs these jobs on a schedule inside its own process (`backend/src/workers/job.definitions.ts`, times in UTC):
+
+| Job | Schedule |
+|---|---|
+| `send-notifications` | Every 5 minutes, at :02, :07, ... |
+| `generate-instances` | Every 5 minutes, at :00, :05, ... |
+| `cleanup` | Every day at 03:34 |
+
+The worker must stay up for the jobs to run, so `gcp/backend/app-job.yaml` keeps one instance running at all times.
+`GET /job/v1/status` shows the last run of each job. `npm run dev` starts the worker and therefore the jobs; use `npm run dev:lite` to leave them out.
+
 ## Available Scripts
 
 | Script | Description |
