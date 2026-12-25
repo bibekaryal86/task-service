@@ -1028,9 +1028,6 @@ describe('the details drawer', () => {
       expect(backend.sent('PATCH', /complete$/)).toHaveLength(0)
     })
 
-    // The drawer lets the user pick when the task was completed, but only "complete" is sent. The chosen date is dropped.
-    // This passes while that is the case. Once the date is sent, change it.fails to it. The field name is not known here,
-    // so the check is only that the date appears somewhere in the request.
     it('sends the completion date that was picked', async () => {
       const { user, backend } = await openDrawerFor('Plain', [plain()])
       await user.click(inDrawer().getByRole('button', { name: 'Complete' }))
@@ -1068,9 +1065,6 @@ describe('the details drawer', () => {
       await waitFor(() => expect(document.querySelector('.MuiPopover-paper')).not.toBeInTheDocument())
     })
 
-    // Picking a date to reschedule to adds one more day, because the drawer hands the picked date to the same function
-    // as the "Reschedule +1 day" menu item, which always adds a day. Picking 12 March sends 13 March, at midnight UTC.
-    // This passes while that is the case. Once the picked date is used as is, change it.fails to it.
     it('reschedules to the date that was picked', async () => {
       const { user, backend } = await openDrawerFor('Plain', [plain()])
       await user.click(inDrawer().getByRole('button', { name: 'Reschedule' }))
