@@ -6,7 +6,11 @@ instance_class: F1
 handlers:
   - url: /.*
     script: auto
+# min_instances only works properly with warmup requests, see /_ah/warmup in app.ts
+inbound_services:
+  - warmup
 automatic_scaling:
+  min_instances: 1 # the jobs run on a schedule inside the worker, so it must stay up
   max_instances: 1
   max_concurrent_requests: 80
 env_variables:

@@ -1433,6 +1433,10 @@ describe('jobs integration', () => {
       await request(serverApp).get('/job/v1/status').set(goodHeaders()).expect(404)
     })
 
+    it('answers App Engine warmup requests on the worker, without credentials', async () => {
+      await request(workerApp).get('/_ah/warmup').expect(200)
+    })
+
     it('serves the health check from both', async () => {
       await request(serverApp).get('/api/v1/tests/ping').expect(200)
       await request(workerApp).get('/job/v1/tests/ping').expect(200)
