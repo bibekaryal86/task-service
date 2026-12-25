@@ -80,6 +80,18 @@ export const localInputToIso = (v: string): string | undefined => (v ? new Date(
 export const sendTimeToInput = (s: string): string => s.slice(0, 5)
 export const inputToSendTime = (s: string): string => (s.length === 5 ? `${s}:00` : s)
 
+type Reminder = { leadTime: string; sendTime: string }
+
+/** Only reminders a day or more ahead go out at their send time. The others go out exactly that long before the due time. */
+export const usesSendTime = (leadTime: string): boolean => /days?/i.test(leadTime)
+
+/** Whether two reminders would go out at the same moment. */
+export const isSameReminder = (a: Reminder, b: Reminder): boolean =>
+  a.leadTime === b.leadTime && (!usesSendTime(a.leadTime) || a.sendTime === b.sendTime)
+
+export const reminderLabel = ({ leadTime, sendTime }: Reminder): string =>
+  usesSendTime(leadTime) ? `${leadTimeLabel(leadTime)} · ${sendTimeToInput(sendTime)}` : leadTimeLabel(leadTime)
+
 const plural = (n: number, unit: string): string => `${n} ${unit}${n === 1 ? '' : 's'}`
 
 export const leadTimeLabel = (lt: string): string => {
@@ -87,7 +99,7 @@ export const leadTimeLabel = (lt: string): string => {
   if (!m || (m[1] === undefined && m[2] === undefined)) return lt
 
   const total = Number(m[1] ?? 0) * 86400 + Number(m[2] ?? 0) * 3600 + Number(m[3] ?? 0) * 60 + Number(m[4] ?? 0)
-  if (total === 0) return 'Same day'
+  if (total === 0) return 'At due time'
 
   const parts: string[] = []
   const days = Math.floor(total / 86400)

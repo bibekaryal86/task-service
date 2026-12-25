@@ -19,17 +19,20 @@ import {
   inputToSendTime,
   isoToLocalInput,
   issuesToErrors,
+  isSameReminder,
   leadTimeLabel,
   localInputToIso,
   monthParams,
   monthTitle,
   parseDays,
+  reminderLabel,
   sendTimeToInput,
   shiftMonth,
   startOfDayMs,
   statusOf,
   todayKey,
   toLocalInput,
+  usesSendTime,
 } from './appUtils.ts'
 
 import type { MemberDtoWithColor } from '@/types'
@@ -246,11 +249,34 @@ describe('send time conversion', () => {
   })
 })
 
+describe('reminders', () => {
+  it.each([
+    ['00:00:00', false, 'At due time'],
+    ['00:15:00', false, '15 minutes before'],
+    ['12:00:00', false, '12 hours before'],
+    ['1 day', true, '1 day before · 08:00'],
+    ['30 days', true, '30 days before · 08:00'],
+  ])('%s: the send time matters: %s, label: %s', (leadTime, matters, label) => {
+    expect(usesSendTime(leadTime)).toBe(matters)
+    expect(reminderLabel({ leadTime, sendTime: '08:00:00' })).toBe(label)
+  })
+
+  it.each([
+    ['1 day', '1 day', '08:00:00', true],
+    ['1 day', '1 day', '09:00:00', false],
+    ['1 day', '2 days', '08:00:00', false],
+    ['01:00:00', '01:00:00', '09:00:00', true], // both go out an hour before the due time
+    ['01:00:00', '02:00:00', '08:00:00', false],
+  ])('%s at 08:00 and %s at %s are the same: %s', (first, second, sendTime, same) => {
+    expect(isSameReminder({ leadTime: first, sendTime: '08:00:00' }, { leadTime: second, sendTime })).toBe(same)
+  })
+})
+
 describe('leadTimeLabel', () => {
   // Inputs are Postgres-style intervals, as accepted by LEAD_TIME_REGEX: "2 days", "1 day 02:30:00", "00:00:00".
 
-  it.each([['0 days'], ['00:00:00'], ['0 days 00:00:00']])('returns "Same day" for the zero value %j', (input) => {
-    expect(leadTimeLabel(input)).toBe('Same day')
+  it.each([['0 days'], ['00:00:00'], ['0 days 00:00:00']])('returns "At due time" for the zero value %j', (input) => {
+    expect(leadTimeLabel(input)).toBe('At due time')
   })
 
   describe('singular and plural units', () => {

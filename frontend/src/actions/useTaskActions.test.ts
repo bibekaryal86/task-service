@@ -232,6 +232,16 @@ describe('reminders', () => {
     expect(notify).toHaveBeenCalledExactlyOnceWith('Reminder added')
   })
 
+  it('addReminder reuses a removed one whatever its send time, when the send time is not used', () => {
+    const { actions } = setup()
+    const removed = { id: 'c1', leadTime: '01:00:00', sendTime: '09:00:00', isActive: false }
+
+    actions.addReminder(taskWith(removed), { leadTime: '01:00:00', sendTime: '06:00:00' })
+
+    expect(variablesOf(m.updateConfig.mutate)).toEqual({ taskId: 't1', configId: 'c1', request: { isActive: true } })
+    expect(m.createConfig.mutate).not.toHaveBeenCalled()
+  })
+
   it('removeReminder switches it off', () => {
     const { actions, notify } = setup()
 

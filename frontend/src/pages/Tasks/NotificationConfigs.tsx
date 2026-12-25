@@ -8,7 +8,15 @@ import { type LeadTime, leadTimeValues, permissions, type TaskDto } from 'task-s
 import type { TaskActions } from '@/actions'
 import { DEFAULT_LEAD_TIME, DEFAULT_SEND_TIME } from '@/constants'
 import type { FormErrors } from '@/types'
-import { inputToSendTime, leadTimeLabel, sendTimeToInput, useHasPermission } from '@/utils'
+import {
+  inputToSendTime,
+  isSameReminder,
+  leadTimeLabel,
+  reminderLabel,
+  sendTimeToInput,
+  useHasPermission,
+  usesSendTime,
+} from '@/utils'
 
 const MAX_CONFIGS = 10
 
@@ -35,7 +43,11 @@ const ReminderFields: React.FC<FieldsProps> = ({ value, disabled, onChange }) =>
       label='When'
       value={value.leadTime}
       disabled={disabled}
-      onChange={(e) => onChange({ leadTime: e.target.value as LeadTime })}
+      onChange={(e) => {
+        const leadTime = e.target.value as LeadTime
+        // An unused send time goes back to the default, so that two equal reminders are recognized as duplicates
+        onChange(usesSendTime(leadTime) ? { leadTime } : { leadTime, sendTime: DEFAULT_SEND_TIME })
+      }}
       sx={{ flex: 1 }}
     >
       {Object.keys(leadTimeValues).map((o) => (
@@ -44,16 +56,18 @@ const ReminderFields: React.FC<FieldsProps> = ({ value, disabled, onChange }) =>
         </MenuItem>
       ))}
     </TextField>
-    <TextField
-      size='small'
-      type='time'
-      label='At'
-      value={sendTimeToInput(value.sendTime)}
-      disabled={disabled}
-      onChange={(e) => onChange({ sendTime: inputToSendTime(e.target.value) })}
-      slotProps={{ inputLabel: { shrink: true } }}
-      sx={{ width: 130 }}
-    />
+    {usesSendTime(value.leadTime) && (
+      <TextField
+        size='small'
+        type='time'
+        label='At'
+        value={sendTimeToInput(value.sendTime)}
+        disabled={disabled}
+        onChange={(e) => onChange({ sendTime: inputToSendTime(e.target.value) })}
+        slotProps={{ inputLabel: { shrink: true } }}
+        sx={{ width: 130 }}
+      />
+    )}
   </>
 )
 
@@ -101,7 +115,7 @@ export const NotificationConfigsEditor: React.FC<EditorProps> = ({ configs, erro
 /** The reminders of an existing task. Each change is saved straight away, and a reminder can't be edited. */
 export const NotificationConfigsManager: React.FC<{ task: TaskDto; actions: TaskActions }> = ({ task, actions }) => {
   const canAdd = useHasPermission(permissions.notificationConfigs.create)
-  const canRemove = useHasPermission(permissions.notificationConfigs.update) // removing switches the reminder off
+  const canRemove = useHasPermission(permissions.notificationConfigs.update)
 
   const [draft, setDraft] = useState<DraftNotificationConfig>({
     leadTime: DEFAULT_LEAD_TIME,
@@ -109,7 +123,7 @@ export const NotificationConfigsManager: React.FC<{ task: TaskDto; actions: Task
   })
 
   const configs = task.notificationConfigs.filter((c) => c.isActive)
-  const exists = configs.some((c) => c.leadTime === draft.leadTime && c.sendTime === draft.sendTime)
+  const exists = configs.some((c) => isSameReminder(c, draft))
   const full = configs.length >= MAX_CONFIGS
   const busy = actions.pending.reminder
 
@@ -120,7 +134,7 @@ export const NotificationConfigsManager: React.FC<{ task: TaskDto; actions: Task
       {configs.length > 0 && (
         <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 0.75 }}>
           {configs.map((c) => {
-            const label = `${leadTimeLabel(c.leadTime)} · ${sendTimeToInput(c.sendTime)}`
+            const label = reminderLabel(c)
             return (
               <Chip
                 key={c.id}

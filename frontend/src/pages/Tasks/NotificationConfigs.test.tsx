@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
 import { permissions } from 'task-service-common'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -91,7 +91,7 @@ type Drawer = Awaited<ReturnType<typeof openTask>>['drawer']
 const removeButton = (drawer: Drawer, label: string) =>
   drawer.queryByRole('button', { name: `Remove reminder ${label}`, hidden: true })
 const addButton = (drawer: Drawer) => {
-  const row = drawer.getByLabelText('At').closest('.MuiStack-root') as HTMLElement
+  const row = drawer.getByRole('combobox', { name: 'When' }).closest('.MuiStack-root') as HTMLElement
   return within(row).getByRole('button', { name: 'Add' })
 }
 
@@ -127,18 +127,19 @@ describe('reminders of an existing task', () => {
 
   it('removes a reminder by switching it off, and can add it back', async () => {
     const { user, drawer, backend } = await openTask([config('c1', '00:00:00', '06:00:00')])
-    const label = 'Same day · 06:00'
-    await drawer.findByText(label)
+    const label = 'At due time'
+    const chip = { selector: '.MuiChip-label' } // the dropdown shows the same text
+    await drawer.findByText(label, chip)
 
     await user.click(removeButton(drawer, label)!)
 
-    await waitFor(() => expect(drawer.queryByText(label)).not.toBeInTheDocument())
+    await waitFor(() => expect(drawer.queryByText(label, chip)).not.toBeInTheDocument())
     expect(await screen.findByText('Reminder removed')).toBeVisible()
 
     await waitFor(() => expect(addButton(drawer)).toBeEnabled())
-    await user.click(addButton(drawer)) // the fields start at the same day, 06:00
+    await user.click(addButton(drawer)) // the form starts at the due time
 
-    expect(await drawer.findByText(label)).toBeInTheDocument()
+    expect(await drawer.findByText(label, chip)).toBeInTheDocument()
     expect(backend.sent).toEqual([
       { method: 'PATCH c1', body: { isActive: false } },
       { method: 'PATCH c1', body: { isActive: true } },
@@ -147,6 +148,31 @@ describe('reminders of an existing task', () => {
 
   it('does not offer to add a reminder that is already set', async () => {
     const { drawer } = await openTask([config('c1', '00:00:00', '06:00:00')])
+
+    expect(await drawer.findByText('This reminder is already set.')).toBeInTheDocument()
+    expect(addButton(drawer)).toBeDisabled()
+  })
+
+  it('asks for a time only when the reminder is a day or more ahead', async () => {
+    const { user, drawer, backend } = await openTask([])
+    const choose = async (name: string) => {
+      await user.click(drawer.getByRole('combobox', { name: 'When' }))
+      await user.click(await screen.findByRole('option', { name }))
+    }
+    expect(drawer.queryByLabelText('At')).not.toBeInTheDocument() // at the due time
+
+    await choose('1 day before')
+    fireEvent.change(drawer.getByLabelText('At'), { target: { value: '09:30' } })
+    await choose('1 hour before')
+    expect(drawer.queryByLabelText('At')).not.toBeInTheDocument()
+    await user.click(addButton(drawer))
+
+    expect(await drawer.findByText('1 hour before', { selector: '.MuiChip-label' })).toBeInTheDocument()
+    expect(backend.sent[0].body).toEqual({ leadTime: '01:00:00', sendTime: '06:00:00', isActive: true })
+  })
+
+  it('treats reminders at the due time as the same one, whatever their stored time', async () => {
+    const { drawer } = await openTask([config('c1', '00:00:00', '08:00:00')])
 
     expect(await drawer.findByText('This reminder is already set.')).toBeInTheDocument()
     expect(addButton(drawer)).toBeDisabled()
@@ -182,7 +208,7 @@ describe('reminders of an existing task', () => {
     const { drawer } = await openTask([config('c1', '1 day', '08:00:00')], granted)
     await drawer.findByText('1 day before · 08:00')
 
-    expect(drawer.queryByLabelText('At') !== null).toBe(canAdd)
+    expect(drawer.queryByRole('combobox', { name: 'When' }) !== null).toBe(canAdd)
     expect(removeButton(drawer, '1 day before · 08:00') !== null).toBe(canRemove)
   })
 })

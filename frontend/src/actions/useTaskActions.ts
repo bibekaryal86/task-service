@@ -19,6 +19,7 @@ import {
   useUpdateTask,
   useUpdateTaskItem,
 } from '@/queries'
+import { isSameReminder } from '@/utils'
 
 export type TaskActions = ReturnType<typeof useTaskActions>
 
@@ -95,9 +96,7 @@ export const useTaskActions = (notify: (message: string) => void) => {
   /** A removed reminder still exists, switched off. Adding the same one again switches it back on. */
   const addReminder = (task: TaskDto, reminder: Omit<NotificationConfigCreateRequest, 'isActive'>) => {
     const callbacks = { onSuccess: () => notify('Reminder added'), onError: fail }
-    const removed = task.notificationConfigs.find(
-      (c) => !c.isActive && c.leadTime === reminder.leadTime && c.sendTime === reminder.sendTime,
-    )
+    const removed = task.notificationConfigs.find((c) => !c.isActive && isSameReminder(c, reminder))
 
     if (removed) {
       updateReminderM.mutate({ taskId: task.id, configId: removed.id, request: { isActive: true } }, callbacks)
