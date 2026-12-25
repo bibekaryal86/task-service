@@ -2,8 +2,7 @@ import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { Routes } from './index.ts'
-
+import { Routes } from '@/components'
 import { useAuthStore } from '@/stores'
 
 // The guard is what is under test, so each page is replaced by a heading that names it. The real route table is used.
@@ -96,7 +95,9 @@ describe('when the session changes while a page is open', () => {
     renderAt('/tasks', { signedIn: true })
     expect(page('Tasks page')).toBeInTheDocument()
 
-    act(() => useAuthStore.setState({ isAuthenticated: false }))
+    act(() => {
+      useAuthStore.setState({ isAuthenticated: false })
+    })
 
     expect(page('Login page')).toBeInTheDocument()
     expect(path()).toBe('/')
@@ -106,7 +107,9 @@ describe('when the session changes while a page is open', () => {
     renderAt('/', { signedIn: false })
     expect(page('Login page')).toBeInTheDocument()
 
-    act(() => useAuthStore.setState({ isAuthenticated: true }))
+    act(() => {
+      useAuthStore.setState({ isAuthenticated: true })
+    })
 
     expect(page('Home page')).toBeInTheDocument()
     expect(path()).toBe('/home')
