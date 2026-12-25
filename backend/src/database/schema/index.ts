@@ -8,7 +8,6 @@ import {
   integer,
   jsonb,
   pgEnum,
-  pgSchema,
   pgTable,
   text,
   time,
@@ -17,10 +16,6 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core'
 import { customType } from 'drizzle-orm/pg-core'
-
-import { env } from '@/config/env'
-
-const appSchema = pgSchema(env.pg.schema)
 
 const citext = customType<{ data: string }>({
   dataType() {
@@ -60,7 +55,7 @@ export const auditLogs = pgTable('audit_logs', {
 
 export type AuditLog = typeof auditLogs.$inferSelect
 
-export const members = appSchema.table(
+export const members = pgTable(
   'members',
   {
     id: bigint('id', { mode: 'bigint' }).primaryKey().generatedAlwaysAsIdentity(),
@@ -86,7 +81,7 @@ export const members = appSchema.table(
   (table) => [check('chk_members_email_format', sql`${table.email} ~* '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'`)],
 )
 
-export const tasks = appSchema.table(
+export const tasks = pgTable(
   'tasks',
   {
     id: bigint('id', { mode: 'bigint' }).primaryKey().generatedAlwaysAsIdentity(),
@@ -116,7 +111,7 @@ export const tasks = appSchema.table(
   ],
 )
 
-export const taskInstances = appSchema.table(
+export const taskInstances = pgTable(
   'task_instances',
   {
     id: bigint('id', { mode: 'bigint' }).primaryKey().generatedAlwaysAsIdentity(),
@@ -150,7 +145,7 @@ export const taskInstances = appSchema.table(
   ],
 )
 
-export const taskItems = appSchema.table(
+export const taskItems = pgTable(
   'task_items',
   {
     id: bigint('id', { mode: 'bigint' }).primaryKey().generatedAlwaysAsIdentity(),
@@ -173,7 +168,7 @@ export const taskItems = appSchema.table(
   ],
 )
 
-export const taskInstanceItems = appSchema.table(
+export const taskInstanceItems = pgTable(
   'task_instance_items',
   {
     id: bigint('id', { mode: 'bigint' }).primaryKey().generatedAlwaysAsIdentity(),
@@ -208,7 +203,7 @@ export const taskInstanceItems = appSchema.table(
   ],
 )
 
-export const notificationConfigs = appSchema.table(
+export const notificationConfigs = pgTable(
   'notification_configs',
   {
     id: bigint('id', { mode: 'bigint' }).primaryKey().generatedAlwaysAsIdentity(),
@@ -232,7 +227,7 @@ export const notificationConfigs = appSchema.table(
   ],
 )
 
-export const notificationLogs = appSchema.table(
+export const notificationLogs = pgTable(
   'notification_logs',
   {
     id: bigint('id', { mode: 'bigint' }).primaryKey().generatedAlwaysAsIdentity(),
@@ -260,7 +255,7 @@ export const notificationLogs = appSchema.table(
   ],
 )
 
-export const jobRun = appSchema.table(
+export const jobRun = pgTable(
   'job_runs',
   {
     name: text('name').primaryKey(),

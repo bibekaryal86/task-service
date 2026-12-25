@@ -28,7 +28,7 @@ export function getPoolConfig() {
     database,
     user,
     password,
-    options: `-c search_path=${schema}`,
+    // options: `-c search_path=${schema}`,
     max,
     connectionTimeoutMillis,
     idleTimeoutMillis,
