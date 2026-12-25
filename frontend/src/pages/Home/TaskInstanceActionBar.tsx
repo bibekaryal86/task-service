@@ -3,7 +3,7 @@ import React, { useState } from 'react'
 import { permissions, type TaskInstanceDto, TaskInstanceStatusSchema } from 'task-service-common'
 
 import type { TaskInstanceActions } from '@/actions'
-import { addDaysISO, toISODate, useHasPermission } from '@/utils'
+import { addDaysISO, moveToDay, toISODate, useHasPermission } from '@/utils'
 
 type PickerMode = 'complete' | 'reschedule' | null
 
@@ -55,7 +55,7 @@ export const TaskInstanceActionBar: React.FC<Props> = ({
     if (pickerMode === 'complete') {
       onComplete({ ...t, completedAt: selectedDate })
     } else {
-      reschedule({ ...t, dueDate: selectedDate })
+      reschedule({ ...t, dueDate: moveToDay(t.dueDate, selectedDate) })
     }
     closeDatePicker()
   }

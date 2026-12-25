@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { addDaysISO, formatDate, formatDayTitle, parseApiDate, toIsoDate, toISODate } from './dateUtils.ts'
+import { addDaysISO, formatDate, formatDayTitle, moveToDay, parseApiDate, toIsoDate, toISODate } from './dateUtils.ts'
 // All zone-based assertions pass an explicit IANA zone, so results never depend on the machine's timezone.
 // Tests that use local-time Dates (formatTime etc.) build them with the local constructor for the same reason.
 
@@ -339,5 +339,18 @@ describe('addDaysISO', () => {
     it.each(['not-a-date', '', 'garbage'])('returns NaN-NaN-NaN for %j', (value) => {
       expect(addDaysISO(value, 1)).toBe('NaN-NaN-NaN')
     })
+  })
+})
+
+describe('moveToDay', () => {
+  it.each([
+    ['a later day', new Date(2026, 2, 11, 18, 30), '2026-03-14', new Date(2026, 2, 14, 18, 30)],
+    ['an earlier day', new Date(2026, 2, 11, 18, 30), '2026-03-01', new Date(2026, 2, 1, 18, 30)],
+    ['a shorter month', new Date(2026, 0, 31, 9, 0), '2026-02-28', new Date(2026, 1, 28, 9, 0)],
+    ['another year', new Date(2026, 11, 31, 23, 45), '2027-01-01', new Date(2027, 0, 1, 23, 45)],
+    ['a day across a clock change', new Date(2026, 2, 1, 18, 0), '2026-07-01', new Date(2026, 6, 1, 18, 0)],
+    ['a task due at midnight', new Date(2026, 2, 11), '2026-03-12', new Date(2026, 2, 12)],
+  ])('keeps the local time when moving to %s', (_name, from, day, expected) => {
+    expect(moveToDay(from.toISOString(), day)).toBe(expected.toISOString())
   })
 })

@@ -1,220 +1,41 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
-import { PAGE_DEFAULT_LIMIT, PAGE_MAX_LIMIT, permissions, TaskInstanceStatusSchema } from 'task-service-common'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PAGE_MAX_LIMIT } from 'task-service-common'
+import { describe, expect, it, vi } from 'vitest'
 
-import { BASE_URL, HOME_TASK_GROUPS } from '@/constants'
-import { renderApp, resetApp, server } from '@/tests'
-import type { GroupKey } from '@/types'
+import {
+  ada,
+  ALL_PERMISSIONS,
+  api,
+  at,
+  bob,
+  CAN_COMPLETE,
+  CAN_NOTIFY,
+  CAN_UPDATE,
+  COMPLETED,
+  expectCount,
+  gate,
+  group,
+  type Instance,
+  instance,
+  item,
+  openHome,
+  openMenu,
+  row,
+  section,
+  setUpHomeTests,
+  showEveryone,
+  SKIPPED,
+  startBackend,
+  tile,
+  titlesIn,
+  unfold,
+} from './Home.fixtures.ts'
 
-// The home page is rendered inside the real app (router, auth, members, header, toasts) against a small in-memory
-// backend, so completing, skipping or rescheduling a task changes what the next list request returns.
-//
-// "Today" is fixed to Wednesday 11 March 2026, noon, local time. Dates are built with the local-time constructor, so the
-// tests do not depend on the machine's timezone.
+import { HOME_TASK_GROUPS } from '@/constants'
+import { renderApp, server } from '@/tests'
 
-const NOW = new Date(2026, 2, 11, 12, 0)
-const at = (day: number, hour = 10) => new Date(2026, 2, day, hour, 0).toISOString()
-
-const { complete: CAN_COMPLETE, update: CAN_UPDATE, notify: CAN_NOTIFY, audit: CAN_AUDIT } = permissions.taskInstances
-const ALL_PERMISSIONS = [CAN_COMPLETE, CAN_UPDATE, CAN_NOTIFY, CAN_AUDIT]
-
-const PENDING = TaskInstanceStatusSchema.enum.pending
-const COMPLETED = TaskInstanceStatusSchema.enum.completed
-const SKIPPED = 'skipped'
-
-const origin = window.location.origin
-const api = (path: string) => `${origin}${BASE_URL}${path}`
-
-const ada = { id: '7', name: 'Ada Lovelace', email: 'ada@example.com' } // the signed-in user
-const bob = { id: '8', name: 'Bob Builder', email: 'bob@example.com' }
-
-interface Item {
-  id: string
-  title: string
-  isCompleted: boolean
-}
-
-interface Instance {
-  id: string
-  status: string
-  dueDate: string
-  originalDueDate: string
-  assignedTo: string
-  originalAssignedTo: string
-  notes: string
-  completedAt: string | null
-  task: { title: string; priority: string; recurrence: number }
-  taskInstanceItems: Item[]
-  previousInstances: unknown[]
-  history: unknown[]
-}
-
-const instance = (id: string, title: string, dueDate: string, over: Partial<Instance> = {}): Instance => ({
-  id,
-  status: PENDING,
-  dueDate,
-  originalDueDate: dueDate,
-  assignedTo: ada.id,
-  originalAssignedTo: ada.id,
-  notes: '',
-  completedAt: null,
-  task: { title, priority: 'medium', recurrence: 0 },
-  taskInstanceItems: [],
-  previousInstances: [],
-  history: [],
-  ...over,
-})
-
-const item = (id: string, title: string, isCompleted = false): Item => ({ id, title, isCompleted })
-
-interface Recorded {
-  method: string
-  path: string
-  search: URLSearchParams
-  body: unknown
-}
-
-const startBackend = (initial: Instance[], { detail = {} }: { detail?: Record<string, Partial<Instance>> } = {}) => {
-  const instances: Instance[] = JSON.parse(JSON.stringify(initial))
-  const requests: Recorded[] = []
-  const find = (id: unknown) => instances.find((i) => i.id === id)
-  const respond = (data: unknown[]) =>
-    HttpResponse.json({ data, metadata: { responsePageInfo: { page: 1, limit: PAGE_MAX_LIMIT, total: data.length } } })
-  const track = async (request: Request) => {
-    const url = new URL(request.url)
-    const text = await request.clone().text()
-    requests.push({
-      method: request.method,
-      path: url.pathname.slice(BASE_URL.length),
-      search: url.searchParams,
-      body: text ? JSON.parse(text) : undefined,
-    })
-    return (text ? JSON.parse(text) : {}) as Record<string, unknown>
-  }
-  const base = '/v1/task-instances'
-
-  server.use(
-    http.get(api('/v1/members'), () => respond([ada, bob])),
-    http.get(api(base), async ({ request }) => {
-      await track(request)
-      return respond(instances)
-    }),
-    http.get(api(`${base}/:id`), async ({ request, params }) => {
-      await track(request)
-      return respond([{ ...find(params.id), ...detail[String(params.id)] }])
-    }),
-    http.patch(api(`${base}/:id/complete`), async ({ request, params }) => {
-      const body = await track(request)
-      const target = find(params.id)!
-      target.status = COMPLETED
-      target.completedAt = new Date().toISOString()
-      if (body.completeAllItems) target.taskInstanceItems.forEach((i) => (i.isCompleted = true))
-      return respond([target])
-    }),
-    http.patch(api(`${base}/:id/skip`), async ({ request, params }) => {
-      await track(request)
-      const target = find(params.id)!
-      target.status = SKIPPED
-      return respond([target])
-    }),
-    http.patch(api(`${base}/:id/reopen`), async ({ request, params }) => {
-      await track(request)
-      const target = find(params.id)!
-      target.status = PENDING
-      target.completedAt = null
-      return respond([target])
-    }),
-    http.patch(api(`${base}/:id`), async ({ request, params }) => {
-      const body = await track(request)
-      const target = find(params.id)!
-      if (typeof body.dueDate === 'string') target.dueDate = body.dueDate
-      if (typeof body.assignedTo === 'string') target.assignedTo = body.assignedTo
-      if (typeof body.notes === 'string') target.notes = body.notes
-      return respond([target])
-    }),
-    http.post(api(`${base}/:id/notify`), async ({ request, params }) => {
-      await track(request)
-      return respond([find(params.id)])
-    }),
-    // Finishing the last open item completes the instance, as the server does.
-    http.patch(api(`${base}/:id/items/:itemId/complete`), async ({ request, params }) => {
-      await track(request)
-      const target = find(params.id)!
-      target.taskInstanceItems.find((i) => i.id === params.itemId)!.isCompleted = true
-      if (target.taskInstanceItems.every((i) => i.isCompleted)) target.status = COMPLETED
-      return respond([target])
-    }),
-    http.patch(api(`${base}/:id/items/:itemId/reopen`), async ({ request, params }) => {
-      await track(request)
-      const target = find(params.id)!
-      target.taskInstanceItems.find((i) => i.id === params.itemId)!.isCompleted = false
-      return respond([target])
-    }),
-  )
-
-  const sent = (method: string, path: string | RegExp) =>
-    requests.filter((r) => r.method === method && (typeof path === 'string' ? r.path === path : path.test(r.path)))
-
-  return { instances, requests, sent }
-}
-
-/** The page opens on the user's own tasks, so tests about someone else's task have to widen it first. */
-const showEveryone = (user: { click: (element: Element) => Promise<void> }) =>
-  user.click(screen.getByRole('button', { name: 'Everyone' }))
-
-const openHome = async (
-  instances: Instance[],
-  {
-    permissions: granted = ALL_PERMISSIONS,
-    detail,
-  }: { permissions?: string[]; detail?: Record<string, Partial<Instance>> } = {},
-) => {
-  const backend = startBackend(instances, detail === undefined ? {} : { detail })
-  const rendered = renderApp('/home', { signedIn: true, permissions: granted })
-  await screen.findByRole('heading', { name: 'Home' })
-  await screen.findByRole('button', { name: bob.name }) // the members have loaded
-  return { backend, ...rendered }
-}
-
-// ----- page helpers -----
-
-const group = (key: GroupKey) => HOME_TASK_GROUPS.find((g) => g.key === key)!
-const section = (key: GroupKey) => document.getElementById(`g-${key}`)!.parentElement as HTMLElement
-const tile = (key: GroupKey) =>
-  screen.getByRole('button', { name: new RegExp(`^\\d+\\s*${group(key).label}$`), hidden: true }) // hidden: a modal drawer hides the page
-const expectCount = async (key: GroupKey, count: number) =>
-  waitFor(() => expect(tile(key)).toHaveTextContent(new RegExp(`^${count}\\s*${group(key).label}$`)))
-const titlesIn = (key: GroupKey) =>
-  Array.from(section(key).querySelectorAll('button.MuiLink-root')).map((link) => link.textContent)
-const row = (title: string) => screen.getByRole('button', { name: title }).closest('.MuiPaper-root') as HTMLElement
-const unfold = async (user: Awaited<ReturnType<typeof openHome>>['user'], key: GroupKey) => {
-  await user.click(document.getElementById(`g-${key}`)!)
-}
-const openMenu = async (user: Awaited<ReturnType<typeof openHome>>['user'], title: string) => {
-  await user.click(within(row(title)).getByRole('button', { name: 'More actions' }))
-}
-const gate = () => {
-  let release!: () => void
-  const opened = new Promise<void>((resolve) => (release = resolve))
-  return { opened, release }
-}
-
-beforeEach(() => {
-  resetApp()
-  vi.useFakeTimers({ toFake: ['Date'] }) // only the clock; timers must stay real for MUI, MSW and user-event
-  vi.setSystemTime(NOW)
-  vi.spyOn(console, 'log').mockImplementation(() => {}) // the API client logs every failed request
-  Element.prototype.scrollIntoView = vi.fn() // jsdom has no layout, and the page scrolls to a group
-})
-
-afterEach(() => {
-  vi.useRealTimers()
-  // @ts-expect-error restoring jsdom's default of not implementing scrollIntoView
-  delete Element.prototype.scrollIntoView
-})
-
-// ============================================================================================================
+setUpHomeTests()
 
 describe('loading and errors', () => {
   it('shows a progress indicator instead of the page while the list loads', async () => {
@@ -730,426 +551,30 @@ describe('a row checklist', () => {
   })
 })
 
-// ============================================================================================================
-
-describe('the details drawer', () => {
-  const drawer = () => document.querySelector('.MuiDrawer-paper') as HTMLElement
-  const inDrawer = () => within(drawer())
-
-  // A task with a checklist, a history of changes, and a different original due date and assignee.
-  const bins = () =>
-    instance('b1', 'Bins', at(11, 18), {
-      originalDueDate: at(10, 18),
-      originalAssignedTo: bob.id,
-      notes: 'Bring gloves',
-      task: { title: 'Bins', priority: 'high', recurrence: 7 },
-      taskInstanceItems: [item('a', 'Sort', true), item('b', 'Carry'), item('c', 'Hose')],
-    })
-  const binsDetail = {
-    b1: {
-      previousInstances: [
-        { id: 'p1', status: 'completed', completedBy: bob.id, assignedTo: ada.id, dueDate: at(4), completedAt: at(5) },
-      ],
-      history: [
-        { action: 'UPDATE', changedByUser: 'ada', changedAt: at(10) },
-        { action: 'INSERT', changedByUser: 'system', changedAt: at(1) },
-      ],
-    },
-  }
-  // A task with no checklist, so completing it from the drawer does not ask a question first.
-  const plain = (over: Partial<Instance> = {}) =>
-    instance('p1', 'Plain', at(11, 18), { task: { title: 'Plain', priority: 'medium', recurrence: 7 }, ...over })
-
-  const openDrawerFor = async (title: string, instances: Instance[], options: Parameters<typeof openHome>[1] = {}) => {
-    const home = await openHome(instances, options)
-    await home.user.click(screen.getByRole('button', { name: title }))
-    await screen.findByRole('heading', { name: title })
+describe('the toast', () => {
+  const skipBins = async () => {
+    const home = await openHome([instance('b1', 'Bins', at(11, 18))])
+    await openMenu(home.user, 'Bins')
+    await home.user.click(await screen.findByRole('menuitem', { name: 'Skip' }))
+    await screen.findByText('Skipped “Bins”')
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
     return home
   }
-  const closeDrawer = async (user: Awaited<ReturnType<typeof openHome>>['user'], title: string) => {
-    await user.click(inDrawer().getByRole('button', { name: 'Close' }))
-    await waitFor(() => expect(screen.queryByRole('heading', { name: title })).not.toBeInTheDocument())
-  }
 
-  describe('loading', () => {
-    it('opens from the task title and loads the full detail', async () => {
-      const { backend } = await openDrawerFor('Bins', [bins()], { detail: binsDetail })
+  it('can be dismissed with Escape', async () => {
+    const { user } = await skipBins()
 
-      await waitFor(() => expect(backend.sent('GET', '/v1/task-instances/b1')).toHaveLength(1))
-      const { search } = backend.sent('GET', '/v1/task-instances/b1')[0]
-      expect(search.get('includeItems')).toBe('true')
-      expect(search.get('includeHistory')).toBe('true')
-      expect(search.get('includePrevInstances')).toBe('true')
-      expect(search.get('historyPage')).toBe('1')
-      expect(search.get('historyLimit')).toBe(String(PAGE_DEFAULT_LIMIT))
-    })
+    await user.keyboard('{Escape}')
 
-    it('shows what the list already knows while the detail is still loading', async () => {
-      const hold = gate()
-      const home = await openHome([bins()], { detail: binsDetail })
-      server.use(
-        http.get(api('/v1/task-instances/b1'), async () => {
-          await hold.opened
-          return HttpResponse.json({
-            data: [{ ...bins(), ...binsDetail.b1 }],
-            metadata: { responsePageInfo: { page: 1, total: 1 } },
-          })
-        }),
-      )
-
-      await home.user.click(screen.getByRole('button', { name: 'Bins' }))
-
-      expect(await screen.findByRole('heading', { name: 'Bins' })).toBeInTheDocument()
-      expect(inDrawer().getByPlaceholderText('Add a note…')).toHaveValue('Bring gloves')
-      expect(inDrawer().queryByText(/COMPLETED · /)).not.toBeInTheDocument()
-
-      hold.release()
-      expect(await inDrawer().findByText(/COMPLETED · /)).toBeInTheDocument()
-    })
-
-    it('can be closed', async () => {
-      const { user } = await openDrawerFor('Bins', [bins()])
-
-      await closeDrawer(user, 'Bins')
-    })
+    await waitFor(() => expect(screen.queryByText('Skipped “Bins”')).not.toBeInTheDocument())
   })
 
-  describe('summary', () => {
-    it('shows the status, due date, recurrence and where the task was rescheduled or reassigned from', async () => {
-      await openDrawerFor('Bins', [bins()], { detail: binsDetail })
+  it('stays, with its undo, when the user clicks elsewhere', async () => {
+    const { user } = await skipBins()
 
-      expect(inDrawer().getByText('pending')).toBeInTheDocument()
-      expect(inDrawer().getByText('2026-03-11')).toBeInTheDocument()
-      expect(inDrawer().getByText('Every 7 day(s)')).toBeInTheDocument()
-      expect(inDrawer().getByText('Rescheduled from 2026-03-10 18:00')).toBeInTheDocument()
-      expect(inDrawer().getByText('Reassigned from Bob Builder')).toBeInTheDocument()
-    })
+    await user.click(screen.getByRole('heading', { name: 'Home' }))
 
-    it('shows no recurrence or change markers for a plain one-off task', async () => {
-      await openDrawerFor('Once', [instance('o1', 'Once', at(11))])
-
-      expect(inDrawer().queryByText(/Every \d+ day/)).not.toBeInTheDocument()
-      expect(inDrawer().queryByText(/Rescheduled from|Reassigned from/)).not.toBeInTheDocument()
-    })
-
-    it('lists previous instances with who did them and when', async () => {
-      await openDrawerFor('Bins', [bins()], { detail: binsDetail })
-
-      expect(await inDrawer().findByText('COMPLETED · Bob Builder · 2026-03-04 · 2026-03-05')).toBeInTheDocument()
-    })
-
-    it('says so when there are no previous instances', async () => {
-      await openDrawerFor('Plain', [plain()])
-
-      expect(inDrawer().getByText('No previous instances')).toBeInTheDocument()
-    })
-
-    it('shows the history, newest first, to users who may audit', async () => {
-      await openDrawerFor('Bins', [bins()], { detail: binsDetail })
-
-      expect(await inDrawer().findByText('Record updated · by ada · 2026-03-10')).toBeInTheDocument()
-      expect(inDrawer().getByText('Record created · by system · 2026-03-01')).toBeInTheDocument()
-      expect(inDrawer().getByText('1–2 of 2')).toBeInTheDocument()
-      expect(inDrawer().getByText('History (newest first)')).toBeInTheDocument()
-    })
-
-    it('says so when there is no history', async () => {
-      await openDrawerFor('Plain', [plain()])
-
-      expect(await inDrawer().findByText('No history')).toBeInTheDocument()
-    })
-
-    it('hides the history from users who may not audit', async () => {
-      await openDrawerFor('Bins', [bins()], { detail: binsDetail, permissions: [CAN_COMPLETE, CAN_UPDATE] })
-      await inDrawer().findByText(/COMPLETED · /)
-
-      expect(inDrawer().queryByText('History (newest first)')).not.toBeInTheDocument()
-      expect(inDrawer().queryByText(/Record (created|updated)/)).not.toBeInTheDocument()
-    })
-  })
-
-  describe('what each permission allows', () => {
-    const buttons = () =>
-      within(drawer())
-        .queryAllByRole('button')
-        .map((button) => button.textContent)
-    const actionsShown = () =>
-      buttons().filter((name) => ['Complete', 'Skip', 'Reopen', 'Reschedule', 'Send reminder'].includes(name ?? ''))
-
-    const cases: [string, string, string[], string[]][] = [
-      [
-        'a pending task, with every permission',
-        PENDING,
-        ALL_PERMISSIONS,
-        ['Complete', 'Skip', 'Reschedule', 'Send reminder'],
-      ],
-      ['a pending task, with only complete', PENDING, [CAN_COMPLETE], ['Complete', 'Skip']],
-      ['a pending task, with only update', PENDING, [CAN_UPDATE], ['Reschedule']],
-      ['a pending task, with only notify', PENDING, [CAN_NOTIFY], ['Send reminder']],
-      ['a completed task, with every permission', COMPLETED, ALL_PERMISSIONS, ['Reopen', 'Reschedule']],
-    ]
-
-    it.each(cases)('offers the right actions for %s', async (_name, status, granted, expected) => {
-      const { user } = await openHome([plain({ status, dueDate: at(9), originalDueDate: at(9) })], {
-        permissions: granted,
-      })
-      if (status === COMPLETED) await unfold(user, 'done')
-      await user.click(screen.getByRole('button', { name: 'Plain' }))
-      await screen.findByRole('heading', { name: 'Plain' })
-
-      expect(actionsShown()).toEqual(expected)
-    })
-
-    it('is read-only without any permission: no actions, and the notes and assignee are locked', async () => {
-      await openDrawerFor('Plain', [plain()], { permissions: [] })
-
-      expect(inDrawer().getByText('Read-only')).toBeInTheDocument()
-      expect(actionsShown()).toEqual([])
-      expect(inDrawer().getByPlaceholderText('Add a note…')).toBeDisabled()
-      expect(inDrawer().getByRole('combobox')).toHaveAttribute('aria-disabled', 'true')
-    })
-
-    it('is not read-only with any one permission', async () => {
-      await openDrawerFor('Plain', [plain()], { permissions: [CAN_NOTIFY] })
-
-      expect(inDrawer().queryByText('Read-only')).not.toBeInTheDocument()
-    })
-  })
-
-  describe('assignee', () => {
-    it('reassigns the task and says so', async () => {
-      const { user, backend } = await openDrawerFor('Plain', [plain()])
-
-      await user.click(inDrawer().getByRole('combobox'))
-      await user.click(await screen.findByRole('option', { name: bob.name }))
-
-      expect(await screen.findByText('Reassigned to Bob Builder')).toBeVisible()
-      expect(backend.sent('PATCH', '/v1/task-instances/p1')[0].body).toEqual({ assignedTo: bob.id })
-      await waitFor(() => expect(inDrawer().getByRole('combobox')).toHaveTextContent('Bob Builder'))
-    })
-  })
-
-  describe('notes', () => {
-    const notesBox = () => inDrawer().getByPlaceholderText('Add a note…')
-
-    it('starts with the saved notes', async () => {
-      await openDrawerFor('Bins', [bins()])
-
-      expect(notesBox()).toHaveValue('Bring gloves')
-    })
-
-    it('saves an edited note when the field loses focus', async () => {
-      const { user, backend } = await openDrawerFor('Bins', [bins()])
-
-      await user.click(notesBox())
-      await user.clear(notesBox())
-      await user.type(notesBox(), 'Bring gloves and a mop')
-      expect(backend.sent('PATCH', '/v1/task-instances/b1')).toHaveLength(0) // not while typing
-      await user.tab()
-
-      await waitFor(() => expect(backend.sent('PATCH', '/v1/task-instances/b1')).toHaveLength(1))
-      expect(backend.sent('PATCH', '/v1/task-instances/b1')[0].body).toEqual({ notes: 'Bring gloves and a mop' })
-    })
-
-    it('saves nothing when the note was not changed', async () => {
-      const { user, backend } = await openDrawerFor('Bins', [bins()])
-
-      await user.click(notesBox())
-      await user.tab()
-
-      expect(backend.sent('PATCH', '/v1/task-instances/b1')).toHaveLength(0)
-    })
-
-    it('starts from the next task’s notes, not the previous one’s, when another task is opened', async () => {
-      const { user } = await openDrawerFor('Bins', [bins(), plain({ notes: 'Plain note' })])
-      await closeDrawer(user, 'Bins')
-
-      await user.click(screen.getByRole('button', { name: 'Plain' }))
-      await screen.findByRole('heading', { name: 'Plain' })
-
-      expect(notesBox()).toHaveValue('Plain note')
-    })
-  })
-
-  describe('checklist', () => {
-    it('shows progress and toggles items', async () => {
-      const { user, backend } = await openDrawerFor('Bins', [bins()])
-      expect(inDrawer().getByText('Checklist (1/3)')).toBeInTheDocument()
-
-      await user.click(inDrawer().getAllByRole('checkbox')[1])
-
-      await waitFor(() => expect(backend.sent('PATCH', '/v1/task-instances/b1/items/b/complete')).toHaveLength(1))
-      expect(await inDrawer().findByText('Checklist (2/3)')).toBeInTheDocument()
-    })
-
-    it('is absent for a task with no checklist', async () => {
-      await openDrawerFor('Plain', [plain()])
-
-      expect(inDrawer().queryByText(/^Checklist \(/)).not.toBeInTheDocument()
-    })
-  })
-
-  describe('skip, reopen and remind', () => {
-    it('skips the task', async () => {
-      const { user, backend } = await openDrawerFor('Plain', [plain()])
-
-      await user.click(inDrawer().getByRole('button', { name: 'Skip' }))
-
-      expect(await screen.findByText('Skipped “Plain”')).toBeVisible()
-      expect(backend.sent('PATCH', '/v1/task-instances/p1/skip')).toHaveLength(1)
-      await expectCount('today', 0)
-    })
-
-    it('reopens a completed task', async () => {
-      const home = await openHome([plain({ status: COMPLETED, dueDate: at(9), originalDueDate: at(9) })])
-      await unfold(home.user, 'done')
-      await home.user.click(screen.getByRole('button', { name: 'Plain' }))
-      await screen.findByRole('heading', { name: 'Plain' })
-
-      await home.user.click(inDrawer().getByRole('button', { name: 'Reopen' }))
-
-      await waitFor(() => expect(home.backend.sent('PATCH', '/v1/task-instances/p1/reopen')).toHaveLength(1))
-      expect(await inDrawer().findByRole('button', { name: 'Complete' })).toBeInTheDocument()
-    })
-
-    it('sends a reminder to the assignee', async () => {
-      const { user, backend } = await openDrawerFor('Plain', [plain()])
-
-      await user.click(inDrawer().getByRole('button', { name: 'Send reminder' }))
-
-      expect(await screen.findByText('Reminder sent to Ada Lovelace')).toBeVisible()
-      expect(backend.sent('POST', '/v1/task-instances/p1/notify')).toHaveLength(1)
-    })
-  })
-
-  describe('completing with a date', () => {
-    const popover = () => document.querySelector('.MuiPopover-paper') as HTMLElement
-    const dateField = (value: string) => within(popover()).getByDisplayValue(value)
-    const pickDate = (value: string, from: string) => fireEvent.change(dateField(from), { target: { value } })
-    const confirm = (name: 'Complete' | 'Reschedule') => within(popover()).getByRole('button', { name })
-
-    it('proposes today, completes the task, and then offers to reopen it', async () => {
-      const { user, backend } = await openDrawerFor('Plain', [plain()])
-
-      await user.click(inDrawer().getByRole('button', { name: 'Complete' }))
-      expect(dateField('2026-03-11')).toBeInTheDocument()
-      await user.click(confirm('Complete'))
-
-      expect(await screen.findByText('Completed “Plain”')).toBeVisible()
-      expect(backend.sent('PATCH', '/v1/task-instances/p1/complete')).toHaveLength(1)
-      await waitFor(() => expect(document.querySelector('.MuiPopover-paper')).not.toBeInTheDocument())
-      expect(await inDrawer().findByRole('button', { name: 'Reopen' })).toBeInTheDocument()
-    })
-
-    it('asks about open items before completing a task that has some', async () => {
-      const { user, backend } = await openDrawerFor('Bins', [bins()])
-
-      await user.click(inDrawer().getByRole('button', { name: 'Complete' }))
-      await user.click(confirm('Complete'))
-
-      expect(await screen.findByText('2 items aren’t done.')).toBeInTheDocument()
-      expect(backend.sent('PATCH', /complete$/)).toHaveLength(0)
-    })
-
-    it('can be cancelled', async () => {
-      const { user, backend } = await openDrawerFor('Plain', [plain()])
-      await user.click(inDrawer().getByRole('button', { name: 'Complete' }))
-
-      await user.click(within(popover()).getByRole('button', { name: 'Cancel' }))
-
-      await waitFor(() => expect(document.querySelector('.MuiPopover-paper')).not.toBeInTheDocument())
-      expect(backend.sent('PATCH', /complete$/)).toHaveLength(0)
-    })
-
-    it('sends the completion date that was picked', async () => {
-      const { user, backend } = await openDrawerFor('Plain', [plain()])
-      await user.click(inDrawer().getByRole('button', { name: 'Complete' }))
-
-      pickDate('2026-03-09', '2026-03-11')
-      await user.click(confirm('Complete'))
-
-      await waitFor(() => expect(backend.sent('PATCH', '/v1/task-instances/p1/complete')).toHaveLength(1))
-      expect(JSON.stringify(backend.sent('PATCH', '/v1/task-instances/p1/complete')[0].body)).toContain('2026-03-09')
-    })
-
-    it.each([
-      ['2026-03-04', true, 'the oldest date a weekly task allows'],
-      ['2026-03-03', false, 'before that'],
-      ['2026-03-11', true, 'today'],
-      ['2026-03-12', false, 'tomorrow'],
-    ])('for completion, %s is %s (%s)', async (date, allowed) => {
-      const { user } = await openDrawerFor('Plain', [plain()])
-      await user.click(inDrawer().getByRole('button', { name: 'Complete' }))
-
-      pickDate(date, '2026-03-11')
-
-      if (allowed) expect(confirm('Complete')).toBeEnabled()
-      else expect(confirm('Complete')).toBeDisabled()
-    })
-
-    it('proposes tomorrow for a reschedule, and moves the task', async () => {
-      const { user, backend } = await openDrawerFor('Plain', [plain()])
-
-      await user.click(inDrawer().getByRole('button', { name: 'Reschedule' }))
-      expect(dateField('2026-03-12')).toBeInTheDocument()
-      await user.click(confirm('Reschedule'))
-
-      await waitFor(() => expect(backend.sent('PATCH', '/v1/task-instances/p1')).toHaveLength(1))
-      await waitFor(() => expect(document.querySelector('.MuiPopover-paper')).not.toBeInTheDocument())
-    })
-
-    it('reschedules to the date that was picked', async () => {
-      const { user, backend } = await openDrawerFor('Plain', [plain()])
-      await user.click(inDrawer().getByRole('button', { name: 'Reschedule' }))
-
-      pickDate('2026-03-14', '2026-03-12')
-      await user.click(confirm('Reschedule'))
-
-      await waitFor(() => expect(backend.sent('PATCH', '/v1/task-instances/p1')).toHaveLength(1))
-      const { dueDate } = backend.sent('PATCH', '/v1/task-instances/p1')[0].body as { dueDate: string }
-      const dayInMs = 24 * 60 * 60 * 1000
-      expect(Math.abs(Date.parse(dueDate) - Date.UTC(2026, 2, 14))).toBeLessThan(dayInMs)
-    })
-
-    it.each([
-      ['2026-03-11', false, 'today, which is not in the future'],
-      ['2026-03-12', true, 'tomorrow'],
-      ['2026-03-18', true, 'the furthest day a weekly task allows'],
-      ['2026-03-19', false, 'beyond that'],
-    ])('for rescheduling, %s is %s (%s)', async (date, allowed) => {
-      const { user } = await openDrawerFor('Plain', [plain()])
-      await user.click(inDrawer().getByRole('button', { name: 'Reschedule' }))
-
-      pickDate(date, '2026-03-12')
-
-      if (allowed) expect(confirm('Reschedule')).toBeEnabled()
-      else expect(confirm('Reschedule')).toBeDisabled()
-    })
-
-    it('ignores an emptied date field', async () => {
-      const { user } = await openDrawerFor('Plain', [plain()])
-      await user.click(inDrawer().getByRole('button', { name: 'Complete' }))
-
-      pickDate('', '2026-03-11')
-
-      expect(dateField('2026-03-11')).toBeInTheDocument()
-      expect(confirm('Complete')).toBeEnabled()
-    })
-  })
-})
-
-describe('when an action in the drawer fails', () => {
-  it('reports the failure and leaves the task as it was', async () => {
-    const home = await openHome([instance('p1', 'Plain', at(11, 18))])
-    server.use(http.patch(api('/v1/task-instances/:id/skip'), () => new HttpResponse(null, { status: 500 })))
-    await home.user.click(screen.getByRole('button', { name: 'Plain' }))
-    await screen.findByRole('heading', { name: 'Plain' })
-
-    await home.user.click(
-      within(document.querySelector('.MuiDrawer-paper') as HTMLElement).getByRole('button', { name: 'Skip' }),
-    )
-
-    expect(await screen.findByText('Server error - Please try again later')).toBeVisible()
-    expect(screen.queryByText('Skipped “Plain”')).not.toBeInTheDocument()
+    expect(screen.getByText('Skipped “Bins”')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
   })
 })

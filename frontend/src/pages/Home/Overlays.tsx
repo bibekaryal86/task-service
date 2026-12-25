@@ -12,7 +12,7 @@ import React from 'react'
 import { permissions, type TaskInstanceDto, TaskInstanceStatusSchema } from 'task-service-common'
 
 import type { RowMenuTarget } from '@/types'
-import { useHasPermission } from '@/utils'
+import { addDaysISO, moveToDay, toISODate, useHasPermission } from '@/utils'
 
 type RowMenuProps = {
   target: RowMenuTarget | null
@@ -30,9 +30,8 @@ export const RowMenu: React.FC<RowMenuProps> = ({ target, onClose, onSkip, onRes
     fn()
   }
   const rescheduleTomorrow = (task: TaskInstanceDto) => {
-    const dueDate = new Date(task.dueDate)
-    dueDate.setDate(dueDate.getDate() + 1)
-    onReschedule({ ...task, dueDate: dueDate.toISOString() })
+    const nextDay = addDaysISO(toISODate(new Date(task.dueDate)), 1)
+    onReschedule({ ...task, dueDate: moveToDay(task.dueDate, nextDay) })
   }
 
   const canComplete = useHasPermission(permissions.taskInstances.complete)

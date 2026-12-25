@@ -135,9 +135,7 @@ const DrawerBody: React.FC<BodyProps> = ({
             {formatDate(t.dueDate)}
           </Box>
         </Typography>
-        {t.task?.recurrence && t.task.recurrence > 0 && (
-          <Chip size='small' variant='outlined' label={getRecurrenceLabel(t.task?.recurrence)} />
-        )}
+        {!!t.task?.recurrence && <Chip size='small' variant='outlined' label={getRecurrenceLabel(t.task.recurrence)} />}
       </Stack>
 
       {markers.map((m) => (
