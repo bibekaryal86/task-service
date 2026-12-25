@@ -27,7 +27,8 @@ export const Login: React.FC = () => {
   const [mode, setMode] = useState<'login' | 'reset_init' | 'reset_exit'>(() => {
     const searchParams = new URLSearchParams(location.search)
     const isReset = searchParams.get('is_reset')
-    return isReset === 'true' || isReset === 'false' ? 'reset_exit' : 'login'
+    // A failed link cannot be used to set a password, so the user is asked for their email to get a new one
+    return isReset === 'true' ? 'reset_exit' : isReset === 'false' ? 'reset_init' : 'login'
   })
 
   const [loginFormData, setLoginFormData] = useState<LoginForm>({
@@ -77,6 +78,10 @@ export const Login: React.FC = () => {
     const submitAsync = async () => {
       try {
         const response = await authService.login(loginFormData.email, loginFormData.password)
+        if (!response.accessToken) {
+          showAlert('error', 'Login failed! Please try again.')
+          return
+        }
         login(response)
         await navigate('/home')
         showAlert('success', 'Login successful!')
@@ -143,6 +148,7 @@ export const Login: React.FC = () => {
 
   const handleSwitchToReset = () => {
     setValidationError('')
+    setShowValidationMessage('')
     setMode('reset_init')
   }
 
@@ -296,7 +302,7 @@ export const Login: React.FC = () => {
               onChange={handleResetChange}
               disabled={loading}
             />
-            {mode === 'reset_exit' && showResetMessage === 'true' && (
+            {mode === 'reset_exit' && (
               <>
                 <TextField
                   margin='normal'

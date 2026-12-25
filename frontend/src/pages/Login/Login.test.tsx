@@ -136,12 +136,24 @@ describe('sign in', () => {
     expect(heading('Sign In')).toBeInTheDocument()
   })
 
+  it('reports a problem, and does not claim success, when the response has no access token', async () => {
+    server.use(http.post(LOGIN, () => HttpResponse.json({ ...loginResponse(), accessToken: '' })))
+    const { user } = renderApp('/')
+
+    await signInWith(user)
+
+    expect(await screen.findByText('Login failed! Please try again.')).toBeVisible()
+    expect(screen.queryByText('Login successful!')).not.toBeInTheDocument()
+    expect(heading('Sign In')).toBeInTheDocument()
+    expect(useAuthStore.getState().isAuthenticated).toBe(false)
+  })
+
   describe('when the credentials are rejected', () => {
     beforeEach(() => {
       server.use(http.post(LOGIN, () => HttpResponse.json(errorBody('Invalid username or password'), { status: 401 })))
     })
 
-    it('shows the reason and stays on the sign-in page with the form still filled in', async () => {
+    it('shows the reason, stores no session, and stays on the sign-in page with the form still filled in', async () => {
       const { user } = renderApp('/')
 
       await signInWith(user, 'ada@example.com', 'wrong')
@@ -151,25 +163,22 @@ describe('sign in', () => {
       expect(window.location.pathname).toBe('/')
       expect(username()).toHaveValue('ada@example.com')
       expect(password()).toHaveValue('wrong')
+      expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull()
+      expect(useAuthStore.getState().isAuthenticated).toBe(false)
     })
 
     it('lets the user try again', async () => {
       const { user } = renderApp('/')
 
       await signInWith(user, 'ada@example.com', 'wrong')
+      await waitFor(() => expect(password()).toBeEnabled())
 
-      await waitFor(() => expect(username()).toBeEnabled())
-      expect(screen.getByRole('button', { name: 'Sign In' })).toBeEnabled()
-    })
+      server.use(http.post(LOGIN, () => HttpResponse.json(loginResponse())))
+      await user.clear(password())
+      await user.type(password(), 'correct-horse')
+      await user.click(screen.getByRole('button', { name: 'Sign In' }))
 
-    it('does not store a session', async () => {
-      const { user } = renderApp('/')
-
-      await signInWith(user)
-      await screen.findByText('Invalid username or password')
-
-      expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull()
-      expect(useAuthStore.getState().isAuthenticated).toBe(false)
+      expect(await screen.findByRole('heading', { name: 'Home page' })).toBeInTheDocument()
     })
 
     it('does not try to refresh a session that does not exist', async () => {
@@ -218,6 +227,15 @@ describe('notices from email links', () => {
 
     await user.click(screen.getByRole('button', { name: 'Close' }))
 
+    expect(screen.queryByText('Profile Validated Successfully!')).not.toBeInTheDocument()
+  })
+
+  it('does not follow the user to the reset form', async () => {
+    const { user } = renderApp('/?is_validated=true')
+
+    await openResetRequest(user)
+
+    expect(heading('Reset Password')).toBeInTheDocument()
     expect(screen.queryByText('Profile Validated Successfully!')).not.toBeInTheDocument()
   })
 })
@@ -271,6 +289,28 @@ describe('password reset request', () => {
     await waitFor(() => expect(useAlertStore.getState().messageText).toBeNull())
   })
 
+  it('is busy while the request is in flight', async () => {
+    const hold = gate()
+    server.use(
+      http.get(RESET_INIT, async () => {
+        await hold.opened
+        return HttpResponse.json({})
+      }),
+    )
+    const { user } = renderApp('/')
+    await openResetRequest(user)
+
+    await user.type(resetEmail(), 'ada@example.com')
+    await user.click(screen.getByRole('button', { name: 'Reset Account' }))
+
+    await waitFor(() => expect(resetEmail()).toBeDisabled())
+    expect(screen.getByRole('button', { name: 'Back to Sign In' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Reset Account' })).not.toBeInTheDocument() // now a progress indicator
+
+    hold.release()
+    expect(await screen.findByRole('heading', { name: 'Sign In' })).toBeInTheDocument()
+  })
+
   it('shows the reason and stays on the reset form when the request fails', async () => {
     server.use(http.get(RESET_INIT, () => HttpResponse.json(errorBody('No such account'), { status: 404 })))
     const { user } = renderApp('/')
@@ -309,13 +349,39 @@ describe('password reset completion', () => {
     expect(screen.getByText('Minimum 8 characters')).toBeInTheDocument()
   })
 
-  it('explains a failed link and offers only the email field', () => {
-    renderApp('/?is_reset=false')
+  it('keeps the password fields when the notice is dismissed', async () => {
+    server.use(http.post(RESET, () => HttpResponse.json({})))
+    const { user } = renderApp('/?is_reset=true')
+
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByText('Profile Reset Started Successfully!')).not.toBeInTheDocument()
+
+    await fillReset(user, 'new-password-1', 'new-password-1')
+    expect(await screen.findByText(/Password reset successful/)).toBeVisible()
+  })
+
+  it('explains a failed link, and lets the user ask for a new one', async () => {
+    let email: string | null = null
+    server.use(
+      http.get(RESET_INIT, ({ request }) => {
+        email = new URL(request.url).searchParams.get('email')
+        return HttpResponse.json({})
+      }),
+    )
+    const { user } = renderApp('/?is_reset=false')
 
     expect(heading('Reset Password')).toBeInTheDocument()
     expect(screen.getByText('Profile could not be reset!')).toBeInTheDocument()
-    expect(resetEmail()).toBeInTheDocument()
+    expect(screen.getByText('Enter your email to reset')).toBeInTheDocument()
     expect(screen.queryByLabelText(/new password/i)).not.toBeInTheDocument()
+
+    await user.type(resetEmail(), 'ada@example.com')
+    await user.click(screen.getByRole('button', { name: 'Reset Account' }))
+
+    expect(await screen.findByText(/Password reset initiated!/)).toBeVisible()
+    expect(email).toBe('ada@example.com')
+    expect(heading('Sign In')).toBeInTheDocument()
+    expect(screen.queryByText('Profile could not be reset!')).not.toBeInTheDocument()
   })
 
   describe('validation, before anything is sent', () => {
@@ -330,22 +396,21 @@ describe('password reset completion', () => {
       )
     })
 
-    it('rejects passwords that do not match', async () => {
+    it('rejects passwords that do not match, until they are corrected', async () => {
       const { user } = renderApp('/?is_reset=true')
 
       await fillReset(user, 'long-enough-1', 'long-enough-2')
 
       expect(await screen.findByText('Passwords do not match.')).toBeVisible()
       expect(requests).toBe(0)
-    })
 
-    it('rejects a password shorter than 8 characters', async () => {
-      const { user } = renderApp('/?is_reset=true')
+      await user.clear(confirmPassword())
+      expect(screen.queryByText('Passwords do not match.')).not.toBeInTheDocument()
+      await user.type(confirmPassword(), 'long-enough-1')
+      await user.click(screen.getByRole('button', { name: 'Reset Account' }))
 
-      await fillReset(user, 'short', 'short')
-
-      expect(await screen.findByText('Password must be at least 8 characters long.')).toBeVisible()
-      expect(requests).toBe(0)
+      expect(await screen.findByText(/Password reset successful/)).toBeVisible()
+      expect(requests).toBe(1)
     })
 
     it('rejects a password one character short of the minimum', async () => {
@@ -382,6 +447,7 @@ describe('password reset completion', () => {
     expect(await screen.findByText('Password reset successful! Please login with your new password.')).toBeVisible()
     expect(body).toEqual({ email: 'ada@example.com', password: 'new-password-1' })
     expect(heading('Sign In')).toBeInTheDocument()
+    expect(screen.queryByText('Profile Reset Started Successfully!')).not.toBeInTheDocument()
   })
 
   it('shows the reason and stays on the form when the server rejects the reset', async () => {
@@ -400,16 +466,6 @@ describe('password reset completion', () => {
     await user.click(screen.getByRole('button', { name: 'Back to Sign In' }))
 
     expect(heading('Sign In')).toBeInTheDocument()
-    expect(screen.queryByText('Profile Reset Started Successfully!')).not.toBeInTheDocument()
-  })
-
-  it('does not keep the "reset started" notice after the password was reset', async () => {
-    server.use(http.post(RESET, () => HttpResponse.json({})))
-    const { user } = renderApp('/?is_reset=true')
-
-    await fillReset(user, 'new-password-1', 'new-password-1')
-    await screen.findByRole('heading', { name: 'Sign In' })
-
     expect(screen.queryByText('Profile Reset Started Successfully!')).not.toBeInTheDocument()
   })
 })
