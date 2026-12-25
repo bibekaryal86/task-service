@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { addDaysISO, formatDate, formatDayTitle, parseApiDate, toISODate } from './dateUtils.ts'
+import { addDaysISO, formatDate, formatDayTitle, parseApiDate, toIsoDate, toISODate } from './dateUtils.ts'
 // All zone-based assertions pass an explicit IANA zone, so results never depend on the machine's timezone.
 // Tests that use local-time Dates (formatTime etc.) build them with the local constructor for the same reason.
 
@@ -154,6 +154,28 @@ describe('toISODate', () => {
 
   it('returns NaN-NaN-NaN for an invalid Date', () => {
     expect(toISODate(new Date('invalid'))).toBe('NaN-NaN-NaN')
+  })
+})
+
+describe('toIsoDate', () => {
+  it('converts a date-only value from local midnight to ISO', () => {
+    expect(toIsoDate('2026-03-05')).toBe(new Date(2026, 2, 5).toISOString())
+  })
+
+  it('preserves a full ISO timestamp', () => {
+    expect(toIsoDate('2026-03-05T10:00:00.000Z')).toBe('2026-03-05T10:00:00.000Z')
+  })
+
+  it('normalizes a timestamp with a timezone offset to UTC', () => {
+    expect(toIsoDate('2026-03-05T12:34:56+02:00')).toBe('2026-03-05T10:34:56.000Z')
+  })
+
+  it.each([undefined, ''])('returns undefined for a missing value (%j)', (value) => {
+    expect(toIsoDate(value)).toBeUndefined()
+  })
+
+  it('throws for an invalid date string', () => {
+    expect(() => toIsoDate('not-a-date')).toThrow(RangeError)
   })
 })
 

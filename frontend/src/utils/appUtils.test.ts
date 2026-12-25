@@ -1,4 +1,4 @@
-import { PAGE_DEFAULT_LIMIT, PAGE_MAX_LIMIT, PAGE_MIN_DEFAULT } from 'task-service-common'
+import { PAGE_DEFAULT_LIMIT, PAGE_MAX_LIMIT, PAGE_MIN_DEFAULT, type TaskInstanceDto } from 'task-service-common'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -32,7 +32,7 @@ import {
   toLocalInput,
 } from './appUtils.ts'
 
-import type { CalendarItem, MemberDtoWithColor } from '@/types'
+import type { MemberDtoWithColor } from '@/types'
 
 // Dates are built with the local-time constructor, so these tests pass in any machine timezone.
 const local = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m, d, h, min)
@@ -510,7 +510,7 @@ describe('recurrence', () => {
 
 describe('calendar status', () => {
   const NOW = local(2026, 0, 14, 12, 0).getTime()
-  const item = (rawStatus: string, due: Date) => ({ rawStatus, due }) as unknown as CalendarItem
+  const item = (rawStatus: string, due: Date) => ({ status: rawStatus, dueDate: due }) as unknown as TaskInstanceDto
 
   describe('statusOf', () => {
     it('is "done" for completed items, even when overdue', () => {

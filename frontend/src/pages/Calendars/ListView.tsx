@@ -1,30 +1,32 @@
 import { Box, Chip, Divider, Paper, Stack, Typography } from '@mui/material'
 import React from 'react'
+import type { TaskInstanceDto } from 'task-service-common'
 
-import { MemberAvatar, PriorityLabel, StatusDot } from '@/components'
+import { CalendarItemsChecklist } from './CalendarItemsChecklist.tsx'
+
+import { Heading, MemberAvatar, PriorityLabel, StatusDot } from '@/components'
 import { STATUS_META, STATUS_ORDER } from '@/constants'
 import { useMembers } from '@/contexts'
-import type { CalendarItem, Cursor } from '@/types'
+import { TaskInstanceActionBar } from '@/pages'
+import type { Cursor, TaskInstanceHandlers } from '@/types'
 import { calendarSummarize, findMember, formatDate, startOfDayMs, statusOf } from '@/utils'
 
 const formatDayHeader = (d: Date): string =>
   d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
-type RowProps = { item: CalendarItem; nowMs: number }
+type RowProps = TaskInstanceHandlers & { item: TaskInstanceDto; nowMs: number }
 
-const ListRow: React.FC<RowProps> = ({ item, nowMs }) => {
+const ListRow: React.FC<RowProps> = ({ item, nowMs, ...handlers }) => {
   const status = statusOf(item, nowMs)
   const meta = STATUS_META[status]
-  const doneItems = item.items.filter((x) => x.done).length
   const muted = status === 'done' || status === 'skipped'
   const { members } = useMembers()
 
   const details: string[] = []
   if (status === 'done' && item.completedAt) {
     const by = item.completedBy ? ` by ${findMember(members, item.completedBy)?.name}` : ''
-    details.push(`Completed${by} · ${formatDate(item.due)}`)
+    details.push(`Completed${by} · ${formatDate(item.completedAt)}`)
   }
-  if (item.items.length > 0) details.push(`Checklist ${doneItems}/${item.items.length}`)
   if (item.notes) details.push(item.notes)
 
   return (
@@ -40,13 +42,13 @@ const ListRow: React.FC<RowProps> = ({ item, nowMs }) => {
             textDecoration: status === 'done' ? 'line-through' : 'none',
           }}
         >
-          {item.title}
+          {item.task?.title}
         </Typography>
-        <MemberAvatar id={item.assignee} />
+        <MemberAvatar id={item.assignedTo} />
         <Typography variant='body2' color='text.secondary'>
-          Due {formatDate(item.due)}
+          Due {formatDate(item.dueDate)}
         </Typography>
-        <PriorityLabel priority={item.priority} />
+        <PriorityLabel priority={item.task?.priority ?? ''} />
         <Typography variant='body2' sx={{ color: meta.color, fontWeight: 600, minWidth: 56, textAlign: 'right' }}>
           {meta.label}
         </Typography>
@@ -57,18 +59,30 @@ const ListRow: React.FC<RowProps> = ({ item, nowMs }) => {
           {details.join('  ·  ')}
         </Typography>
       )}
+
+      <CalendarItemsChecklist items={item.taskInstanceItems} />
+      <Heading>Actions</Heading>
+      <TaskInstanceActionBar
+        key={item.id}
+        taskInstance={item}
+        onComplete={handlers.onComplete}
+        skip={handlers.skip}
+        reopen={handlers.reopen}
+        reschedule={handlers.reschedule}
+        remind={handlers.remind}
+      />
     </Box>
   )
 }
 
-type SectionProps = {
+type SectionProps = TaskInstanceHandlers & {
   date: Date
-  items: CalendarItem[]
+  items: TaskInstanceDto[]
   isToday: boolean
   nowMs: number
 }
 
-const DaySection: React.FC<SectionProps> = ({ date, items, isToday, nowMs }) => {
+const DaySection: React.FC<SectionProps> = ({ date, items, isToday, nowMs, ...handlers }) => {
   const counts = calendarSummarize(items, nowMs)
 
   return (
@@ -97,21 +111,21 @@ const DaySection: React.FC<SectionProps> = ({ date, items, isToday, nowMs }) => 
       {items.map((item) => (
         <React.Fragment key={item.id}>
           <Divider />
-          <ListRow item={item} nowMs={nowMs} />
+          <ListRow item={item} nowMs={nowMs} {...handlers} />
         </React.Fragment>
       ))}
     </Paper>
   )
 }
 
-type Props = {
+type Props = TaskInstanceHandlers & {
   cursor: Cursor
-  byDay: Map<number, CalendarItem[]>
+  byDay: Map<number, TaskInstanceDto[]>
   todayMs: number
   nowMs: number
 }
 
-export const ListView: React.FC<Props> = ({ cursor, byDay, todayMs, nowMs }) => {
+export const ListView: React.FC<Props> = ({ cursor, byDay, todayMs, nowMs, ...handlers }) => {
   const days = [...byDay.keys()].sort((a, b) => a - b)
 
   if (days.length === 0) {
@@ -133,6 +147,7 @@ export const ListView: React.FC<Props> = ({ cursor, byDay, todayMs, nowMs }) => 
             items={byDay.get(day) ?? []}
             isToday={startOfDayMs(date) === todayMs}
             nowMs={nowMs}
+            {...handlers}
           />
         )
       })}

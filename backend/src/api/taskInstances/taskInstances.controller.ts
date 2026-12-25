@@ -114,14 +114,12 @@ export class TaskInstancesController {
 
   completeTaskInstance = async (req: AuthedRequest, _res: Response) => {
     const { id } = IdParamSchema.parse(req.params)
-    const { completeAllItems } = TaskInstanceCompleteSchema.parse(req.body ?? {})
+    const { completeAllItems, completedAt, completedBy } = TaskInstanceCompleteSchema.parse(req.body ?? {})
     const member = getMember(req, await this.membersService.readAllMembers())
-    const instance = await this.service.completeInstance(
-      id,
-      member.id,
-      { completeAllItems: completeAllItems ?? false },
-      getActorId(req),
-    )
+    const completedById = completedBy ? BigInt(completedBy) : member.id
+    const completionDate = completedAt ? new Date(completedAt) : new Date()
+    const options = { completeAllItems: completeAllItems ?? false }
+    const instance = await this.service.completeInstance(id, completedById, options, getActorId(req), completionDate)
     if (!instance) throw new NotFoundError(`Task instance not found for id ${id}`)
 
     return okResponse([toTaskInstanceDTO(instance)], { crud: { updatedRowsCount: 1 } })

@@ -4,6 +4,7 @@ import {
   PAGE_MAX_LIMIT,
   PAGE_MIN_DEFAULT,
   type PaginationQuery,
+  type TaskInstanceDto,
   type TaskInstanceQuery,
   type TaskInstancesQuery,
   type TaskQuery,
@@ -11,7 +12,7 @@ import {
 } from 'task-service-common'
 
 import { LEAD_TIME_REGEX } from '@/constants'
-import type { ActiveFilter, CalendarItem, CalSummary, Cursor, ItemStatus, RecurrenceFilter } from '@/types'
+import type { ActiveFilter, CalSummary, Cursor, ItemStatus, RecurrenceFilter } from '@/types'
 import type { FormErrors, MemberDtoWithColor } from '@/types'
 
 export const findMember = (members: MemberDtoWithColor[], id: string): MemberDto | null => {
@@ -192,14 +193,14 @@ export const describeRecurrence = (input: string | number): string => {
   return `Every ${days} days`
 }
 
-export const statusOf = (item: CalendarItem, nowMs: number): ItemStatus => {
-  if (item.rawStatus === 'completed') return 'done'
-  if (item.rawStatus === 'skipped') return 'skipped'
-  return +item.due < nowMs ? 'overdue' : 'pending'
+export const statusOf = (instance: TaskInstanceDto, nowMs: number): ItemStatus => {
+  if (instance.status === 'completed') return 'done'
+  if (instance.status === 'skipped') return 'skipped'
+  return +new Date(instance.dueDate) < nowMs ? 'overdue' : 'pending'
 }
 
-export const calendarSummarize = (items: CalendarItem[], nowMs: number): CalSummary => {
-  const s: CalSummary = { done: 0, overdue: 0, pending: 0, skipped: 0, total: items.length }
-  for (const item of items) s[statusOf(item, nowMs)] += 1
+export const calendarSummarize = (instances: TaskInstanceDto[], nowMs: number): CalSummary => {
+  const s: CalSummary = { done: 0, overdue: 0, pending: 0, skipped: 0, total: instances.length }
+  for (const instance of instances) s[statusOf(instance, nowMs)] += 1
   return s
 }

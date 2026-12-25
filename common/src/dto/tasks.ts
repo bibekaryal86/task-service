@@ -196,6 +196,7 @@ export const TaskInstanceCompleteSchema = z
   .object({
     completedBy: IdStringSchema.optional().nullable(), // defaults to the actor if not provided
     completeAllItems: z.boolean().optional().nullable(),
+    completedAt: z.iso.datetime().optional().nullable(), // defaults to today's date if not provided
   })
   .strict()
 export const TaskInstanceNotifySchema = z.object({ recipientMemberId: IdStringSchema.optional() }).strict()

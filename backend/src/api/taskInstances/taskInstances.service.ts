@@ -100,7 +100,7 @@ export class TaskInstancesService {
     completedBy: bigint,
     opts: { completeAllItems: boolean },
     actorId: number,
-    now = new Date(),
+    now: Date,
   ): Promise<TaskInstance | null> {
     return withActor(actorId, async (tx) => {
       const instance = await this.repo.lockOne(id, tx)

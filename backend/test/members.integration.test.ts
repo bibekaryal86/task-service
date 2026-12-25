@@ -386,7 +386,7 @@ describe('members HTTP integration', () => {
 
   describe('authentication', () => {
     it('keeps the health check public', async () => {
-      await request(app).get('/api/tests/ping').expect(200)
+      await request(app).get('/api/v1/tests/ping').expect(200)
     })
 
     it('requires a token for unknown routes under /api/v1 too', async () => {

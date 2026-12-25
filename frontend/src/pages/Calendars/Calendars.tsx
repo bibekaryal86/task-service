@@ -9,23 +9,26 @@ import {
   Container,
   IconButton,
   LinearProgress,
+  Snackbar,
   Stack,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
 } from '@mui/material'
 import React, { useMemo, useState } from 'react'
-import { type TaskInstanceDto } from 'task-service-common'
+import { type TaskInstanceDto, type TaskInstanceItemDtoClean, TaskInstanceStatusSchema } from 'task-service-common'
 
 import { DayDrawer } from './DayDrawer'
 import { ListView } from './ListView'
 import { MonthGrid } from './MonthGrid'
 
+import { useTaskInstanceActions } from '@/actions'
 import { EnumSelect, StatusDot } from '@/components'
 import { STATUS_META, STATUS_ORDER } from '@/constants'
 import { useMembers } from '@/contexts'
+import { ConfirmCompleteDialog } from '@/pages'
 import { useReadTaskInstances } from '@/queries'
-import type { CalendarItem, Cursor } from '@/types'
+import type { Cursor, Toast } from '@/types'
 import {
   calendarSummarize,
   currentMonth,
@@ -38,25 +41,10 @@ import {
 
 type View = 'calendar' | 'list'
 
-const toCalendarItem = (ti: TaskInstanceDto): CalendarItem => ({
-  id: ti.id,
-  title: ti.task?.title ?? 'Untitled task',
-  priority: (ti.task?.priority ?? 'low').toLowerCase(),
-  assignee: ti.assignedTo,
-  rawStatus: ti.status,
-  due: new Date(ti.dueDate),
-  completedAt: ti.completedAt ? new Date(ti.completedAt) : null,
-  completedBy: ti.completedBy ?? null,
-  notes: ti.notes ?? '',
-  items: [...(ti.taskInstanceItems ?? [])]
-    .sort((a, b) => a.position - b.position)
-    .map((x) => ({ id: x.id, title: x.title, done: x.isCompleted })),
-})
+const anchorDate = (item: TaskInstanceDto): Date => new Date(item.dueDate)
 
-const anchorDate = (item: CalendarItem): Date => item.due
-
-const groupByDay = (items: CalendarItem[], year: number, month: number): Map<number, CalendarItem[]> => {
-  const byDay = new Map<number, CalendarItem[]>()
+const groupByDay = (items: TaskInstanceDto[], year: number, month: number): Map<number, TaskInstanceDto[]> => {
+  const byDay = new Map<number, TaskInstanceDto[]>()
 
   for (const item of items) {
     const d = anchorDate(item)
@@ -66,7 +54,7 @@ const groupByDay = (items: CalendarItem[], year: number, month: number): Map<num
     else byDay.set(d.getDate(), [item])
   }
 
-  for (const list of byDay.values()) list.sort((a, b) => +a.due - +b.due)
+  for (const list of byDay.values()) list.sort((a, b) => +a.dueDate - +b.dueDate)
   return byDay
 }
 
@@ -76,18 +64,21 @@ export const Calendars: React.FC = () => {
   const [assignee, setAssignee] = useState('all')
   const [selected, setSelected] = useState<Date | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [toast, setToast] = useState<Toast | null>(null)
+  const [confirm, setConfirm] = useState<TaskInstanceDto | null>(null)
 
   const params = useMemo(() => monthParams(cursor.year, cursor.month), [cursor.year, cursor.month])
   const { data, isFetching, error } = useReadTaskInstances(params)
 
-  const { members } = useMembers()
+  const { members, me, getMember } = useMembers()
+  const actions = useTaskInstanceActions(setToast, me, (id) => getMember(id).member.name)
 
-  const items = useMemo(() => (data?.taskInstances ?? []).map(toCalendarItem), [data])
+  const items = useMemo(() => data?.taskInstances ?? [], [data])
 
   const byDay = useMemo(
     () =>
       groupByDay(
-        items.filter((i) => assignee === 'all' || i.assignee === assignee),
+        items.filter((i) => assignee === 'all' || i.assignedTo === assignee),
         cursor.year,
         cursor.month,
       ),
@@ -107,6 +98,12 @@ export const Calendars: React.FC = () => {
   const selectedItems = selected ? (byDay.get(selected.getDate()) ?? []) : []
 
   const goTo = (c: Cursor) => setCursor(c)
+
+  const tick = (t: TaskInstanceDto) => {
+    if (t.status === TaskInstanceStatusSchema.enum.completed) return actions.reopen(t)
+    if (t.taskInstanceItems.every((i) => i.isCompleted)) return actions.complete(t, false)
+    setConfirm(t)
+  }
 
   return (
     <Container maxWidth={false} sx={{ maxWidth: 980, py: 2 }}>
@@ -183,7 +180,26 @@ export const Calendars: React.FC = () => {
           }}
         />
       ) : (
-        <ListView cursor={cursor} byDay={byDay} todayMs={todayMs} nowMs={nowMs} />
+        <ListView
+          cursor={cursor}
+          byDay={byDay}
+          todayMs={todayMs}
+          nowMs={nowMs}
+          onComplete={tick}
+          skip={actions.skip}
+          reopen={actions.reopen}
+          reschedule={actions.reschedule}
+          remind={actions.remind}
+          assign={function (_taskInstance: TaskInstanceDto, _assignedTo: string): void {
+            throw new Error('Function not implemented.')
+          }}
+          saveNotes={function (_taskInstance: TaskInstanceDto, _notes: string): void {
+            throw new Error('Function not implemented.')
+          }}
+          onToggleItem={function (_taskInstance: TaskInstanceDto, _taskInstanceItem: TaskInstanceItemDtoClean): void {
+            throw new Error('Function not implemented.')
+          }}
+        />
       )}
 
       <Stack direction='row' sx={{ gap: 2, mt: 1.5, flexWrap: 'wrap' }}>
@@ -203,6 +219,49 @@ export const Calendars: React.FC = () => {
         items={selectedItems}
         nowMs={nowMs}
         onClose={() => setDrawerOpen(false)}
+        onComplete={tick}
+        skip={actions.skip}
+        reopen={actions.reopen}
+        reschedule={actions.reschedule}
+        remind={actions.remind}
+        assign={function (_taskInstance: TaskInstanceDto, _assignedTo: string): void {
+          throw new Error('Function not implemented.')
+        }}
+        saveNotes={function (_taskInstance: TaskInstanceDto, _notes: string): void {
+          throw new Error('Function not implemented.')
+        }}
+        onToggleItem={function (_taskInstance: TaskInstanceDto, _taskInstanceItem: TaskInstanceItemDtoClean): void {
+          throw new Error('Function not implemented.')
+        }}
+      />
+
+      <ConfirmCompleteDialog
+        taskInstance={confirm}
+        onCancel={() => setConfirm(null)}
+        onConfirm={(t) => {
+          setConfirm(null)
+          actions.complete(t, true)
+        }}
+      />
+
+      <Snackbar
+        open={!!toast}
+        autoHideDuration={5000}
+        onClose={(_, reason) => reason !== 'clickaway' && setToast(null)}
+        message={toast?.message}
+        action={
+          toast?.undo && (
+            <Button
+              size='small'
+              onClick={() => {
+                toast.undo?.()
+                setToast(null)
+              }}
+            >
+              Undo
+            </Button>
+          )
+        }
       />
     </Container>
   )

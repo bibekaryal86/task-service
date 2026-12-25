@@ -3,7 +3,7 @@ import React from 'react'
 import type { TaskDto } from 'task-service-common'
 
 import { MemberAvatar, PriorityLabel } from '@/components'
-import { capitalizeFirstLetter, describeRecurrence, formatDate } from '@/utils'
+import { capitalizeFirstLetter, describeRecurrence } from '@/utils'
 
 type Props = {
   task: TaskDto
@@ -38,10 +38,10 @@ export const TaskRow: React.FC<Props> = ({ task, onOpen }) => {
             <MemberAvatar id={task.assignedTo} />
           </Stack>
 
-          <Typography variant='body2' color='text.secondary'>
-            {formatDate(task.startDate)}
-            {task.endDate ? ` → ${capitalizeFirstLetter(formatDate(task.endDate))}` : ' →'}
-          </Typography>
+          {/*<Typography variant='body2' color='text.secondary'>*/}
+          {/*  {formatDate(task.startDate)}*/}
+          {/*  {task.endDate ? ` → ${capitalizeFirstLetter(formatDate(task.endDate))}` : ' →'}*/}
+          {/*</Typography>*/}
 
           {!task.isActive && <Chip size='small' label='Inactive' />}
         </Stack>

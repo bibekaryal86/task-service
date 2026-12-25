@@ -1,16 +1,126 @@
-# task-service
+# Task Service
 
+The Task Service project consists of three main modules: **backend**, **common**, and **frontend**. Each module has a specific responsibility and is maintained within its respective directory.
 
+## Project Modules
 
-**Deploy to GCP App Engine**
+### Backend
 
-0. Start from Step 4, 1-3 are included in 4 now
-1. `npm run gcp:clean`
-2. `npm run clean`
-3. `npm run build`
-4. `npm run gcp:prepare`
-5. `gcloud init`
-6. `gcloud app deploy gcp/backend/app-api.yaml`
-7. `gcloud app deploy gcp/backend/app-job.yaml`
-8. `gcloud app deploy gcp/frontend/app.yaml`
-9. `gcloud app deploy gcp/dispatch.yaml`
+- **Description:** Node.js API server consisting of separate `api` and `job` components.
+- **Dependencies:** Uses libraries such as Express, Axios, Mongoose, PG and other packages for API development, database operations, and integrations.
+
+### Frontend
+
+- **Description:** React Single Page Application (SPA) that provides the user interface.
+- **Dependencies:** Uses React, Material UI (MUI), Axios, and other frontend libraries to deliver a dynamic user experience.
+
+### Common
+
+- **Description:** Contains shared Data Transfer Objects (DTOs) used by both the frontend and backend modules.
+- **Dependencies:** Uses TypeScript and Zod to define and export shared DTOs, ensuring type safety and consistency across the application.
+
+## Getting Started
+
+### 1. Install Dependencies
+
+Install the project dependencies:
+
+```bash
+npm install
+```
+
+### 2. Start the Development Environment
+
+Start the backend, frontend, and worker services concurrently:
+
+```bash
+npm run dev
+```
+
+### 3. Build the Project
+
+Clean and build the common, backend, and frontend modules:
+
+```bash
+npm run build
+```
+
+### 4. Run Tests
+
+Execute the frontend and backend test suites:
+
+```bash
+npm run test
+```
+
+### 5. Lint and Format Code
+
+Check for linting issues and format the codebase:
+
+```bash
+npm run lint
+npm run prettier:write
+```
+
+### 6. Prepare for Deployment
+
+Prepare the project for deployment to Google Cloud Platform (GCP):
+
+```bash
+npm run gcp:prepare
+```
+
+### 6. Deployment to GCP
+
+Deploy to Google Cloud Platform (GCP):
+
+```bash
+gcloud init
+gcloud app deploy gcp/backend/app-api.yaml
+gcloud app deploy gcp/backend/app-job.yaml
+gcloud app deploy gcp/frontend/app.yaml
+gcloud app deploy gcp/dispatch.yaml
+```
+
+## Available Scripts
+
+| Script | Description |
+|---|---|
+| `npm run dev` | Starts the backend, frontend, and worker services concurrently. |
+| `npm run build` | Cleans and builds the common, backend, and frontend modules. |
+| `npm run clean` | Removes build outputs from the common, backend, and frontend modules. |
+| `npm run migrate:up` | Runs database migrations to update the database schema. |
+| `npm run test` | Executes frontend and backend tests. |
+| `npm run lint` | Checks the codebase for linting issues. |
+| `npm run type-check` | Performs TypeScript type checking. |
+| `npm run prettier:write` | Formats the codebase using Prettier. |
+| `npm run gcp:prepare` | Prepares the project for deployment to Google Cloud Platform. |
+
+## Development Tools
+
+The project uses the following tools to maintain code quality, consistency, and reliability:
+
+- **[Prettier](https://prettier.io/):** Automatically formats source code to maintain consistent styling.
+- **[ESLint](https://eslint.org/):** Identifies potential issues and enforces coding standards and best practices.
+- **[Vitest](https://vitest.dev/):** Provides the testing framework for frontend and backend tests.
+- **TypeScript:** Provides static type checking and improves maintainability across the shared codebase.
+
+## Project Structure
+
+The project is organized into the following main directories:
+
+```text
+/
+├── backend/
+│   ├── api/
+│   └── worker/
+├── frontend/
+└── common/
+```
+
+| Directory | Responsibility |
+|---|---|
+| `/backend` | Contains the Node.js API server and background worker components. |
+| `/frontend` | Contains the React Single Page Application (SPA). |
+| `/common` | Houses shared TypeScript DTOs and definitions used by the frontend and backend. |
+

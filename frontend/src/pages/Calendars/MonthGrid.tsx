@@ -1,14 +1,15 @@
 import { Box, ButtonBase, Stack, Typography } from '@mui/material'
 import React, { useMemo } from 'react'
+import type { TaskInstanceDto } from 'task-service-common'
 
 import { StatusDot } from '@/components'
 import { CALENDAR_WEEK_START, MAX_DOTS, MAX_TITLES, STATUS_META, WEEKDAYS } from '@/constants'
-import type { CalendarItem, Cursor, GridCell } from '@/types'
+import type { Cursor, GridCell } from '@/types'
 import { formatDayTitle, calendarSummarize, statusOf, startOfDayMs } from '@/utils'
 
 type CellProps = {
   cell: GridCell
-  items: CalendarItem[]
+  items: TaskInstanceDto[]
   isToday: boolean
   nowMs: number
   onSelect: (date: Date) => void
@@ -99,7 +100,7 @@ const DayCell: React.FC<CellProps> = ({ cell, items, isToday, nowMs, onSelect })
                   textDecoration: status === 'done' ? 'line-through' : 'none',
                 }}
               >
-                {item.title}
+                {item.task?.title}
               </Typography>
             </Stack>
           )
@@ -123,7 +124,7 @@ const DayCell: React.FC<CellProps> = ({ cell, items, isToday, nowMs, onSelect })
 
 type Props = {
   cursor: Cursor
-  byDay: Map<number, CalendarItem[]>
+  byDay: Map<number, TaskInstanceDto[]>
   todayMs: number
   nowMs: number
   onSelect: (date: Date) => void
