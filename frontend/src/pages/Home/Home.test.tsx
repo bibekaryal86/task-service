@@ -425,16 +425,28 @@ describe('the row menu', () => {
     expect((await screen.findAllByRole('menuitem')).map((entry) => entry.textContent)).toEqual(expected)
   })
 
-  it('offers only reschedule and details for a completed task', async () => {
+  it('offers only details for a completed task', async () => {
     const { user } = await openHome([instance('d1', 'Done Monday', at(9), { status: COMPLETED })])
     await unfold(user, 'done')
 
     await openMenu(user, 'Done Monday')
 
-    expect((await screen.findAllByRole('menuitem')).map((entry) => entry.textContent)).toEqual([
-      'Reschedule +1 day',
-      'Open details',
-    ])
+    expect((await screen.findAllByRole('menuitem')).map((entry) => entry.textContent)).toEqual(['Open details'])
+  })
+
+  it.each([
+    ['overdue', at(6), true],
+    ['due earlier today', at(11, 0), true],
+    ['due at the end of today', new Date(2026, 2, 11, 23, 59).toISOString(), true],
+    ['due at the start of tomorrow', at(12, 0), false],
+    ['due later this week', at(14), false],
+  ])('for a task %s, offers to reschedule by a day only when it applies', async (_name, dueDate, offered) => {
+    const { user } = await openHome([instance('b1', 'Bins', dueDate)])
+
+    await openMenu(user, 'Bins')
+    await screen.findByRole('menuitem', { name: 'Open details' })
+
+    expect(screen.queryByRole('menuitem', { name: 'Reschedule +1 day' }) !== null).toBe(offered)
   })
 
   it('skips a task, announces it, and removes it from the page', async () => {
@@ -449,15 +461,18 @@ describe('the row menu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
-  it('moves a task to tomorrow and says to when', async () => {
-    const { user, backend } = await openHome(pending())
+  it.each([
+    ['due today', 'today', at(11, 18)],
+    ['five days overdue', 'over', at(6, 18)],
+  ] as const)('moves a task %s to tomorrow, at the same time, and says to when', async (_name, from, dueDate) => {
+    const { user, backend } = await openHome([instance('b1', 'Bins', dueDate)])
     await openMenu(user, 'Bins')
 
     await user.click(await screen.findByRole('menuitem', { name: 'Reschedule +1 day' }))
 
     expect(await screen.findByText('Rescheduled to 2026-03-12 18:00')).toBeVisible()
     expect(backend.sent('PATCH', '/v1/task-instances/b1')[0].body).toEqual({ dueDate: at(12, 18) })
-    await expectCount('today', 0)
+    await expectCount(from, 0)
     await expectCount('next', 1)
   })
 
