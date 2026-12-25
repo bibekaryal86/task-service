@@ -27,7 +27,7 @@ import React, { useMemo, useState } from 'react'
 import { type MemberDto, TaskCreateSchema, type TaskDtoClean, TaskUpdateSchema } from 'task-service-common'
 import type { TaskDto } from 'task-service-common'
 
-import { NotificationConfigsEditor, NotificationConfigsView } from './NotificationConfigs.tsx'
+import { NotificationConfigsEditor, NotificationConfigsManager } from './NotificationConfigs.tsx'
 import { TaskForm } from './TaskForm'
 import { TaskItemsEditor, TaskItemsManager } from './TaskItems.tsx'
 
@@ -272,7 +272,7 @@ const EditForm: React.FC<Shared & { task: TaskDto }> = ({ task, taskAreas, actio
       <TaskItemsManager task={task} actions={actions} />
 
       <Heading>Reminders</Heading>
-      <NotificationConfigsView task={task} />
+      <NotificationConfigsManager task={task} actions={actions} />
 
       <Heading>Instances</Heading>
       <InstancesSection task={task} members={members} actions={actions} />

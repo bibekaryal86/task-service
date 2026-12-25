@@ -63,8 +63,8 @@ export const Home: React.FC = () => {
 
   const { members, me, getMember } = useMembers()
 
-  const [selectedScope, setScope] = useState<string | null>('all')
-  const scope = selectedScope ?? 'all'
+  const [selectedScope, setScope] = useState<string | null>(null)
+  const scope = selectedScope ?? (me || 'all')
 
   const [drawerId, setDrawerId] = useState<string | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)

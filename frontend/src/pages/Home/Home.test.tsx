@@ -159,6 +159,10 @@ const startBackend = (initial: Instance[], { detail = {} }: { detail?: Record<st
   return { instances, requests, sent }
 }
 
+/** The page opens on the user's own tasks, so tests about someone else's task have to widen it first. */
+const showEveryone = (user: { click: (element: Element) => Promise<void> }) =>
+  user.click(screen.getByRole('button', { name: 'Everyone' }))
+
 const openHome = async (
   instances: Instance[],
   {
@@ -313,8 +317,33 @@ describe('grouping', () => {
       instance('b1', 'Bobs', at(11, 10), { assignedTo: bob.id, originalAssignedTo: bob.id }),
     ]
 
-    it('shows everyone by default', async () => {
+    it("shows only the signed-in user's tasks by default", async () => {
       await openHome(mixed())
+
+      expect(titlesIn('today')).toEqual(['Mine'])
+      await expectCount('today', 1)
+      expect(screen.getByRole('button', { name: ada.name })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: 'Everyone' })).toHaveAttribute('aria-pressed', 'false')
+    })
+
+    it('falls back to everyone when the signed-in user is not a member', async () => {
+      startBackend(mixed())
+      server.use(
+        http.get(api('/v1/members'), () =>
+          HttpResponse.json({ data: [bob], metadata: { responsePageInfo: { page: 1, total: 1 } } }),
+        ),
+      )
+      renderApp('/home', { signedIn: true, permissions: ALL_PERMISSIONS })
+      await screen.findByRole('button', { name: bob.name })
+
+      expect(titlesIn('today')).toEqual(['Mine', 'Bobs'])
+      expect(screen.getByRole('button', { name: 'Everyone' })).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    it('can show everyone', async () => {
+      const { user } = await openHome(mixed())
+
+      await showEveryone(user)
 
       expect(titlesIn('today')).toEqual(['Mine', 'Bobs'])
       expect(screen.getByRole('button', { name: 'Everyone' })).toHaveAttribute('aria-pressed', 'true')
@@ -336,7 +365,7 @@ describe('grouping', () => {
       await user.click(screen.getByRole('button', { name: bob.name }))
       expect(titlesIn('today')).toEqual(['Bobs'])
 
-      await user.click(screen.getByRole('button', { name: 'Everyone' }))
+      await showEveryone(user)
       expect(titlesIn('today')).toEqual(['Mine', 'Bobs'])
     })
   })
@@ -423,8 +452,10 @@ describe('a task row', () => {
 
     it.each(cases)('is offered for %j only when it applies', async (_name, over, granted, offered) => {
       const { user } = await openHome([instance('x1', 'Task', at(9), over)], { permissions: granted })
+      await showEveryone(user)
       await unfold(user, 'done')
 
+      expect(row('Task')).toBeInTheDocument() // otherwise a missing button would prove nothing
       if (offered) expect(screen.getByRole('button', { name: 'Take over' })).toBeInTheDocument()
       else expect(screen.queryByRole('button', { name: 'Take over' })).not.toBeInTheDocument()
     })
@@ -433,6 +464,7 @@ describe('a task row', () => {
       const { user, backend } = await openHome([
         instance('b1', 'Bobs task', at(11), { assignedTo: bob.id, originalAssignedTo: bob.id }),
       ])
+      await showEveryone(user)
 
       await user.click(screen.getByRole('button', { name: 'Take over' }))
 
@@ -610,6 +642,7 @@ describe('the row menu', () => {
 
   it('sends a reminder to the assignee', async () => {
     const { user, backend } = await openHome([instance('b1', 'Bobs task', at(11), { assignedTo: bob.id })])
+    await showEveryone(user)
     await openMenu(user, 'Bobs task')
 
     await user.click(await screen.findByRole('menuitem', { name: 'Send reminder' }))

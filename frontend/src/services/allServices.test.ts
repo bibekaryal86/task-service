@@ -268,6 +268,20 @@ describe('tasksService', () => {
       method: 'DELETE',
       path: '/v1/tasks/t1/items/i9',
     },
+    {
+      name: 'createNotificationConfig',
+      call: () => tasksService.createNotificationConfig('t1', payload),
+      method: 'POST',
+      path: '/v1/tasks/t1/notification-configs',
+      body: payload,
+    },
+    {
+      name: 'updateNotificationConfig',
+      call: () => tasksService.updateNotificationConfig('t1', 'c9', payload),
+      method: 'PATCH',
+      path: '/v1/tasks/t1/notification-configs/c9',
+      body: payload,
+    },
   ])
 
   // Pins how array filters reach the backend. axios's default is bracket notation (taskArea[]=a&taskArea[]=b).

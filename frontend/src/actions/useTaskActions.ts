@@ -1,5 +1,7 @@
 import type {
+  NotificationConfigCreateRequest,
   TaskCreateRequest,
+  TaskDto,
   TaskInstanceCreateRequest,
   TaskItemCreateRequest,
   TaskItemUpdateRequest,
@@ -7,11 +9,13 @@ import type {
 } from 'task-service-common'
 
 import {
+  useCreateNotificationConfig,
   useCreateTask,
   useCreateTaskInstance,
   useCreateTaskItem,
   useDeleteTask,
   useDeleteTaskItem,
+  useUpdateNotificationConfig,
   useUpdateTask,
   useUpdateTaskItem,
 } from '@/queries'
@@ -26,6 +30,8 @@ export const useTaskActions = (notify: (message: string) => void) => {
   const updateItemM = useUpdateTaskItem()
   const deleteItemM = useDeleteTaskItem()
   const addInstanceM = useCreateTaskInstance()
+  const addReminderM = useCreateNotificationConfig()
+  const updateReminderM = useUpdateNotificationConfig()
 
   const fail = (e: Error) => notify(e.message)
 
@@ -86,6 +92,27 @@ export const useTaskActions = (notify: (message: string) => void) => {
       onError: fail,
     })
 
+  /** A removed reminder still exists, switched off. Adding the same one again switches it back on. */
+  const addReminder = (task: TaskDto, reminder: Omit<NotificationConfigCreateRequest, 'isActive'>) => {
+    const callbacks = { onSuccess: () => notify('Reminder added'), onError: fail }
+    const removed = task.notificationConfigs.find(
+      (c) => !c.isActive && c.leadTime === reminder.leadTime && c.sendTime === reminder.sendTime,
+    )
+
+    if (removed) {
+      updateReminderM.mutate({ taskId: task.id, configId: removed.id, request: { isActive: true } }, callbacks)
+    } else {
+      addReminderM.mutate({ taskId: task.id, request: { ...reminder, isActive: true } }, callbacks)
+    }
+  }
+
+  /** Switches the reminder off. The server refuses to delete one that was ever sent, because its logs refer to it. */
+  const removeReminder = (taskId: string, configId: string) =>
+    updateReminderM.mutate(
+      { taskId, configId, request: { isActive: false } },
+      { onSuccess: () => notify('Reminder removed'), onError: fail },
+    )
+
   return {
     createTask,
     updateTask,
@@ -94,11 +121,14 @@ export const useTaskActions = (notify: (message: string) => void) => {
     updateItem,
     deleteItem,
     addInstance,
+    addReminder,
+    removeReminder,
     pending: {
       create: createM.isPending,
       update: updateM.isPending,
       delete: deleteM.isPending,
       instance: addInstanceM.isPending,
+      reminder: addReminderM.isPending || updateReminderM.isPending,
     },
   }
 }

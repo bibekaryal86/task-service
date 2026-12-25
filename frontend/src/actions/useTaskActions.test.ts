@@ -1,4 +1,5 @@
 import { renderHook } from '@testing-library/react'
+import type { TaskDto } from 'task-service-common'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type TaskActions, useTaskActions } from './useTaskActions'
@@ -15,6 +16,8 @@ const m = vi.hoisted(() => {
     updateTaskItem: fake(),
     deleteTaskItem: fake(),
     createTaskInstance: fake(),
+    createConfig: fake(),
+    updateConfig: fake(),
   }
 })
 
@@ -26,6 +29,8 @@ vi.mock('@/queries', () => ({
   useUpdateTaskItem: () => m.updateTaskItem,
   useDeleteTaskItem: () => m.deleteTaskItem,
   useCreateTaskInstance: () => m.createTaskInstance,
+  useCreateNotificationConfig: () => m.createConfig,
+  useUpdateNotificationConfig: () => m.updateConfig,
 }))
 
 type Mutate = ReturnType<typeof vi.fn>
@@ -197,8 +202,60 @@ describe('item actions that only report errors', () => {
   })
 })
 
+describe('reminders', () => {
+  const reminder = { leadTime: '1 day', sendTime: '08:00:00' } as const
+  const taskWith = (...notificationConfigs: object[]) => ({ id: 't1', notificationConfigs }) as unknown as TaskDto
+
+  it.each([
+    ['there are none', taskWith()],
+    ['a removed one has another send time', taskWith({ id: 'c1', ...reminder, sendTime: '09:00:00', isActive: false })],
+    ['a removed one has another lead time', taskWith({ id: 'c1', ...reminder, leadTime: '2 days', isActive: false })],
+  ])('addReminder creates it when %s', (_name, task) => {
+    const { actions, notify } = setup()
+
+    actions.addReminder(task, reminder)
+
+    expect(variablesOf(m.createConfig.mutate)).toEqual({ taskId: 't1', request: { ...reminder, isActive: true } })
+    expect(m.updateConfig.mutate).not.toHaveBeenCalled()
+    succeed(m.createConfig.mutate)
+    expect(notify).toHaveBeenCalledExactlyOnceWith('Reminder added')
+  })
+
+  it('addReminder switches the same reminder back on when it was removed before', () => {
+    const { actions, notify } = setup()
+
+    actions.addReminder(taskWith({ id: 'c1', ...reminder, isActive: false }), reminder)
+
+    expect(variablesOf(m.updateConfig.mutate)).toEqual({ taskId: 't1', configId: 'c1', request: { isActive: true } })
+    expect(m.createConfig.mutate).not.toHaveBeenCalled()
+    succeed(m.updateConfig.mutate)
+    expect(notify).toHaveBeenCalledExactlyOnceWith('Reminder added')
+  })
+
+  it('removeReminder switches it off', () => {
+    const { actions, notify } = setup()
+
+    actions.removeReminder('t1', 'c1')
+
+    expect(variablesOf(m.updateConfig.mutate)).toEqual({ taskId: 't1', configId: 'c1', request: { isActive: false } })
+    succeed(m.updateConfig.mutate)
+    expect(notify).toHaveBeenCalledExactlyOnceWith('Reminder removed')
+  })
+
+  it('report the error message on failure', () => {
+    const { actions, notify } = setup()
+    actions.addReminder(taskWith(), reminder)
+    actions.removeReminder('t1', 'c1')
+
+    failWith(m.createConfig.mutate, 'Cannot add')
+    failWith(m.updateConfig.mutate, 'Cannot remove')
+
+    expect(notify.mock.calls).toEqual([['Cannot add'], ['Cannot remove']])
+  })
+})
+
 describe('pending flags', () => {
-  const allFalse = { create: false, update: false, delete: false, instance: false }
+  const allFalse = { create: false, update: false, delete: false, instance: false, reminder: false }
 
   it('are all false when nothing is running', () => {
     expect(setup().actions.pending).toEqual(allFalse)
@@ -209,6 +266,8 @@ describe('pending flags', () => {
     ['update', m.updateTask],
     ['delete', m.deleteTask],
     ['instance', m.createTaskInstance],
+    ['reminder', m.createConfig],
+    ['reminder', m.updateConfig],
   ] as const)('%s follows its own mutation only', (flag, mutation) => {
     mutation.isPending = true
 
