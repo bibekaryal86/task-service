@@ -124,3 +124,6 @@ The project is organized into the following main directories:
 | `/frontend` | Contains the React Single Page Application (SPA). |
 | `/common` | Houses shared TypeScript DTOs and definitions used by the frontend and backend. |
 
+### If running tests has issues:
+
+source ~/.nvm/nvm.sh && nvm use 24 && npm run test:frontend -- Home.test.tsx 2>&1

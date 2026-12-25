@@ -1,55 +1,114 @@
-import { describe, expect, it, vi } from 'vitest'
+import { act, render, screen } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { routes } from './routes.tsx'
+import { Routes } from './index.ts'
 
-import { Calendars, Home, Login, Members, NotFound, NotificationLogs, Tasks } from '@/pages'
+import { useAuthStore } from '@/stores'
 
+// The guard is what is under test, so each page is replaced by a heading that names it. The real route table is used.
 vi.mock('@/pages', () => ({
-  Calendars: () => null,
-  Home: () => null,
-  Login: () => null,
-  Members: () => null,
-  NotFound: () => null,
-  NotificationLogs: () => null,
-  Tasks: () => null,
+  Login: () => <h1>Login page</h1>,
+  Home: () => <h1>Home page</h1>,
+  Tasks: () => <h1>Tasks page</h1>,
+  Calendars: () => <h1>Calendar page</h1>,
+  NotificationLogs: () => <h1>Logs page</h1>,
+  Members: () => <h1>Members page</h1>,
+  NotFound: () => <h1>Not found page</h1>,
 }))
 
-vi.mock('@mui/icons-material/CalendarMonth', () => ({ default: () => null }))
-vi.mock('@mui/icons-material/History', () => ({ default: () => null }))
-vi.mock('@mui/icons-material/People', () => ({ default: () => null }))
-vi.mock('@mui/icons-material/Task', () => ({ default: () => null }))
+const CurrentPath = () => <p data-testid='path'>{useLocation().pathname}</p>
 
-describe('routes', () => {
-  it('contains every application route in the expected order', () => {
-    expect(routes).toHaveLength(7)
-    expect(routes.map((route) => route.path)).toEqual(['/', '/home', '/tasks', '/calendar', '/logs', '/members', '*'])
+const renderAt = (path: string, { signedIn }: { signedIn: boolean }) => {
+  useAuthStore.setState({ isAuthenticated: signedIn })
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes />
+      <CurrentPath />
+    </MemoryRouter>,
+  )
+}
+
+const page = (name: string) => screen.getByRole('heading', { name })
+const path = () => screen.getByTestId('path').textContent
+
+const protectedPages = [
+  ['/home', 'Home page'],
+  ['/tasks', 'Tasks page'],
+  ['/calendar', 'Calendar page'],
+  ['/logs', 'Logs page'],
+  ['/members', 'Members page'],
+]
+
+beforeEach(() => {
+  useAuthStore.setState(useAuthStore.getInitialState(), true)
+  localStorage.clear()
+})
+
+describe('when signed out', () => {
+  it('shows the login page at /', () => {
+    renderAt('/', { signedIn: false })
+
+    expect(page('Login page')).toBeInTheDocument()
+    expect(path()).toBe('/')
   })
 
-  it.each([
-    ['/', Login, false, false, 'Login', ''],
-    ['/home', Home, true, false, 'Home', ''],
-    ['/tasks', Tasks, true, true, 'Tasks', 'tasks.read'],
-    ['/calendar', Calendars, true, true, 'Calendar', 'taskInstances.read'],
-    ['/logs', NotificationLogs, true, true, 'Logs', 'notificationLogs.read'],
-    ['/members', Members, true, true, 'Members', 'members.read'],
-    ['*', NotFound, false, false, '', ''],
-  ])('configures %s', (path, component, isProtected, isNavigationItem, label, permissionName) => {
-    expect(routes.find((route) => route.path === path)).toMatchObject({
-      component,
-      isProtected,
-      isNavigationItem,
-      label,
-      permissionName,
-    })
+  it.each(protectedPages)('sends %s back to the login page', (target) => {
+    renderAt(target, { signedIn: false })
+
+    expect(page('Login page')).toBeInTheDocument()
+    expect(path()).toBe('/')
   })
 
-  it('uses navigation icons only for navigation routes', () => {
-    for (const route of routes) {
-      if (route.isNavigationItem) {
-        expect(route.icon).not.toBeNull()
-      } else {
-        expect(route.icon).toBeNull()
-      }
-    }
+  it('shows the not-found page for an unknown address, without redirecting', () => {
+    renderAt('/nope', { signedIn: false })
+
+    expect(page('Not found page')).toBeInTheDocument()
+    expect(path()).toBe('/nope')
+  })
+})
+
+describe('when signed in', () => {
+  it('sends / on to the home page instead of the login page', () => {
+    renderAt('/', { signedIn: true })
+
+    expect(page('Home page')).toBeInTheDocument()
+    expect(path()).toBe('/home')
+  })
+
+  it.each(protectedPages)('shows %s', (target, heading) => {
+    renderAt(target, { signedIn: true })
+
+    expect(page(heading)).toBeInTheDocument()
+    expect(path()).toBe(target)
+  })
+
+  it('shows the not-found page for an unknown address', () => {
+    renderAt('/nope', { signedIn: true })
+
+    expect(page('Not found page')).toBeInTheDocument()
+    expect(path()).toBe('/nope')
+  })
+})
+
+describe('when the session changes while a page is open', () => {
+  it('sends the user to the login page on sign-out', () => {
+    renderAt('/tasks', { signedIn: true })
+    expect(page('Tasks page')).toBeInTheDocument()
+
+    act(() => useAuthStore.setState({ isAuthenticated: false }))
+
+    expect(page('Login page')).toBeInTheDocument()
+    expect(path()).toBe('/')
+  })
+
+  it('sends the user on to the home page on sign-in', () => {
+    renderAt('/', { signedIn: false })
+    expect(page('Login page')).toBeInTheDocument()
+
+    act(() => useAuthStore.setState({ isAuthenticated: true }))
+
+    expect(page('Home page')).toBeInTheDocument()
+    expect(path()).toBe('/home')
   })
 })

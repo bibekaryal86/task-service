@@ -42,7 +42,10 @@ export const useTaskInstanceActions = (notify: (toast: Toast) => void, me: strin
   const reschedule = (t: TaskInstanceDto) => {
     updateM.mutate(
       { id: t.id, request: { dueDate: toIsoDate(t.dueDate) } },
-      { onSuccess: () => notify({ message: `Rescheduled to ${formatDate(t.dueDate)}` }), onError: fail },
+      {
+        onSuccess: () => notify({ message: `Rescheduled to ${formatDate(t.dueDate, undefined, true)}` }),
+        onError: fail,
+      },
     )
   }
 

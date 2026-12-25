@@ -29,6 +29,11 @@ export const RowMenu: React.FC<RowMenuProps> = ({ target, onClose, onSkip, onRes
     onClose()
     fn()
   }
+  const rescheduleTomorrow = (task: TaskInstanceDto) => {
+    const dueDate = new Date(task.dueDate)
+    dueDate.setDate(dueDate.getDate() + 1)
+    onReschedule({ ...task, dueDate: dueDate.toISOString() })
+  }
 
   const canComplete = useHasPermission(permissions.taskInstances.complete)
   const canUpdate = useHasPermission(permissions.taskInstances.update)
@@ -40,7 +45,7 @@ export const RowMenu: React.FC<RowMenuProps> = ({ target, onClose, onSkip, onRes
         <MenuItem onClick={run(() => onSkip(taskInstance))}>Skip</MenuItem>
       )}
       {taskInstance && canUpdate && (
-        <MenuItem onClick={run(() => onReschedule(taskInstance))}>Reschedule +1 day</MenuItem>
+        <MenuItem onClick={run(() => rescheduleTomorrow(taskInstance))}>Reschedule +1 day</MenuItem>
       )}
       {taskInstance && canNotify && taskInstance.status === TaskInstanceStatusSchema.enum.pending && (
         <MenuItem onClick={run(() => onRemind(taskInstance))}>Send reminder</MenuItem>

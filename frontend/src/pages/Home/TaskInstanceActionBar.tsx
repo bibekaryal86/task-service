@@ -82,7 +82,7 @@ export const TaskInstanceActionBar: React.FC<Props> = ({
             </Button>
           ))}
 
-        {canUpdate && isPending && (
+        {canUpdate && (
           <Button size='small' variant='outlined' color='inherit' onClick={(e) => openDatePicker(e, 'reschedule')}>
             Reschedule
           </Button>

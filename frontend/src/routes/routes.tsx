@@ -3,8 +3,10 @@ import HistoryIcon from '@mui/icons-material/History'
 import PeopleIcon from '@mui/icons-material/People'
 import TaskIcon from '@mui/icons-material/Task'
 import React from 'react'
+import { Navigate, Route, Routes as RouterRoutes } from 'react-router-dom'
 
 import { Home, Login, Members, NotFound, Calendars, NotificationLogs, Tasks } from '@/pages'
+import { useAuthStore } from '@/stores'
 
 interface RouteConfig {
   path: string
@@ -81,3 +83,23 @@ export const routes: RouteConfig[] = [
     permissionName: '',
   },
 ]
+
+export const Routes: React.FC = () => {
+  const { isAuthenticated } = useAuthStore()
+
+  return (
+    <RouterRoutes>
+      {routes.map(({ path, component: Component, isProtected }) => {
+        if (isProtected && !isAuthenticated) {
+          return <Route key={path} path={path} element={<Navigate to='/' replace />} />
+        }
+
+        if (path === '/' && isAuthenticated) {
+          return <Route key={path} path={path} element={<Navigate to='/home' replace />} />
+        }
+
+        return <Route key={path} path={path} element={<Component />} />
+      })}
+    </RouterRoutes>
+  )
+}

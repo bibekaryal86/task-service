@@ -41,6 +41,7 @@ export const Login: React.FC = () => {
   })
 
   const [loading, setLoading] = useState(false)
+  const [validationError, setValidationError] = useState('')
   const [showValidationMessage, setShowValidationMessage] = useState(() => {
     const searchParams = new URLSearchParams(location.search)
     const isValidated = searchParams.get('is_validated')
@@ -61,6 +62,7 @@ export const Login: React.FC = () => {
   }
 
   const handleResetChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setValidationError('')
     const { name, value } = e.target
     setResetFormData((prev) => ({
       ...prev,
@@ -76,10 +78,10 @@ export const Login: React.FC = () => {
       try {
         const response = await authService.login(loginFormData.email, loginFormData.password)
         login(response)
-        showAlert('success', 'Login successful!')
         await navigate('/home')
-        // } catch (error) {
-        // console.error(error)
+        showAlert('success', 'Login successful!')
+      } catch {
+        // API helpers display the backend or fallback error message.
       } finally {
         setLoading(false)
       }
@@ -93,12 +95,12 @@ export const Login: React.FC = () => {
 
     if (mode === 'reset_exit') {
       if (resetFormData.newPassword !== resetFormData.confirmPassword) {
-        showAlert('error', 'Passwords do not match.')
+        setValidationError('Passwords do not match.')
         return
       }
 
       if (resetFormData.newPassword.length < 8) {
-        showAlert('error', 'Password must be at least 8 characters long.')
+        setValidationError('Password must be at least 8 characters long.')
         return
       }
     }
@@ -120,7 +122,10 @@ export const Login: React.FC = () => {
           newPassword: '',
           confirmPassword: '',
         })
+        setShowResetMessage('')
         setMode('login')
+      } catch {
+        // API helpers display the backend or fallback error message.
       } finally {
         setLoading(false)
       }
@@ -130,12 +135,14 @@ export const Login: React.FC = () => {
   }
 
   const handleSwitchToLogin = () => {
+    setValidationError('')
     setShowValidationMessage('')
     setShowResetMessage('')
     setMode('login')
   }
 
   const handleSwitchToReset = () => {
+    setValidationError('')
     setMode('reset_init')
   }
 
@@ -227,6 +234,11 @@ export const Login: React.FC = () => {
                 ? 'Your account reset process has started. Please continue to reset your password'
                 : 'Your account could not be reset. Please try again.'}
             </Typography>
+          </Alert>
+        )}
+        {validationError && (
+          <Alert severity='error' sx={{ width: '100%', mb: 2 }}>
+            {validationError}
           </Alert>
         )}
 
