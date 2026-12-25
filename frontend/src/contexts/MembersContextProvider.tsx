@@ -14,7 +14,8 @@ const colorFor = (id: string): string => {
 }
 
 export const MembersContextProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { data, isLoading, error } = useReadMembers()
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const { data, isLoading, error } = useReadMembers(isAuthenticated)
   const email = useAuthStore((s) => s.authToken?.profile.email ?? '')
 
   const value = useMemo<MembersContextValue>(() => {

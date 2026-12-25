@@ -10,7 +10,7 @@ import { MEMBER_PALETTE, UNKNOWN_COLOR, unknownMember } from '@/constants'
 // The provider's two inputs are mocked: the members query and the signed-in user from the auth store.
 const mocks = vi.hoisted(() => ({
   useReadMembers: vi.fn(),
-  authState: { authToken: null as { profile: { email: string } } | null },
+  authState: { authToken: null as { profile: { email: string } } | null, isAuthenticated: false },
 }))
 
 vi.mock('@/queries', () => ({ useReadMembers: mocks.useReadMembers }))
@@ -48,10 +48,19 @@ const colorOf = (members: TestMember[], id: string) => {
 beforeEach(() => {
   vi.resetAllMocks()
   mocks.authState.authToken = null
+  mocks.authState.isAuthenticated = false
   mocks.useReadMembers.mockReturnValue(queryResult(undefined))
 })
 
 describe('MembersContextProvider', () => {
+  it.each([true, false])('loads the members only for a signed-in user (signed in: %s)', (isAuthenticated) => {
+    mocks.authState.isAuthenticated = isAuthenticated
+
+    renderMembers()
+
+    expect(mocks.useReadMembers).toHaveBeenLastCalledWith(isAuthenticated)
+  })
+
   describe('members', () => {
     it('wraps each member with a color, preserving order and the member objects', () => {
       const [ada, bob] = [member('m1'), member('m2')]

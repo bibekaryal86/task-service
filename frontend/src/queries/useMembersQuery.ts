@@ -45,9 +45,10 @@ export const useCreateMember = () => {
   })
 }
 
-export const useReadMembers = () =>
+export const useReadMembers = (enabled = true) =>
   useQuery({
     ...membersReadQueries.list(),
+    enabled,
     select: (members) => ({ members }),
   })
 

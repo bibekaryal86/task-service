@@ -251,10 +251,8 @@ describe('global spinner', () => {
   })
 })
 
-// Visiting the login page while signed out currently asks for the members list, which needs a session. The server
-// answers 401, the client tries to refresh a session that does not exist, and the visitor is greeted by a red
-// "Unauthorized - Please login again" toast. These pass while that is the case. If you only load members for signed-in
-// users, they start failing. Then change it.fails to it.
+// The members list needs a session. Asking for it on the login page would be answered with 401 and greet the visitor
+// with a red "Unauthorized - Please login again" toast.
 describe('a signed-out visitor', () => {
   const backendThatRequiresASession = () => {
     const calls = { members: 0, refresh: 0 }
@@ -273,7 +271,7 @@ describe('a signed-out visitor', () => {
     return calls
   }
 
-  it.fails('is not shown an "Unauthorized" error on arriving at the login page', async () => {
+  it('is not shown an "Unauthorized" error on arriving at the login page', async () => {
     backendThatRequiresASession()
     renderApp('/')
     await screen.findByRole('heading', { name: 'Sign In' })
@@ -283,7 +281,7 @@ describe('a signed-out visitor', () => {
     expect(screen.queryByText('Unauthorized - Please login again')).not.toBeInTheDocument()
   })
 
-  it.fails('does not cause any requests that need a session', async () => {
+  it('does not cause any requests that need a session', async () => {
     const calls = backendThatRequiresASession()
     renderApp('/')
     await screen.findByRole('heading', { name: 'Sign In' })
@@ -291,5 +289,24 @@ describe('a signed-out visitor', () => {
     await sleep(300)
 
     expect(calls).toEqual({ members: 0, refresh: 0 })
+  })
+
+  it('gets the members loaded once signed in', async () => {
+    let requests = 0
+    server.use(
+      http.get(MEMBERS, () => {
+        requests += 1
+        return HttpResponse.json(membersResponse([ada]))
+      }),
+    )
+    renderApp('/')
+    await screen.findByRole('heading', { name: 'Sign In' })
+    expect(requests).toBe(0)
+
+    act(() => {
+      useAuthStore.setState({ isAuthenticated: true })
+    })
+
+    await waitFor(() => expect(requests).toBe(1))
   })
 })
