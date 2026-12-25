@@ -166,7 +166,7 @@ const openHome = async (
     detail,
   }: { permissions?: string[]; detail?: Record<string, Partial<Instance>> } = {},
 ) => {
-  const backend = startBackend(instances, { detail })
+  const backend = startBackend(instances, detail === undefined ? {} : { detail })
   const rendered = renderApp('/home', { signedIn: true, permissions: granted })
   await screen.findByRole('heading', { name: 'Home' })
   await screen.findByRole('button', { name: bob.name }) // the members have loaded
