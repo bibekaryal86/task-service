@@ -53,8 +53,8 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'lcov'],
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/tests/**', 'src/**/*.fixtures.ts', 'src/**/*.d.ts', 'src/main.tsx'],
-      thresholds: { lines: 70, functions: 70, branches: 70, statements: 70 },
+      exclude: ['src/tests/**', 'src/**/*.d.ts', 'src/main.tsx'],
+      thresholds: { lines: 90, functions: 90, branches: 90, statements: 90 },
     },
   },
 })
