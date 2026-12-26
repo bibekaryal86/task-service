@@ -167,10 +167,10 @@ describe('filters', () => {
     await waitFor(() => expect(shown()).toEqual(['Boiler']))
   })
 
-  it('narrows the list to the chosen task areas', async () => {
+  it('narrows the list to tasks in any of the chosen areas', async () => {
     const { user, backend } = await openTasks(
       [
-        task('t1', 'Bins', { taskArea: ['Outside', 'Garage'] }),
+        task('t1', 'Bins', { taskArea: ['Outside'] }),
         task('t2', 'Boiler', { taskArea: ['Garage'] }),
         task('t3', 'Attic'),
       ],
@@ -183,10 +183,10 @@ describe('filters', () => {
     }
 
     await pickArea('Garage')
-    await waitFor(() => expect(shown()).toEqual(['Bins', 'Boiler']))
+    await waitFor(() => expect(shown()).toEqual(['Boiler']))
 
     await pickArea('Outside')
-    await waitFor(() => expect(shown()).toEqual(['Bins']))
+    await waitFor(() => expect(shown()).toEqual(['Bins', 'Boiler']))
     expect(lastSearch(backend).getAll('taskArea')).toEqual(['Garage', 'Outside'])
   })
 

@@ -16,6 +16,8 @@ export default defineConfig([
     '**/dist/**',
     '**/node_modules/**',
     '**/coverage/**',
+    'frontend/test-results/**',
+    'frontend/playwright-report/**',
     'vitest.base.ts',
     'frontend/.vite',
     'frontend/vite.config.ts',

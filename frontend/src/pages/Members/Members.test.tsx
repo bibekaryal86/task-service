@@ -248,8 +248,8 @@ describe('creating a member', () => {
 
     await refill(user, 'Email', grace.email)
     await click(user, 'Create Member')
-    expect(await screen.findByText('Successfully Created Member...')).toBeVisible()
     await expectClosed()
+    await waitFor(() => expect(names()).toContain('GRACE HOPPER'))
   })
 
   it('cannot be sent twice or closed while it is being saved', async () => {

@@ -155,13 +155,14 @@ export const startBackend = (initial: Task[], { taskAreas = [] }: { taskAreas?: 
   }
   const matches = (t: Task, search: URLSearchParams) => {
     const [active, recurrence] = [search.get('active'), search.get('recurrence')]
+    const areas = search.getAll('taskArea')
     return (
       (!active || active === 'all' || t.isActive === (active === 'active')) &&
       (!recurrence || recurrence === 'all' || t.recurrence > 0 === (recurrence === 'recurring')) &&
       [null, 'all', t.assignedTo].includes(search.get('assignedTo')) &&
       t.title.toLowerCase().includes((search.get('title') ?? '').toLowerCase()) &&
       // As in the real server, areas are read from repeated `taskArea` parameters, and other spellings are ignored
-      search.getAll('taskArea').every((area) => t.taskArea.includes(area))
+      (areas.length === 0 || areas.some((area) => t.taskArea.includes(area)))
     )
   }
 
