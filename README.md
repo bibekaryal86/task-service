@@ -1,78 +1,312 @@
 # Task Service
 
-The Task Service project consists of three main modules: **backend**, **common**, and **frontend**. Each module has a specific responsibility and is maintained within its respective directory.
+A web app for planning recurring tasks and chores and sharing them between members. Each task repeats on its own
+schedule, can have a checklist, and can send email reminders before it is due.
 
-## Project Modules
+- **[Overview](#overview)**
+- **[Getting started](#getting-started)**
+- **[Configuration](#configuration)**
+- **[How it works](#how-it-works)**
+- **[API](#api)**
+- **[Scheduled jobs](#scheduled-jobs)**
+- **[Database](#database)**
+- **[Testing](#testing)**
+- **[GitHub workflows](#github-workflows)**
+- **[Deployment](#deployment)**
+- **[Scripts](#scripts)**
 
-### Backend
+## Overview
 
-- **Description:** Node.js API server consisting of separate `api` and `job` components.
-- **Dependencies:** Uses libraries such as Express, Axios, Mongoose, PG and other packages for API development, database operations, and integrations.
+This is an npm workspaces monorepo. It runs as three processes that share one PostgreSQL database and one set of types:
 
-### Frontend
+| Part | What it is | Local port |
+|---|---|---|
+| Frontend (`frontend/`) | React single page app | 7301 |
+| API (`backend/src/server.ts`) | Express REST API, also forwards sign-in requests to the auth service | 7401 |
+| Worker (`backend/src/worker.ts`) | Runs the [scheduled jobs](#scheduled-jobs), with a small status API | 7402 |
+| Common (`common/`) | Zod schemas, DTO types and permission names used by all of the above | |
 
-- **Description:** React Single Page Application (SPA) that provides the user interface.
-- **Dependencies:** Uses React, Material UI (MUI), Axios, and other frontend libraries to deliver a dynamic user experience.
+```mermaid
+flowchart LR
+  Browser -->|"/api"| API
+  Browser -->|"/auth/api"| API
+  API -->|"proxy, validate tokens"| Auth["Auth service (external)"]
+  API --> DB[(PostgreSQL)]
+  Worker --> DB
+  API -->|"manual reminders"| Email["Notification service (external)"]
+  Worker -->|"automatic reminders"| Email
+```
 
-### Common
+**Main libraries**
 
-- **Description:** Contains shared Data Transfer Objects (DTOs) used by both the frontend and backend modules.
-- **Dependencies:** Uses TypeScript and Zod to define and export shared DTOs, ensuring type safety and consistency across the application.
+- **Backend:** Express 5, Drizzle ORM, node-pg-migrate, node-cron, Luxon, Pino
+- **Frontend:** React 19, MUI 9, TanStack Query, Zustand, React Router, Vite
+- **Both:** TypeScript, Zod, Axios
 
-## Getting Started
+**Pages**
 
-### 1. Install Dependencies
+| Path | Page |
+|---|---|
+| `/` | Sign in |
+| `/home` | What is overdue, due today, due in the next 7 days, and done this week |
+| `/tasks` | All tasks, with filters; create and edit them here |
+| `/calendar` | A month of task instances, as a calendar or a list |
+| `/logs` | Notification logs (work in progress) |
+| `/members` | The people tasks can be assigned to |
 
-Install the project dependencies:
+**Where things are**
+
+```text
+backend/
+├── migrations/          SQL migrations
+├── src/
+│   ├── api/             One folder per resource: router, controller, service, repository, mapper
+│   ├── domain/          Rules that span resources, such as creating the next instance of a task
+│   ├── notifications/   When reminders are due, and sending them
+│   ├── workers/         Job schedule, runner and the jobs themselves
+│   ├── middleware/      Authentication, auth proxy, logging, errors
+│   └── config/          Environment variables, caches
+└── test/                Integration tests, and the server for the browser tests (test/e2e)
+common/src/dto/          Schemas and types shared by backend and frontend
+frontend/
+├── src/
+│   ├── pages/           One folder per page, with its tests
+│   ├── queries/         TanStack Query hooks
+│   ├── services/        API calls
+│   ├── actions/         What users can do with a task, including messages and undo
+│   └── stores/          Zustand stores: session, theme, alerts and so on
+└── tests/e2e/           Browser tests (Playwright)
+gcp/                     App Engine configuration
+```
+
+## Getting started
+
+You need:
+
+- Node.js 24
+- A PostgreSQL database in which the `citext` extension can be created
+- Access to the auth service, with an app ID and an account to sign in with
+
+**1. Install.** This also builds `common`, which the other two depend on.
 
 ```bash
 npm install
 ```
 
-### 2. Start the Development Environment
+**2. Configure.** Copy the examples and fill them in, see [Configuration](#configuration).
 
-Start the backend, frontend, and worker services concurrently:
+```bash
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+```
+
+**3. Create the tables** in the sandbox database. The schema in `PGSCHEMA_SANDBOX` must already exist.
+
+```bash
+npm run migrate:up
+```
+
+**4. Start** the frontend, API and worker, then open <http://localhost:7301>.
 
 ```bash
 npm run dev
 ```
 
-### 3. Build the Project
+Good to know:
 
-Clean and build the common, backend, and frontend modules:
+- `npm run dev` includes the worker, so the jobs run against your sandbox database. Use `npm run dev:lite` to leave it out.
+- Emails are never sent in development. They are only written to the log.
+- After changing anything in `common/src`, run `npm run build:common`, or keep `npm run dev:common` running.
+- To be assigned tasks, you need a member with the same email address as your account.
+
+## Configuration
+
+Settings are checked at startup by `backend/src/config/env.ts`. If something is missing or invalid, the process prints what is wrong
+and stops. Never commit real values.
+
+**`backend/.env`**
+
+| Variable | Description |
+|---|---|
+| `PORT1`, `PORT2` | Ports of the API (7401) and the worker (7402). App Engine's own `PORT` wins over both. |
+| `AUTH_API_BASE_URL` | URL of the auth service |
+| `AUTHSVC_BASIC_USER`, `AUTHSVC_BASIC_PWD` | Credentials for reading the user list from the auth service |
+| `AUTH_CACHE_TTL_MS` | How long a validated token is remembered. Default 30000. |
+| `VITE_TSKSVC_APPID` | ID of this app in the auth service. Must be the same as in the frontend. |
+| `NOTIFICATION_API_URL` | URL of the notification (email) service |
+| `NOTIFICATIONSVCSVC_BASIC_USER`, `NOTIFICATIONSVCSVC_BASIC_PWD` | Its credentials |
+| `NOTIFICATIONS_ENABLED` | `false` logs emails instead of sending them. Default `true`, but only production ever sends. |
+| `EMAIL_FROM_NAME` | Sender name. Default `Task Service`. |
+| `CORS_ORIGINS`, `CORS_HEADERS`, `CORS_METHODS` | Comma-separated lists of what browsers may use |
+| `LOG_LEVEL` | Default `info` |
+| `LOG_DIR` | Optional folder for log files, in development only |
+| `LOG_BODY` | `true` also logs request and response bodies. Default `false`. |
+| `JOBS_BASIC_USER`, `JOBS_BASIC_PASSWORD` | Credentials for the worker's status API |
+| `JOBS_HEADER_NAME`, `JOBS_HEADER_VALUE` | A header that the status API requires as well |
+| `AUDIT_DATA_TO_KEEP_DAYS` | Older audit and notification logs are deleted by the `cleanup` job |
+| `PG*_SANDBOX`, `PG*_PROD` | Database connection for each environment: `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`, `PGSCHEMA`, and optional pool settings and `PGSSL` |
+
+`NODE_ENV` decides which database is used: `sandbox` (set by `npm run dev`) or `production` (set in `gcp/backend/*.yaml`).
+
+**`frontend/.env`**
+
+| Variable | Description |
+|---|---|
+| `VITE_TSKSVC_APPID` | ID of this app in the auth service. Built into the app, so set it before building. |
+
+## How it works
+
+### Tasks and instances
+
+A **task** is the plan: what to do, who does it, and how often. An **instance** is one occurrence of it, with a due date and a status:
+`pending`, `completed` or `skipped`.
+
+- `recurrence` is the number of days between occurrences, from 0 (once) to 365.
+- A task has one upcoming instance at a time. The first is due on the start date and is created together with the task.
+- After an instance is completed, `generate-instances` creates the next one, due `recurrence` days after the
+  **completion** date, not after the old due date. Nothing is created after the task's end date.
+- **Known limitation:** after an instance is skipped, no next one is created. The task continues only once that instance is reopened
+  and completed.
+- Each instance gets its own copy of the task's checklist. It can only be completed when every item is done, or when the user
+  chooses to complete the items along with it.
+- Changing a task's dates or recurrence replaces the instances that are not completed. Completed ones are kept.
+
+### Reminders
+
+Each task can have several reminders. A lead time of less than a day counts back from the exact due time. A lead time in days goes out at
+the reminder's send time, in the recipient's timezone.
+
+- Failed emails are retried after 5 minutes, 15 minutes, 1 hour and 4 hours, up to 5 attempts in total.
+- A reminder that is more than 24 hours late and was never tried is not sent.
+- Reminders can also be sent by hand, at most once per 10 minutes for the same instance and recipient.
+- They go to the member's notification email if there is one, otherwise to their normal email.
+
+### Sign-in and permissions
+
+The auth service owns accounts, passwords, roles and permissions. The browser reaches it through the API, which forwards `/auth/api/*`
+(`backend/src/middleware/proxy.ts`). Every other request carries a bearer token, which the API validates with the auth service.
+
+Each endpoint requires a permission from `common/src/dto/permissions.ts`, such as `TASKSVC_TASK_READ`. The frontend uses the same names to
+hide what a user may not do. Superusers can do everything.
+
+Accounts and members are separate records. They are matched by email address.
+
+## API
+
+All endpoints are under `/api/v1` and need a bearer token, except the health check.
+
+| Path | Methods | For |
+|---|---|---|
+| `/tests/ping` | GET | Health check, no token needed |
+| `/members`, `/members/:id` | GET, POST, PATCH, DELETE | Members |
+| `/tasks`, `/tasks/:id` | GET, POST, PATCH, DELETE | Tasks |
+| `/tasks/task-areas` | GET | All task areas in use |
+| `/tasks/:taskId/items`, `.../:itemId` | GET, POST, PATCH, DELETE | Checklist of a task |
+| `/tasks/:taskId/notification-configs`, `.../:configId` | GET, POST, PATCH, DELETE | Reminders of a task |
+| `/task-instances`, `/task-instances/:id` | GET, POST, PATCH, DELETE | Instances |
+| `/task-instances/:id/complete`, `/skip`, `/reopen` | PATCH | Change the status of an instance |
+| `/task-instances/:id/notify` | POST | Send a reminder now |
+| `/task-instances/:instanceId/items` | GET | Checklist of an instance |
+| `/task-instances/:instanceId/items/:itemId` | PATCH | Notes of a checklist item |
+| `/task-instances/:instanceId/items/:itemId/complete`, `/reopen` | PATCH | Tick or untick a checklist item |
+| `/notification-logs` | GET | Reminders that were sent or failed |
+
+In development, the full documentation is at <http://localhost:7401/docs> (API) and <http://localhost:7402/docs> (worker). It is
+not available in production.
+
+## Scheduled jobs
+
+The worker runs these jobs inside its own process. Times are in UTC, and the schedule is in `backend/src/workers/job.definitions.ts`.
+
+| Job | Schedule | What it does |
+|---|---|---|
+| `generate-instances` | Every 5 minutes, at :00, :05, ... | Creates the next instance of recurring tasks |
+| `send-notifications` | Every 5 minutes, at :02, :07, ... | Sends the reminders that are due, and retries failed ones |
+| `cleanup` | Every day at 03:34 | Deletes audit and notification logs older than `AUDIT_DATA_TO_KEEP_DAYS` |
+
+- The worker must stay up for the jobs to run, so `gcp/backend/app-job.yaml` always keeps one instance running.
+- Every run is claimed in the `job_runs` table first, so two workers never run the same job at the same time.
+- A failed job runs again at its next scheduled time.
+- `GET /job/v1/status` shows the last run of each job. It needs the `JOBS_*` credentials and header.
+- `GET /job/v1/tests/ping` is the health check.
+
+## Database
+
+Migrations are SQL files in `backend/migrations`, run by node-pg-migrate.
 
 ```bash
-npm run build
+npm run migrate:create -- my-change       # new file in backend/migrations
+npm run migrate:up                        # sandbox
+npm run migrate:down                      # sandbox, undoes the last one
+DB_ENV=prod npm run migrate:up            # production
 ```
 
-### 4. Run Tests
+Undoing a migration in production is refused unless `ALLOW_PROD_DOWN=true` is set.
 
-Execute the frontend and backend test suites:
+After changing the tables, also update `backend/src/database/schema`, which Drizzle uses.
+
+Some rules live in the database as triggers: valid timezones, instances within the dates of their task, no completed instance with open
+checklist items, and the audit log of who changed what.
+
+## Testing
+
+| Command | What it runs |
+|---|---|
+| `npm run test:frontend` | Frontend tests in jsdom, with a fake API (Vitest, Testing Library, MSW) |
+| `npm run test:watch` | The same, rerun on every change |
+| `npm run test:coverage` | The same, with a coverage report. Fails below 90%. |
+| `npm run test:backend` | Backend tests over HTTP, against an in-memory PostgreSQL (Vitest, Supertest, PGlite) |
+| `npm run test` | Frontend and backend tests |
+| `npm run test:e2e` | Browser tests of the whole app (Playwright) |
+
+None of them need a database, a `.env` file or a running app.
+
+The browser tests build the frontend and run it with the real API, on ports 7411 and 7412, so `npm run dev` can stay on. Only the
+database, auth service and email service are replaced (`backend/test/e2e`). Install the browser once:
 
 ```bash
-npm run test
+npx -w frontend playwright install chromium
 ```
 
-### 5. Lint and Format Code
-
-Check for linting issues and format the codebase:
+To run a single file, or tests with a certain name:
 
 ```bash
-npm run lint
-npm run prettier:write
+npm run test:frontend -- Home.test.tsx
+npm run test:backend -- tasks
+npm run test:e2e -w frontend -- -g "phone"
 ```
 
-### 6. Prepare for Deployment
+If tests fail to start, check the Node version first: `node -v` must show 24. With nvm, run `nvm use 24`.
 
-Prepare the project for deployment to Google Cloud Platform (GCP):
+## GitHub workflows
+
+| Workflow | Runs on | What it does |
+|---|---|---|
+| `webpack.yml` | Pull requests to `main`, and pushes to it | Formatting, lint, types and build; backend tests; frontend tests with coverage; browser tests |
+| `migrate.yml` | Pull requests to `main` | Migrates the **sandbox** database |
+| `migrate.yml` | Pushes to `main` | Migrates the **production** database |
+
+Merging to `main` therefore changes the production database, but does not deploy the app. `migrate.yml` reads the database settings
+from the repository's secrets.
+
+## Deployment
+
+The app runs on Google App Engine as three services in one project. `gcp/dispatch.yaml` sends each URL to the right one.
+
+| Service | Configuration | Serves |
+|---|---|---|
+| `default` | `gcp/frontend/app.yaml` | The built frontend |
+| `api` | `gcp/backend/app-api.yaml` | `/api`, `/auth/api` |
+| `job` | `gcp/backend/app-job.yaml` | `/job` |
+
+**1. Prepare.** This builds everything and copies it into `gcp/`. It also copies `backend/.env`, so the `PG*_PROD` values and other settings
+in it are what production will use.
 
 ```bash
 npm run gcp:prepare
 ```
 
-### 6. Deployment to GCP
-
-Deploy to Google Cloud Platform (GCP):
+**2. Deploy.** Run the migrations first if they have not been run by the workflow.
 
 ```bash
 gcloud init
@@ -82,142 +316,27 @@ gcloud app deploy gcp/frontend/app.yaml
 gcloud app deploy gcp/dispatch.yaml
 ```
 
-## Scheduled Jobs
+**3. Check** that `/api/v1/tests/ping` and `/job/v1/tests/ping` answer with `"isDbReady": true`.
 
-The worker runs these jobs on a schedule inside its own process (`backend/src/workers/job.definitions.ts`, times in UTC):
+`npm run gcp:clean` removes the prepared files, including the copy of `.env`.
 
-| Job | Schedule |
-|---|---|
-| `send-notifications` | Every 5 minutes, at :02, :07, ... |
-| `generate-instances` | Every 5 minutes, at :00, :05, ... |
-| `cleanup` | Every day at 03:34 |
+## Scripts
 
-The worker must stay up for the jobs to run, so `gcp/backend/app-job.yaml` keeps one instance running at all times.
-`GET /job/v1/status` shows the last run of each job. `npm run dev` starts the worker and therefore the jobs; use `npm run dev:lite` to leave them out.
-
-## Available Scripts
+Run these from the root folder. Those for [testing](#testing) and the [database](#database) are listed above.
 
 | Script | Description |
 |---|---|
-| `npm run dev` | Starts the backend, frontend, and worker services concurrently. |
-| `npm run build` | Cleans and builds the common, backend, and frontend modules. |
-| `npm run clean` | Removes build outputs from the common, backend, and frontend modules. |
-| `npm run migrate:up` | Runs database migrations to update the database schema. |
-| `npm run test` | Executes frontend and backend tests. |
-| `npm run lint` | Checks the codebase for linting issues. |
-| `npm run type-check` | Performs TypeScript type checking. |
-| `npm run prettier:write` | Formats the codebase using Prettier. |
-| `npm run gcp:prepare` | Prepares the project for deployment to Google Cloud Platform. |
+| `npm run dev` | Starts the frontend, API and worker |
+| `npm run dev:lite` | The same without the worker |
+| `npm run dev:frontend`, `dev:backend`, `dev:backend:worker`, `dev:common` | Starts just one of them |
+| `npm run build` | Builds common, backend and frontend |
+| `npm run clean` | Removes the build output |
+| `npm run type-check` | Checks the types |
+| `npm run lint`, `lint:fix` | Checks the code with ESLint, or fixes what it can |
+| `npm run prettier`, `prettier:write` | Checks the formatting, or fixes it |
+| `npm run update-deps` | Updates all dependencies to their latest versions |
+| `npm run gcp:prepare`, `gcp:clean` | Prepares a deployment, or removes its files |
 
-## Development Tools
+## License
 
-The project uses the following tools to maintain code quality, consistency, and reliability:
-
-- **[Prettier](https://prettier.io/):** Automatically formats source code to maintain consistent styling.
-- **[ESLint](https://eslint.org/):** Identifies potential issues and enforces coding standards and best practices.
-- **[Vitest](https://vitest.dev/):** Provides the testing framework for frontend and backend tests.
-- **TypeScript:** Provides static type checking and improves maintainability across the shared codebase.
-
-## Project Structure
-
-The project is organized into the following main directories:
-
-```text
-/
-├── backend/
-│   ├── api/
-│   └── worker/
-├── frontend/
-└── common/
-```
-
-| Directory | Responsibility |
-|---|---|
-| `/backend` | Contains the Node.js API server and background worker components. |
-| `/frontend` | Contains the React Single Page Application (SPA). |
-| `/common` | Houses shared TypeScript DTOs and definitions used by the frontend and backend. |
-
-### If running tests has issues:
-
-source ~/.nvm/nvm.sh && nvm use 24 && npm run test:frontend -- Home.test.tsx 2>&1
-
-## Alternative: Deploy the Jobs to a Separate GCP Project
-
-This is **not** the current setup. Today the API, frontend and jobs all deploy to one project. Follow these steps only if
-the jobs move to their own project:
-
-| GCP project | Runs |
-|---|---|
-| `tasksvc` | API and frontend |
-| `taskjobssvc` | Jobs (worker) |
-
-Always pass `--project` in this setup. The frontend and the worker are both the `default` service of their project, so
-deploying to the wrong project replaces the other app.
-
-### 1. Create the Jobs Project
-
-Create the `taskjobssvc` project in the GCP console and enable billing. Then create the App Engine app. Choose a region
-close to the database, because it cannot be changed later:
-
-```bash
-gcloud services enable appengine.googleapis.com cloudbuild.googleapis.com --project=taskjobssvc
-gcloud app create --project=taskjobssvc --region=us-west-2
-```
-
-### 2. Update the Configuration
-
-In `gcp/backend/app-job.yaml`, rename the service, because the first service of a project must be `default`:
-
-```yaml
-service: default # was: job
-```
-
-In `gcp/dispatch.yaml`, remove this rule, because it cannot route to another project:
-
-```yaml
-  - url: "*/job/*"
-    service: job
-```
-
-If the database restricts access by network, allow the new project as well.
-
-### 3. Prepare for Deployment
-
-```bash
-npm run gcp:prepare
-```
-
-### 4. Deploy the Jobs
-
-```bash
-gcloud app deploy gcp/backend/app-job.yaml --project=taskjobssvc
-```
-
-### 5. Check the Jobs
-
-Get the URL of the new app:
-
-```bash
-gcloud app browse --no-launch-browser --project=taskjobssvc
-```
-
-Open `/job/v1/tests/ping` on that URL. The response must contain `"isDbReady":true`. After about 10 minutes,
-`/job/v1/status` (which needs the jobs credentials) should show new runs. If the old worker is still running, both share
-the same job history, and the database lock keeps a job from running twice at once.
-
-Point any external ping at the new URL. Once step 6 is done, the old `/job/...` URL returns the frontend page with a 200,
-so check the response body and not just the status.
-
-### 6. Deploy the API and Frontend, and Remove the Old Worker
-
-Do this only after step 5 succeeds:
-
-```bash
-gcloud app deploy gcp/backend/app-api.yaml --project=tasksvc
-gcloud app deploy gcp/frontend/app.yaml --project=tasksvc
-gcloud app deploy gcp/dispatch.yaml --project=tasksvc
-gcloud app services delete job --project=tasksvc
-```
-
-The last command stops the old worker, so it no longer uses instance hours. Skip it if the `job` service was never
-deployed to `tasksvc`.
+[MIT](LICENSE)
