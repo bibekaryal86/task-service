@@ -9,6 +9,12 @@ import {
   MenuItem,
   Select,
   Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
   TextField,
   Typography,
 } from '@mui/material'
@@ -197,13 +203,35 @@ const DrawerBody: React.FC<BodyProps> = ({
       <Stack spacing={1}>
         {t.previousInstances.length > 0 ? (
           <>
-            {t.previousInstances.map((i) => (
-              <Typography key={i.id} variant='body2'>
-                {' '}
-                {i.status.toUpperCase()} · {member(i.completedBy ?? i.assignedTo)?.name ?? 'Unknown Member'} ·{' '}
-                {formatDate(i.dueDate)} · {formatDate(i.completedAt)}
-              </Typography>
-            ))}
+            <TableContainer sx={{ mt: 1, variant: 'outlined' }}>
+              <Table size='small' aria-label='Task instances'>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Assigned To</TableCell>
+                    <TableCell>Status</TableCell>
+                    <TableCell>Due Date</TableCell>
+                    <TableCell>Completed Date</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {t.previousInstances.map((i) => (
+                    <TableRow key={i.id} hover>
+                      <TableCell>
+                        {member(i.assignedTo)?.name ?? 'Unknown Member'}
+                        {i.completedBy && i.completedBy !== i.assignedTo && (
+                          <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
+                            Completed by {member(i.completedBy)?.name ?? 'Unknown Member'}
+                          </Typography>
+                        )}
+                      </TableCell>
+                      <TableCell>{i.status.toUpperCase()}</TableCell>
+                      <TableCell>{formatDate(i.dueDate)}</TableCell>
+                      <TableCell>{i.completedAt ? formatDate(i.completedAt) : '-'}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
           </>
         ) : (
           <Typography color='text.secondary'>No previous instances</Typography>
