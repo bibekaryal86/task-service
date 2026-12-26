@@ -30,7 +30,7 @@ export const MemberDtoSchema = z.object({
 })
 
 const memberRequestFields = {
-  name: z.string().min(1),
+  name: z.string().trim().min(1, 'Name is required'),
   email: z.email(),
   timezone: TimezoneSchema,
 }

@@ -1,4 +1,4 @@
-import { CircularProgress } from '@mui/material'
+import { Alert, CircularProgress, Typography } from '@mui/material'
 import React from 'react'
 
 import { AuditLogsTable } from '@/components'
@@ -9,6 +9,23 @@ interface MemberHistoryProps {
 }
 
 export const MemberHistory: React.FC<MemberHistoryProps> = ({ id }) => {
-  const { data, isLoading } = useReadMember(id, true)
-  return isLoading ? <CircularProgress size={20} /> : <AuditLogsTable auditLogs={data?.member.history || []} />
+  const { data, isLoading, error } = useReadMember(id, true)
+  const history = data?.member.history ?? []
+
+  if (isLoading) return <CircularProgress size={20} />
+  if (error) {
+    return (
+      <Alert severity='error' sx={{ mt: 2 }}>
+        Couldn’t load the history: {error.message}
+      </Alert>
+    )
+  }
+  if (history.length === 0) {
+    return (
+      <Typography color='text.secondary' sx={{ mt: 2 }}>
+        No history
+      </Typography>
+    )
+  }
+  return <AuditLogsTable auditLogs={history} />
 }

@@ -323,7 +323,7 @@ describe('task instances HTTP integration', () => {
 
       expect(res.body.data).toEqual([])
       expect(res.body.metadata.responseStatusInfo.errMsg).toContain(
-        '"Unrecognized keys: "id", "originalDueDate", "originalAssignedTo", "createdBy"',
+        'Unrecognized keys: "id", "originalDueDate", "originalAssignedTo", "createdBy"',
       )
     })
 
@@ -949,7 +949,7 @@ describe('task instances HTTP integration', () => {
 
       expect(res.body.data).toEqual([])
       expect(res.body.metadata.responseStatusInfo.errMsg).toContain(
-        '"Unrecognized keys: "taskId", "originalDueDate", "originalAssignedTo"',
+        'Unrecognized keys: "taskId", "originalDueDate", "originalAssignedTo"',
       )
     })
 

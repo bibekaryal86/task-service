@@ -176,7 +176,13 @@ describe('membersService', () => {
       path: '/v1/members',
       body: payload,
     },
-    { name: 'readMembers', call: () => membersService.readMembers(), method: 'GET', path: '/v1/members' },
+    {
+      name: 'readMembers',
+      call: () => membersService.readMembers({ page: 2, limit: 50 }),
+      method: 'GET',
+      path: '/v1/members',
+      query: { page: '2', limit: '50' },
+    },
     {
       name: 'readMember',
       call: () => membersService.readMember('m1', true),

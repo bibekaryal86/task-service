@@ -20,7 +20,8 @@ export const MembersContextProvider: React.FC<{ children: React.ReactNode }> = (
 
   const value = useMemo<MembersContextValue>(() => {
     const members = (data?.members ?? []).map((m) => ({ member: m, color: colorFor(String(m.id)) }))
-    const me = members.find((m) => m.member.email === email)?.member.id ?? ''
+    // The server does not tell emails apart by case either
+    const me = members.find((m) => m.member.email.toLowerCase() === email.toLowerCase())?.member.id ?? ''
     const getMember = (id: string | number): MemberDtoWithColor =>
       members.find((m) => m.member.id === String(id)) ?? { member: unknownMember, color: UNKNOWN_COLOR }
 

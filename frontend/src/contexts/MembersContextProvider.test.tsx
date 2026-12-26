@@ -136,6 +136,13 @@ describe('MembersContextProvider', () => {
       expect(renderMembers().result.current.me).toBe('m2')
     })
 
+    it('does not depend on the case of either email', () => {
+      mocks.useReadMembers.mockReturnValue(queryResult([member('m1', 'Ada@Example.com')]))
+      signIn('ADA@example.com')
+
+      expect(renderMembers().result.current.me).toBe('m1')
+    })
+
     it('is empty when no member has the signed-in email', () => {
       mocks.useReadMembers.mockReturnValue(queryResult([member('m1', 'ada@example.com')]))
       signIn('nobody@example.com')

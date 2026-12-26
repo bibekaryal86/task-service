@@ -94,11 +94,12 @@ describe('members HTTP integration', () => {
         .expect(400)
 
       expect(res.body.data).toEqual([])
-      expect(res.body.metadata.responseStatusInfo.errMsg).toContain('"Unrecognized keys: "id", "createdBy", "updatedBy')
+      expect(res.body.metadata.responseStatusInfo.errMsg).toContain('Unrecognized keys: "id", "createdBy", "updatedBy')
     })
 
     it.each<[string, Json]>([
       ['empty name', { ...newMember(), name: '' }],
+      ['blank name', { ...newMember(), name: '   ' }],
       ['missing name', { email: 'a@example.test', timezone: 'UTC' }],
       ['missing email', { name: 'A', timezone: 'UTC' }],
       ['invalid email', { ...newMember(), email: 'not-an-email' }],
@@ -108,6 +109,14 @@ describe('members HTTP integration', () => {
     ])('rejects %s with 400', async (_label, body) => {
       const res = await api(allToken).post(memberUrl).send(body).expect(400)
       expect(res.body.data).toEqual([])
+    })
+
+    it('says what is wrong in plain words', async () => {
+      const res = await api(allToken)
+        .post(memberUrl)
+        .send({ ...newMember(), timezone: 'Not/A_Timezone' })
+        .expect(400)
+      expect(res.body.metadata.responseStatusInfo.errMsg).toMatch(/^\S+ Invalid timezone$/)
     })
 
     it('rejects a malformed JSON body with 400', async () => {
@@ -122,6 +131,7 @@ describe('members HTTP integration', () => {
         .send({ ...newMember(2), email: 'MEMBER1@example.test' })
         .expect(409)
 
+      expect(res.body.metadata.responseStatusInfo.errMsg).toMatch(/ Duplicate value: email$/)
       expect(JSON.stringify(res.body).toLowerCase()).not.toContain('member1@example.test')
     })
 

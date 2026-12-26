@@ -474,9 +474,7 @@ describe('tasks HTTP integration', () => {
         .expect(400)
 
       expect(res.body.data).toEqual([])
-      expect(res.body.metadata.responseStatusInfo.errMsg).toContain(
-        '"Unrecognized keys: "id", "createdBy", "updatedBy"',
-      )
+      expect(res.body.metadata.responseStatusInfo.errMsg).toContain('Unrecognized keys: "id", "createdBy", "updatedBy"')
     })
 
     it('rolls everything back when instance generation fails', async () => {

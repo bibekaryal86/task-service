@@ -57,7 +57,11 @@ const gate = () => {
 
 beforeEach(() => {
   resetApp()
-  server.use(http.get(coreUrl('/v1/members'), () => HttpResponse.json({ data: [] })))
+  server.use(
+    http.get(coreUrl('/v1/members'), () =>
+      HttpResponse.json({ data: [], metadata: { responsePageInfo: { totalPages: 1 } } }),
+    ),
+  )
 })
 
 describe('sign in', () => {
