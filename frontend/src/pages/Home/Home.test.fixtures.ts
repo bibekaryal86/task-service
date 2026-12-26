@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
-import { PAGE_MAX_LIMIT, permissions, TaskInstanceStatusSchema } from 'task-service-common'
+import { PAGE_DEFAULT_LIMIT, PAGE_MAX_LIMIT, permissions, TaskInstanceStatusSchema } from 'task-service-common'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
 
 import { BASE_URL, HOME_TASK_GROUPS } from '@/constants'
@@ -89,8 +89,28 @@ export const startBackend = (
   const instances: Instance[] = JSON.parse(JSON.stringify(initial))
   const requests: Recorded[] = []
   const find = (id: unknown) => instances.find((i) => i.id === id)
-  const respond = (data: unknown[]) =>
-    HttpResponse.json({ data, metadata: { responsePageInfo: { page: 1, limit: PAGE_MAX_LIMIT, total: data.length } } })
+  const respond = (data: unknown[], pageInfo = {}) =>
+    HttpResponse.json({
+      data,
+      metadata: { responsePageInfo: { totalItems: 0, totalPages: 0, pageNumber: 0, perPage: 0, ...pageInfo } },
+    })
+  // Filters, sorts and pages as the server does; both ends of the due range are included.
+  const respondList = (search: URLSearchParams) => {
+    const [status, from, to] = ['status', 'dueFrom', 'dueTo'].map((name) => search.get(name))
+    const due = (i: Instance) => +new Date(i.dueDate)
+    const found = instances
+      .filter((i) => !status || i.status === status)
+      .filter((i) => (!from || due(i) >= +new Date(from)) && (!to || due(i) <= +new Date(to)))
+      .sort((a, b) => due(a) - due(b))
+    const pageNumber = Number(search.get('page') ?? 1)
+    const perPage = Math.min(Number(search.get('limit') ?? PAGE_DEFAULT_LIMIT), PAGE_MAX_LIMIT)
+    return respond(found.slice((pageNumber - 1) * perPage, pageNumber * perPage), {
+      totalItems: found.length,
+      totalPages: Math.ceil(found.length / perPage),
+      pageNumber,
+      perPage,
+    })
+  }
   const track = async (request: Request) => {
     const url = new URL(request.url)
     const text = await request.clone().text()
@@ -108,7 +128,7 @@ export const startBackend = (
     http.get(api('/v1/members'), () => respond([ada, bob])),
     http.get(api(base), async ({ request }) => {
       await track(request)
-      return respond(instances)
+      return respondList(new URL(request.url).searchParams)
     }),
     http.get(api(`${base}/:id`), async ({ request, params }) => {
       await track(request)
@@ -168,6 +188,10 @@ export const startBackend = (
 
   return { instances, requests, sent }
 }
+
+/** One task on each of the days before today, so that together they fill more than one page of the list. */
+export const manyBefore = (count: number, over: Partial<Instance> = {}) =>
+  Array.from({ length: count }, (_, i) => instance(`old${i}`, `Old ${i}`, at(10 - i), over))
 
 /** The page opens on the user's own tasks, so tests about someone else's task have to widen it first. */
 export const showEveryone = (user: { click: (element: Element) => Promise<void> }) =>

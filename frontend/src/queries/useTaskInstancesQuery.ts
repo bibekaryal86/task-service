@@ -2,6 +2,7 @@ import { mutationOptions, queryOptions, useMutation, useQuery, useQueryClient } 
 import type {
   TaskInstanceCompleteRequest,
   TaskInstanceCreateRequest,
+  TaskInstanceDto,
   TaskInstanceNotifyRequest,
   TaskInstanceQuery,
   TaskInstancesQuery,
@@ -16,7 +17,8 @@ import { taskInstancesService } from '@/services'
 export const taskInstancesQueryKeys = {
   all: ['task-instances'] as const,
   lists: () => [...taskInstancesQueryKeys.all, 'list'] as const,
-  list: (params: TaskInstancesQuery) => [...taskInstancesQueryKeys.all, 'list', { ...params }] as const,
+  list: (...lists: TaskInstancesQuery[]) =>
+    [...taskInstancesQueryKeys.all, 'list', ...lists.map((params) => ({ ...params }))] as const,
   details: () => [...taskInstancesQueryKeys.all, 'detail'] as const,
   detail: (id: string, params: TaskInstanceQuery) => [...taskInstancesQueryKeys.details(), id, { ...params }] as const,
 }
@@ -42,12 +44,23 @@ const useInvalidateTaskInstances = () => {
   }
 }
 
+/** The server returns a limited number per page, so this reads the pages after the requested one as well. */
+const readAllPages = async (params: TaskInstancesQuery): Promise<TaskInstanceDto[]> => {
+  const first = await taskInstancesService.readTaskInstances(params)
+  const { totalPages } = first.metadata.responsePageInfo
+  const nextPages = Array.from({ length: Math.max(0, totalPages - params.page) }, (_, i) => params.page + 1 + i)
+  const rest = await Promise.all(nextPages.map((page) => taskInstancesService.readTaskInstances({ ...params, page })))
+  return [first, ...rest].flatMap((response) => response.data)
+}
+
 const taskInstancesReadQueries = {
-  list: (params: TaskInstancesQuery) =>
+  list: (...lists: TaskInstancesQuery[]) =>
     queryOptions({
-      queryKey: taskInstancesQueryKeys.list(params),
+      queryKey: taskInstancesQueryKeys.list(...lists),
       queryFn: async () => {
-        return await taskInstancesService.readTaskInstances(params)
+        const taskInstances = (await Promise.all(lists.map(readAllPages))).flat()
+        // An instance that changes while the pages are read can be on two of them
+        return [...new Map(taskInstances.map((t) => [t.id, t])).values()]
       },
       staleTime: 60_000,
     }),
@@ -145,13 +158,11 @@ export const useCreateTaskInstance = () => {
   })
 }
 
-export const useReadTaskInstances = (params: TaskInstancesQuery) =>
+/** Reads every instance that matches any of the given filters, as one list that loads, fails and refreshes as a whole. */
+export const useReadTaskInstances = (...lists: TaskInstancesQuery[]) =>
   useQuery({
-    ...taskInstancesReadQueries.list(params),
-    select: (data) => ({
-      taskInstances: data.data,
-      pageInfo: data.metadata.responsePageInfo,
-    }),
+    ...taskInstancesReadQueries.list(...lists),
+    select: (taskInstances) => ({ taskInstances }),
   })
 
 export const useReadTaskInstance = (id: string, params: TaskInstanceQuery) =>

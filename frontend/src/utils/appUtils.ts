@@ -7,6 +7,7 @@ import {
   type TaskInstanceDto,
   type TaskInstanceQuery,
   type TaskInstancesQuery,
+  TaskInstanceStatusSchema,
   type TaskQuery,
   type TasksQuery,
 } from 'task-service-common'
@@ -152,15 +153,19 @@ export const buildTaskDetailParams = (
   historyLimit,
 })
 
-export const buildTaskInstanceListParams = (
-  dayKey: number,
-  page: number = PAGE_MIN_DEFAULT,
-  limit: number = PAGE_MAX_LIMIT,
-): TaskInstancesQuery => ({
-  dueTo: dayBounds(dayKey).nextEnd.toISOString(),
-  page,
-  limit,
-})
+export const buildHomeTaskInstanceParams = (dayKey: number): { open: TaskInstancesQuery; done: TaskInstancesQuery } => {
+  const { nextEnd, weekStart, weekEnd } = dayBounds(dayKey)
+  const paging = { page: PAGE_MIN_DEFAULT, limit: PAGE_MAX_LIMIT }
+  return {
+    open: { ...paging, status: TaskInstanceStatusSchema.enum.pending, dueTo: nextEnd.toISOString() },
+    done: {
+      ...paging,
+      status: TaskInstanceStatusSchema.enum.completed,
+      dueFrom: weekStart.toISOString(),
+      dueTo: weekEnd.toISOString(),
+    },
+  }
+}
 
 export const buildTaskInstanceDetailParams = (
   historyPage: number = PAGE_MIN_DEFAULT,

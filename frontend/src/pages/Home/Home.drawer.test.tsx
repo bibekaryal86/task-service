@@ -120,11 +120,35 @@ describe('the details drawer', () => {
       )
       await user.click(inDrawer().getByRole('button', { name: 'Skip' }))
 
-      expect(await inDrawer().findByRole('progressbar')).toBeInTheDocument()
-      expect(screen.queryByRole('heading', { name: 'Plain' })).not.toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Plain' })).not.toBeInTheDocument())
+      expect(inDrawer().getByRole('progressbar')).toBeInTheDocument()
 
       hold.release()
       expect(await inDrawer().findByText('Couldn’t load this task.')).toBeInTheDocument()
+    })
+
+    // Such a task leaves the page, as it was not due this week, but the drawer is still about it
+    it.each([
+      ['Complete', 'completed'],
+      ['Skip', 'skipped'],
+    ])('keeps showing an old overdue task after %s, and can reopen it', async (action, status) => {
+      const { user } = await openHome([instance('o1', 'Old', at(2))])
+      await user.click(screen.getByRole('button', { name: 'Old' }))
+      await inDrawer().findByText(/^pending$/i)
+
+      await user.click(inDrawer().getByRole('button', { name: action }))
+      if (action === 'Complete') {
+        await user.click(
+          within(document.querySelector('.MuiPopover-paper') as HTMLElement).getByRole('button', { name: action }),
+        )
+      }
+      expect(await inDrawer().findByText(new RegExp(`^${status}$`, 'i'))).toBeInTheDocument()
+      await expectCount('over', 0)
+      await expectCount('done', 0)
+
+      await user.click(inDrawer().getByRole('button', { name: 'Reopen' }))
+      expect(await inDrawer().findByText(/^pending$/i)).toBeInTheDocument()
+      await expectCount('over', 1)
     })
 
     it('can be closed', async () => {

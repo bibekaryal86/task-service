@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   buildPaginationParams,
   buildTaskDetailParams,
+  buildHomeTaskInstanceParams,
   buildTaskInstanceDetailParams,
-  buildTaskInstanceListParams,
   buildTaskListParams,
   calendarSummarize,
   capitalizeFirstLetter,
@@ -412,16 +412,19 @@ describe('query param builders', () => {
     })
   })
 
-  describe('buildTaskInstanceListParams', () => {
-    it('sets dueTo to the end of the 8-day window and defaults to the max page size', () => {
-      const p = buildTaskInstanceListParams(local(2026, 0, 14).getTime())
-      expect(ymd(new Date(p.dueTo!))).toEqual([2026, 0, 22])
-      expect(p.page).toBe(PAGE_MIN_DEFAULT)
-      expect(p.limit).toBe(PAGE_MAX_LIMIT)
-    })
+  describe('buildHomeTaskInstanceParams', () => {
+    const page = { page: PAGE_MIN_DEFAULT, limit: PAGE_MAX_LIMIT }
 
-    it('uses provided paging', () => {
-      expect(buildTaskInstanceListParams(local(2026, 0, 14).getTime(), 3, 25)).toMatchObject({ page: 3, limit: 25 })
+    it('covers open tasks to the end of the 8-day window, and those completed in the Monday-based week', () => {
+      expect(buildHomeTaskInstanceParams(local(2026, 0, 14).getTime())).toEqual({
+        open: { ...page, status: 'pending', dueTo: local(2026, 0, 22).toISOString() },
+        done: {
+          ...page,
+          status: 'completed',
+          dueFrom: local(2026, 0, 12).toISOString(),
+          dueTo: local(2026, 0, 19).toISOString(),
+        },
+      })
     })
   })
 

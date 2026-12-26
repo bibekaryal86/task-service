@@ -110,13 +110,25 @@ describe('the month', () => {
     expect(screen.queryByText('March task')).not.toBeInTheDocument()
   })
 
+  it('shows a busy month to its last day', async () => {
+    const busy = Array.from({ length: PAGE_MAX_LIMIT * 2 }, (_, i) => instance(`t${i}`, `Task ${i}`, at(1 + (i % 30))))
+    const { backend } = await openCalendar([...busy, instance('last', 'Last', at(31))])
+
+    expect(screen.getByText('Last')).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(`^0 of ${busy.length + 1} done`))).toBeInTheDocument()
+    expect(backend.sent('GET', '/v1/task-instances').map((r) => r.search.get('page'))).toEqual(['1', '2', '3'])
+  })
+
   it('shows progress while it loads', async () => {
     const hold = gate()
     startBackend([])
     server.use(
       http.get(api('/v1/task-instances'), async () => {
         await hold.opened
-        return HttpResponse.json({ data: [instance('b', 'Bins', at(11))], metadata: {} })
+        return HttpResponse.json({
+          data: [instance('b', 'Bins', at(11))],
+          metadata: { responsePageInfo: { totalPages: 1 } },
+        })
       }),
     )
     const { user } = renderApp('/calendar', { signedIn: true, permissions: ALL_PERMISSIONS })

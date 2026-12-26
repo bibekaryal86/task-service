@@ -19,8 +19,10 @@ import {
   type Instance,
   instance,
   item,
+  manyBefore,
   openHome,
   openMenu,
+  PENDING,
   row,
   section,
   setUpHomeTests,
@@ -65,13 +67,49 @@ describe('loading and errors', () => {
     expect(screen.queryByRole('heading', { name: 'Home' })).not.toBeInTheDocument()
   })
 
-  it('asks for everything due before the end of the next seven days', async () => {
+  it('asks only for what it shows: open tasks up to the next seven days, and those completed this week', async () => {
     const { backend } = await openHome([])
 
-    const [list] = backend.sent('GET', '/v1/task-instances')
-    expect(list.search.get('dueTo')).toBe(new Date(2026, 2, 19).toISOString()) // start of today + 8 days
-    expect(list.search.get('page')).toBe('1')
-    expect(list.search.get('limit')).toBe(String(PAGE_MAX_LIMIT))
+    const page = { limit: String(PAGE_MAX_LIMIT), page: '1' }
+    const lists = backend.sent('GET', '/v1/task-instances').map(({ search }) => Object.fromEntries(search))
+    expect(lists).toHaveLength(2)
+    expect(lists).toContainEqual({ ...page, status: PENDING, dueTo: new Date(2026, 2, 19).toISOString() }) // today + 8 days
+    expect(lists).toContainEqual({
+      ...page,
+      status: COMPLETED,
+      dueFrom: new Date(2026, 2, 9).toISOString(), // Monday
+      dueTo: new Date(2026, 2, 16).toISOString(),
+    })
+  })
+
+  it.each([
+    ['completed', COMPLETED],
+    ['skipped', SKIPPED],
+  ])("still shows today's task after a long history of %s ones", async (_name, status) => {
+    await openHome([...manyBefore(PAGE_MAX_LIMIT + 10, { status }), instance('now', 'Now', at(11))])
+
+    expect(titlesIn('today')).toEqual(['Now'])
+  })
+
+  it('shows every open task, however many are overdue', async () => {
+    await openHome([...manyBefore(PAGE_MAX_LIMIT + 10), instance('now', 'Now', at(11))])
+
+    await expectCount('over', PAGE_MAX_LIMIT + 10)
+    expect(titlesIn('today')).toEqual(['Now'])
+  })
+
+  it.each([PENDING, COMPLETED])('explains the problem when only the %s tasks cannot be loaded', async (status) => {
+    startBackend([instance('now', 'Now', at(11))])
+    server.use(
+      http.get(api('/v1/task-instances'), ({ request }) =>
+        new URL(request.url).searchParams.get('status') === status
+          ? new HttpResponse(null, { status: 500 })
+          : undefined,
+      ),
+    )
+    renderApp('/home', { signedIn: true, permissions: ALL_PERMISSIONS })
+
+    expect(await screen.findByText(/Couldn’t load tasks:/)).toBeVisible()
   })
 
   it('shows an empty message in each open group, and zero counts', async () => {
