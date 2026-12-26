@@ -128,9 +128,29 @@ describe('changing a task', () => {
 
     expect(await screen.findByText('Task saved')).toBeVisible()
     expect(backend.sent('PATCH', '/v1/tasks/t1').map((r) => r.body)).toEqual([{ title: 'Bins and boxes' }])
-    expect(await inDrawer().findByRole('heading', { name: 'Bins and boxes' })).toBeInTheDocument()
+    expect(await inDrawer().findByRole('heading', { name: 'BINS AND BOXES' })).toBeInTheDocument()
     await waitFor(() => expect(button('Save changes')).toBeDisabled())
-    expect(screen.getAllByText('Bins and boxes').length).toBe(2) // the drawer and the list
+    expect(screen.getAllByText('BINS AND BOXES').length).toBe(2) // the drawer and the list
+  })
+
+  it('then shows what was stored, with nothing left to save, and can be changed again', async () => {
+    const { user, backend } = await openTask()
+    fill(field(/^Title/), 'Boxes')
+    fill(field('Description'), 'Both of them')
+    await user.type(field('Task Areas'), 'Outside{Enter}')
+
+    await save(user)
+
+    await waitFor(() => expect(field(/^Title/)).toHaveValue('BOXES'))
+    expect(field('Description')).toHaveValue('BOTH OF THEM')
+    expect(inDrawer().getByText('OUTSIDE')).toBeInTheDocument()
+    await waitFor(() => expect(button('Save changes')).toBeDisabled())
+    expect(button('Reset')).toBeDisabled()
+
+    fill(field(/^Repeat every/), '3')
+    await save(user)
+    await waitFor(() => expect(backend.changes()).toHaveLength(2))
+    expect(backend.changes()[1].body).toEqual({ recurrence: 3 })
   })
 
   it.each<[string, () => void, Record<string, unknown>]>([

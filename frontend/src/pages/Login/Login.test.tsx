@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import type userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
+import { permissions } from 'task-service-common'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ACCESS_TOKEN_KEY, APP_ID, BASE_URL, BASE_URL_AUTH } from '@/constants'
@@ -25,7 +26,10 @@ const REFRESH = authUrl(`/v1/cors/platform/${APP_ID}/profile/:id/refresh`)
 const RESET_INIT = coreUrl(`/v1/auth/platform/${APP_ID}/reset_init`)
 const RESET = coreUrl(`/v1/auth/platform/${APP_ID}/reset`)
 
-const loginResponse = () => ({ authToken: testAuthToken({ permissions: ['tasks.read'] }), accessToken: 'tok-123' })
+const loginResponse = () => ({
+  authToken: testAuthToken({ permissions: [permissions.tasks.read] }),
+  accessToken: 'tok-123',
+})
 const errorBody = (errMsg: string) => ({ responseMetadata: { responseStatusInfo: { errMsg } } })
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 

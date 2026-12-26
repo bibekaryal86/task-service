@@ -128,6 +128,14 @@ export interface Recorded {
 export const respond = (data: unknown[], pageInfo = { pageNumber: 1, totalItems: data.length, totalPages: 1 }) =>
   HttpResponse.json({ data, metadata: { responsePageInfo: { perPage: PAGE_DEFAULT_LIMIT, ...pageInfo } } })
 
+/** The real server stores these in capitals. */
+const stored = (fields: Partial<Task>): Partial<Task> => ({
+  ...fields,
+  ...(fields.title !== undefined && { title: fields.title.toUpperCase() }),
+  ...(fields.description !== undefined && { description: fields.description.toUpperCase() }),
+  ...(fields.taskArea !== undefined && { taskArea: fields.taskArea.map((area) => area.toUpperCase()) }),
+})
+
 export const startBackend = (initial: Task[], { taskAreas = [] }: { taskAreas?: string[] } = {}) => {
   let tasks: Task[] = JSON.parse(JSON.stringify(initial))
   let nextId = 1
@@ -177,11 +185,11 @@ export const startBackend = (initial: Task[], { taskAreas = [] }: { taskAreas?: 
     }),
     http.post(api('/v1/tasks'), async ({ request }) => {
       const fields = await track(request)
-      tasks.push(task(`new-${nextId++}`, fields.title, fields))
+      tasks.push(task(`new-${nextId++}`, fields.title, stored(fields)))
       return respond([tasks.at(-1)])
     }),
     http.patch(api('/v1/tasks/:id'), async ({ request, params }) => {
-      Object.assign(find(params.id), await track(request))
+      Object.assign(find(params.id), stored(await track(request)))
       return respond([find(params.id)])
     }),
     http.delete(api('/v1/tasks/:id'), async ({ request, params }) => {

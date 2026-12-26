@@ -45,13 +45,13 @@ export const useTaskActions = (notify: (message: string) => void) => {
       onError: fail,
     })
 
-  const updateTask = (id: string, request: TaskUpdateRequest, onDone?: () => void) =>
+  const updateTask = (id: string, request: TaskUpdateRequest, onDone?: (saved: TaskDto | undefined) => void) =>
     updateM.mutate(
       { id, request },
       {
-        onSuccess: () => {
+        onSuccess: (response) => {
           notify('Task saved')
-          onDone?.()
+          onDone?.(response.data[0])
         },
         onError: fail,
       },

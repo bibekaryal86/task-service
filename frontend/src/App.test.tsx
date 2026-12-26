@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
+import { permissions } from 'task-service-common'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ACCESS_TOKEN_KEY, APP_ID, BASE_URL, BASE_URL_AUTH, STORAGE_KEYS, THEME_MODES } from '@/constants'
@@ -66,11 +67,15 @@ describe('header, when signed in', () => {
 
   it.each([
     ['no permissions', {}, []],
-    ['tasks.read', { permissions: ['tasks.read'] }, ['Tasks']],
-    ['tasks.read and members.read', { permissions: ['tasks.read', 'members.read'] }, ['Tasks', 'Members']],
+    [permissions.tasks.read, { permissions: [permissions.tasks.read] }, ['Tasks']],
+    [
+      'tasks.read and members.read',
+      { permissions: [permissions.tasks.read, permissions.members.read] },
+      ['Tasks', 'Members'],
+    ],
     [
       'calendar and logs permissions',
-      { permissions: ['taskInstances.read', 'notificationLogs.read'] },
+      { permissions: [permissions.taskInstances.read, permissions.notificationLogs.read] },
       ['Calendar', 'Logs'],
     ],
     ['super user status and no listed permissions', { isSuperUser: true }, ['Tasks', 'Calendar', 'Logs', 'Members']],
@@ -82,7 +87,7 @@ describe('header, when signed in', () => {
   })
 
   it('opens a page from the navigation', async () => {
-    const { user } = renderApp('/home', { signedIn: true, permissions: ['tasks.read'] })
+    const { user } = renderApp('/home', { signedIn: true, permissions: [permissions.tasks.read] })
 
     await user.click(screen.getByRole('link', { name: 'Tasks' }))
 
@@ -172,7 +177,7 @@ describe('header on a phone', () => {
 
   it('moves the navigation, theme switch and logout into a menu', async () => {
     stubPhoneViewport()
-    const { user } = renderApp('/home', { signedIn: true, permissions: ['tasks.read'] })
+    const { user } = renderApp('/home', { signedIn: true, permissions: [permissions.tasks.read] })
     expect(screen.queryByRole('button', { name: 'Logout' })).not.toBeInTheDocument()
 
     await openMenu(user)
@@ -186,7 +191,7 @@ describe('header on a phone', () => {
   it('opens a page from the menu', async () => {
     stubPhoneViewport()
     server.use(http.get(LOGOUT, () => HttpResponse.json({})))
-    const { user } = renderApp('/home', { signedIn: true, permissions: ['tasks.read'] })
+    const { user } = renderApp('/home', { signedIn: true, permissions: [permissions.tasks.read] })
 
     await openMenu(user)
     await user.click(await screen.findByRole('menuitem', { name: 'Tasks' }))

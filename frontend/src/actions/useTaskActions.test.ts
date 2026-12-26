@@ -33,12 +33,14 @@ vi.mock('@/queries', () => ({
   useUpdateNotificationConfig: () => m.updateConfig,
 }))
 
+const saved = { id: 't1', title: 'BINS' }
+
 type Mutate = ReturnType<typeof vi.fn>
-type Callbacks = { onSuccess?: () => void; onError?: (error: Error) => void }
+type Callbacks = { onSuccess?: (response: unknown) => void; onError?: (error: Error) => void }
 
 const variablesOf = (mutate: Mutate) => mutate.mock.calls[0]?.[0]
 const callbacksOf = (mutate: Mutate) => (mutate.mock.calls[0]?.[1] ?? {}) as Callbacks
-const succeed = (mutate: Mutate) => callbacksOf(mutate).onSuccess?.()
+const succeed = (mutate: Mutate) => callbacksOf(mutate).onSuccess?.({ data: [saved] })
 const failWith = (mutate: Mutate, message = 'boom') => callbacksOf(mutate).onError?.(new Error(message))
 
 const setup = () => {
@@ -291,4 +293,14 @@ describe('pending flags', () => {
 
     expect(setup().actions.pending).toEqual(allFalse)
   })
+})
+
+it('updateTask hands over the task as the server stored it', () => {
+  const { actions } = setup()
+  const onDone = vi.fn()
+  actions.updateTask('t1', request, onDone)
+
+  succeed(m.updateTask.mutate)
+
+  expect(onDone).toHaveBeenCalledExactlyOnceWith(saved)
 })

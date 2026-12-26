@@ -257,7 +257,7 @@ const EditForm: React.FC<Shared & { task: TaskDto }> = ({ task, taskAreas, actio
       return
     }
     setErrors({})
-    actions.updateTask(task.id, parsed.data)
+    actions.updateTask(task.id, parsed.data, (saved) => saved && setValues(taskToForm(saved)))
   }
 
   const updatedBy = task.updatedByUser ? ` by ${task.updatedByUser}` : ''

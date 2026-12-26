@@ -68,7 +68,7 @@ describe('the new task form', () => {
 
     expect(await screen.findByText('Created “Bins”')).toBeVisible()
     await expectDrawerClosed()
-    expect(await screen.findByText('Bins')).toBeInTheDocument()
+    expect(await screen.findByText('BINS')).toBeInTheDocument()
     expect(backend.changes()).toHaveLength(1)
     expect(backend.sent('POST', '/v1/tasks')[0].body).toEqual({
       title: 'Bins',
