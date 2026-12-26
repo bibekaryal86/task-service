@@ -92,3 +92,11 @@ export const toIsoDate = (dateValue: string | undefined) => {
   const date = DATE_ONLY.test(dateValue) ? new Date(`${dateValue}T00:00:00`) : new Date(dateValue)
   return date.toISOString()
 }
+
+/** Moves a date-time to another day (`YYYY-MM-DD`), keeping its local time of day. */
+export const moveToDay = (dateTime: string, day: string) => {
+  const [year, month, date] = day.split('-').map(Number)
+  const moved = new Date(dateTime)
+  moved.setFullYear(year, month - 1, date)
+  return moved.toISOString()
+}

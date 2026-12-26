@@ -1,4 +1,5 @@
 import type { Express } from 'express'
+import { createTask } from 'node-cron'
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -28,7 +29,9 @@ import {
   seedTaskItem,
 } from './support/seed'
 
+import type { ScheduledJob } from '@/api/jobs/jobs.types'
 import { env } from '@/config/env'
+import type { JobRunner } from '@/workers/job.runner'
 
 vi.mock('@/database/drizzle', async () => {
   const { getTestDatabase } = await import('./support/database')
@@ -56,15 +59,16 @@ const STATUS = {
 } as const
 
 const JOBS = {
-  generate: { name: 'generate-instances', gapSeconds: 59 * 60 },
-  send: { name: 'send-notifications', gapSeconds: 50 },
+  generate: { name: 'generate-instances', gapSeconds: 5 * 60 - 10 },
+  send: { name: 'send-notifications', gapSeconds: 5 * 60 - 10 },
+  cleanup: { name: 'cleanup', gapSeconds: 23 * 60 * 60 },
 } as const
 
 type Json = Record<string, unknown>
-type Outcome = { job: string; ran: boolean; result: Json; nextRunAt: string | null }
+type Outcome = { job: string; ran: boolean; result: Json; nextRunAt: Date | null }
 
 // ---- time ----
-// Reminders are due relative to the real clock, because the endpoints decide with new Date().
+// Reminders are due relative to the real clock, because the jobs decide with new Date().
 const at = (offsetMs: number) => new Date(Date.now() + offsetMs)
 const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z')
 const inDays = (days: number) => iso(Date.now() + days * DAY)
@@ -73,11 +77,14 @@ const plusDays = (isoDate: string, days: number) => iso(Date.parse(isoDate) + da
 const clock = (instant: Date, offsetHours = 0) =>
   new Date(instant.getTime() + offsetHours * HOUR).toISOString().slice(11, 19)
 
-describe('jobs HTTP integration', () => {
+describe('jobs integration', () => {
   let workerApp: Express
   let serverApp: Express
   let creds: { user: string; pass: string; headerName: string; headerValue: string }
   let keepDays: number
+  let jobs: ScheduledJob[]
+  let runner: JobRunner
+  let JobScheduler: typeof import('@/workers/job.scheduler').JobScheduler
 
   beforeAll(async () => {
     stubAuthService()
@@ -96,6 +103,12 @@ describe('jobs HTTP integration', () => {
     const { createApp } = await import('../src/app')
     workerApp = await createApp(false)
     serverApp = await createApp(true)
+
+    const { createJobs } = await import('../src/workers/job.definitions')
+    const { JobRunner } = await import('../src/workers/job.runner')
+    ;({ JobScheduler } = await import('../src/workers/job.scheduler'))
+    jobs = createJobs()
+    runner = new JobRunner()
   })
 
   afterAll(async () => {
@@ -108,15 +121,22 @@ describe('jobs HTTP integration', () => {
     resetOutbox()
   })
 
-  // ---- calling the endpoints ----
+  // ---- calling the endpoints and running the jobs ----
 
   const basic = (user: string, pass: string) => `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`
   const goodHeaders = (): Record<string, string> => ({
     Authorization: basic(creds.user, creds.pass),
     [creds.headerName]: creds.headerValue,
   })
-  const job = (path: string, headers: Record<string, string> = goodHeaders()) =>
+  const endpoint = (path: string, headers: Record<string, string> = goodHeaders()) =>
     request(workerApp).get(`/job/v1/${path}`).set(headers)
+
+  /** What the scheduler does on every tick of a job. */
+  async function trigger(name: string): Promise<Outcome> {
+    const job = jobs.find((j) => j.name === name)
+    if (!job) throw new Error(`No job named ${name}`)
+    return runner.run(job, job.execute)
+  }
 
   /** Makes the job eligible again, as if its minimum gap had passed. */
   const makeDue = (name: string) =>
@@ -124,8 +144,7 @@ describe('jobs HTTP integration', () => {
 
   async function run(name: string): Promise<Outcome> {
     await makeDue(name)
-    const res = await job(name).expect(200)
-    return res.body.data[0] as Outcome
+    return trigger(name)
   }
   const runSend = () => run(JOBS.send.name)
   const runGenerate = () => run(JOBS.generate.name)
@@ -266,44 +285,41 @@ describe('jobs HTTP integration', () => {
 
   // =========================================================================================
 
-  describe('the run gate (both jobs)', () => {
+  describe('the run gate (every job)', () => {
     it.each(Object.values(JOBS))('$name: the first call runs and records the run', async ({ name }) => {
-      const res = await job(name).expect(200)
+      const outcome = await trigger(name)
 
-      expect(res.body.data).toHaveLength(1)
-      expect(res.body.data[0]).toMatchObject({ job: name, ran: true, nextRunAt: '' })
-      expect(res.body.data[0].result).toEqual(expect.any(Object))
+      expect(outcome).toMatchObject({ job: name, ran: true, nextRunAt: null })
+      expect(outcome.result).toEqual(expect.any(Object))
 
       const row = await jobRow(name)
       expect(row).toMatchObject({ status: 'successful', runCount: 1, failureCount: 0, lastError: null })
       expect(row?.lastSuccessAt).not.toBeNull()
       expect(row?.lastDurationMs).toBeGreaterThanOrEqual(0)
-      expect(row?.lastResult).toEqual(res.body.data[0].result)
+      expect(row?.lastResult).toEqual(outcome.result)
     })
 
     it.each(Object.values(JOBS))(
       '$name: waits $gapSeconds seconds from the start of a run',
       async ({ name, gapSeconds }) => {
-        await job(name).expect(200)
+        await trigger(name)
 
         expect((await jobRow(name))?.gapSeconds).toBe(gapSeconds)
       },
     )
 
     it.each(Object.values(JOBS))('$name: a call before the gap has passed does not run the job', async ({ name }) => {
-      await job(name).expect(200)
+      await trigger(name)
 
-      const res = await job(name).expect(200) // skipping is a normal outcome, not an error
-      const outcome = res.body.data[0] as Outcome
+      const outcome = await trigger(name) // skipping is a normal outcome, not an error
       expect(outcome).toMatchObject({ job: name, ran: false, result: { reason: 'too_early' } })
-      expect(outcome.nextRunAt).toEqual(expect.any(String))
-      expect(Date.parse(String(outcome.nextRunAt))).toBeGreaterThan(Date.now())
+      expect(outcome.nextRunAt?.getTime()).toBeGreaterThan(Date.now())
 
       expect((await jobRow(name))?.runCount).toBe(1) // not counted as a run
     })
 
     it.each(Object.values(JOBS))('$name: runs again once the gap has passed', async ({ name }) => {
-      await job(name).expect(200)
+      await trigger(name)
 
       const second = await run(name)
       expect(second.ran).toBe(true)
@@ -311,18 +327,15 @@ describe('jobs HTTP integration', () => {
     })
 
     it('does not skip a job because the other one just ran', async () => {
-      await job(JOBS.send.name).expect(200)
+      await trigger(JOBS.send.name)
 
-      const res = await job(JOBS.generate.name).expect(200)
-      expect(res.body.data[0]).toMatchObject({ job: JOBS.generate.name, ran: true })
+      const outcome = await trigger(JOBS.generate.name)
+      expect(outcome).toMatchObject({ job: JOBS.generate.name, ran: true })
     })
 
     it.each(Object.values(JOBS))('$name: only one of two simultaneous calls runs', async ({ name }) => {
-      const [a, b] = await Promise.all([job(name), job(name)])
+      const outcomes = await Promise.all([trigger(name), trigger(name)])
 
-      expect(a.status).toBe(200)
-      expect(b.status).toBe(200)
-      const outcomes = [a, b].map((r) => r.body.data[0] as Outcome)
       expect(outcomes.filter((o) => o.ran)).toHaveLength(1)
       expect((await jobRow(name))?.runCount).toBe(1)
     })
@@ -334,9 +347,9 @@ describe('jobs HTTP integration', () => {
         [JOBS.send.name],
       )
 
-      const res = await job(JOBS.send.name).expect(200)
+      const outcome = await trigger(JOBS.send.name)
 
-      expect(res.body.data[0]).toMatchObject({ ran: false, result: { reason: 'already_running' } })
+      expect(outcome).toMatchObject({ ran: false, result: { reason: 'already_running' } })
       expect(await jobRow(JOBS.send.name)).toMatchObject({ status: 'running', runCount: 1 })
     })
 
@@ -347,42 +360,41 @@ describe('jobs HTTP integration', () => {
         [JOBS.send.name],
       )
 
-      const res = await job(JOBS.send.name).expect(200)
+      const outcome = await trigger(JOBS.send.name)
 
-      expect(res.body.data[0]).toMatchObject({ ran: true })
+      expect(outcome).toMatchObject({ ran: true })
       expect(await jobRow(JOBS.send.name)).toMatchObject({ status: 'successful', runCount: 2 })
     })
 
     it.each([
       [JOBS.send.name, 'notification_logs'],
       [JOBS.generate.name, 'tasks'],
-    ])('%s: a failing run returns 500, is recorded, and may be retried straight away', async (name, table) => {
-      const failed = await withTableMissing(table, () => job(name))
-      expect(failed.status).toBe(500)
-      expect(JSON.stringify(failed.body)).not.toContain(table) // the cause stays in the logs
+      [JOBS.cleanup.name, 'notification_logs'],
+    ])('%s: a failing run throws, is recorded, and may be retried straight away', async (name, table) => {
+      await withTableMissing(table, () => expect(trigger(name)).rejects.toThrow())
 
       expect(await jobRow(name)).toMatchObject({ status: 'failed', runCount: 1, failureCount: 1 })
       expect((await jobRow(name))?.lastError).toEqual(expect.any(String))
       expect((await jobRow(name))?.lastSuccessAt).toBeNull()
 
       // no waiting for the gap after a failure
-      const retry = await job(name).expect(200)
-      expect(retry.body.data[0]).toMatchObject({ ran: true })
+      const retry = await trigger(name)
+      expect(retry).toMatchObject({ ran: true })
       expect(await jobRow(name)).toMatchObject({ status: 'successful', runCount: 2, failureCount: 1, lastError: null })
     })
   })
 
   describe('status', () => {
     it('is empty before any job has run', async () => {
-      const res = await job('status').expect(200)
+      const res = await endpoint('status').expect(200)
       expect(res.body.data).toEqual([])
     })
 
     it('lists every job that has run, ordered by name', async () => {
-      await job(JOBS.send.name).expect(200)
-      await job(JOBS.generate.name).expect(200)
+      await trigger(JOBS.send.name)
+      await trigger(JOBS.generate.name)
 
-      const res = await job('status').expect(200)
+      const res = await endpoint('status').expect(200)
       expect(res.body.data.map((j: Json) => j[STATUS.name])).toEqual([JOBS.generate.name, JOBS.send.name])
       expect(res.body.data[0]).toMatchObject({
         [STATUS.status]: 'successful',
@@ -394,9 +406,9 @@ describe('jobs HTTP integration', () => {
     })
 
     it('shows the last failure and the failure count', async () => {
-      await withTableMissing('notification_logs', () => job(JOBS.send.name))
+      await withTableMissing('notification_logs', () => expect(trigger(JOBS.send.name)).rejects.toThrow())
 
-      const res = await job('status').expect(200)
+      const res = await endpoint('status').expect(200)
       expect(res.body.data[0]).toMatchObject({
         [STATUS.name]: JOBS.send.name,
         [STATUS.status]: 'failed',
@@ -407,10 +419,10 @@ describe('jobs HTTP integration', () => {
     })
 
     it('does not run, or change, any job', async () => {
-      await job(JOBS.send.name).expect(200)
+      await trigger(JOBS.send.name)
       const before = await jobRow(JOBS.send.name)
 
-      await job('status').expect(200)
+      await endpoint('status').expect(200)
 
       expect(await jobRow(JOBS.send.name)).toEqual(before)
       expect(await jobRow(JOBS.generate.name)).toBeNull()
@@ -457,6 +469,133 @@ describe('jobs HTTP integration', () => {
       expect(instances[1]?.dueDate.toISOString()).toBe(new Date(plusDays(completedDate, 7)).toISOString())
       expect(instances[0]?.status).toBe('completed')
       expect(instances[1]?.status).toBe('pending')
+    })
+
+    describe('after an instance was skipped', () => {
+      const noonToday = () => new Date().toISOString().slice(0, 10) + 'T12:00:00Z' // members are in UTC
+      const setStatus = (id: string, status: 'skipped' | 'pending') =>
+        queryTestDatabase('UPDATE task_instances SET status = $1 WHERE id = $2', [status, id])
+      const complete = (id: string, memberId: string, completedAt: string) =>
+        queryTestDatabase(
+          `UPDATE task_instances SET status = 'completed', completed_at = $1, completed_by = $2 WHERE id = $3`,
+          [completedAt, memberId, id],
+        )
+      const pendingOf = async (taskId: string) =>
+        (await instancesOf(taskId)).filter((i) => i.status === 'pending').map((i) => iso(i.dueDate.getTime()))
+
+      /** A task whose first instance, due on its start date, was skipped. */
+      async function seedSkipped(startDate: string, recurrence = 7, endDate: string | null = null) {
+        const member = await seedMember(1)
+        const task = await seedScheduledTask({ assignedTo: member, recurrence, startDate, endDate })
+        const instance = await seedInstance(task, member, startDate)
+        await setStatus(instance, 'skipped')
+        return { member, task, instance }
+      }
+
+      // [due date of the skipped one, due date of the next one], in days from today, for a weekly task
+      it.each([
+        [2, 9],
+        [0, 7],
+        [-1, 6],
+        [-7, 0], // due today, even if the time has passed
+        [-8, 6],
+        [-30, 5], // no backlog
+      ])('creates only the next one that is not over (%i -> %i)', async (skipped, next) => {
+        const { task } = await seedSkipped(plusDays(noonToday(), skipped))
+
+        expect((await runGenerate()).result).toMatchObject({ created: 1, failed: 0 })
+        expect(await pendingOf(task)).toEqual([plusDays(noonToday(), next)])
+
+        expect((await runGenerate()).result).toMatchObject({ created: 0 })
+      })
+
+      it('continues after a skip that followed a completion, and after a completion that followed a skip', async () => {
+        const { member, task, instance } = await seedSkipped(plusDays(noonToday(), -10))
+        await complete(instance, member, plusDays(noonToday(), -8))
+        await runGenerate()
+        expect(await pendingOf(task)).toEqual([plusDays(noonToday(), -1)])
+
+        await setStatus(only(await instanceIds(task), 1), 'skipped')
+        await runGenerate()
+        expect(await pendingOf(task)).toEqual([plusDays(noonToday(), 6)])
+
+        await complete(only(await instanceIds(task), 2), member, noonToday())
+        await runGenerate()
+        expect(await pendingOf(task)).toEqual([plusDays(noonToday(), 7)])
+      })
+
+      it('counts from the date it was rescheduled to', async () => {
+        const { task, instance } = await seedSkipped(noonToday())
+        await queryTestDatabase('UPDATE task_instances SET due_date = $1 WHERE id = $2', [
+          plusDays(noonToday(), 2),
+          instance,
+        ])
+
+        await runGenerate()
+
+        expect(await pendingOf(task)).toEqual([plusDays(noonToday(), 9)])
+      })
+
+      it('does not get stuck when it was rescheduled to an earlier date', async () => {
+        const { task, instance } = await seedSkipped(plusDays(noonToday(), 2), 1)
+        await queryTestDatabase('UPDATE task_instances SET due_date = $1 WHERE id = $2', [
+          plusDays(noonToday(), 1),
+          instance,
+        ])
+
+        await runGenerate()
+
+        expect(await pendingOf(task)).toEqual([plusDays(noonToday(), 3)])
+      })
+
+      it('adds nothing while a later one is pending, even if that is overdue', async () => {
+        const { member, task } = await seedSkipped(plusDays(noonToday(), -20))
+        const later = await seedInstance(task, member, plusDays(noonToday(), -13))
+
+        expect((await runGenerate()).result).toMatchObject({ created: 0 })
+        expect(await instanceIds(task)).toHaveLength(2)
+        expect(await instanceIds(task)).toContain(later)
+      })
+
+      it('adds nothing when the skipped one is reopened and completed after the next one was created', async () => {
+        const { member, task, instance } = await seedSkipped(plusDays(noonToday(), -1))
+        await runGenerate()
+        await complete(instance, member, noonToday())
+
+        expect((await runGenerate()).result).toMatchObject({ created: 0 })
+        expect(await pendingOf(task)).toEqual([plusDays(noonToday(), 6)])
+      })
+
+      it('adds nothing after the end date', async () => {
+        const { task } = await seedSkipped(noonToday(), 7, plusDays(noonToday(), 6))
+
+        expect((await runGenerate()).result).toMatchObject({ created: 0 })
+        expect(await pendingOf(task)).toEqual([])
+      })
+
+      it('fails only that task when the timezone of the assignee is invalid', async () => {
+        const { member, task } = await seedSkipped(noonToday())
+        await breakTimezone(member)
+
+        expect((await runGenerate()).result).toMatchObject({ tasks: 1, created: 0, failed: 1 })
+        expect(await pendingOf(task)).toEqual([])
+      })
+
+      it('goes by the day and the clock of the assignee', async () => {
+        const { createTaskLifecycle } = await import('../src/domain')
+        const next = (due: string, timeZone: string, now: string) =>
+          iso(
+            createTaskLifecycle()
+              .dateAfterSkip({ dueDate: new Date(due), originalDueDate: new Date(due) }, 1, timeZone, new Date(now))
+              .getTime(),
+          )
+
+        // 02:00 UTC on March 11 is still March 10 in New York, so what was due there on the 10th at 09:00 is not over
+        expect(next('2026-03-09T13:00:00Z', 'America/New_York', '2026-03-11T02:00:00Z')).toBe('2026-03-10T13:00:00Z')
+        expect(next('2026-03-09T13:00:00Z', 'UTC', '2026-03-11T02:00:00Z')).toBe('2026-03-11T13:00:00Z')
+        // 09:00 stays 09:00 when the clocks change, on March 8
+        expect(next('2026-03-07T14:00:00Z', 'America/New_York', '2026-03-07T15:00:00Z')).toBe('2026-03-08T13:00:00Z')
+      })
     })
 
     it('attributes everything it creates to the system actor', async () => {
@@ -578,9 +717,9 @@ describe('jobs HTTP integration', () => {
       })
       await breakTimezone(broken)
 
-      const res = await job(JOBS.generate.name).expect(200) // one bad task does not fail the job
+      const outcome = await trigger(JOBS.generate.name) // one bad task does not fail the job
 
-      expect(res.body.data[0].result).toMatchObject({ tasks: 2, created: 1, failed: 1 })
+      expect(outcome.result).toMatchObject({ tasks: 2, created: 1, failed: 1 })
       expect(await instanceIds(brokenTask)).toEqual([]) // its own transaction rolled back
       expect(await instanceIds(healthyTask)).toHaveLength(1)
       expect(await jobRow(JOBS.generate.name)).toMatchObject({ status: 'successful', failureCount: 0 })
@@ -664,6 +803,8 @@ describe('jobs HTTP integration', () => {
         ['1 day', 1],
         ['2 days', 2],
         ['7 days', 7],
+        ['14 days', 14],
+        ['30 days', 30],
       ])('lead time %s fires at the send time on the day %i day(s) before', async (lead, days) => {
         const member = await seedMember(1)
         const firedAgo = at(-HOUR)
@@ -796,7 +937,7 @@ describe('jobs HTTP integration', () => {
 
       it.each<[string, number]>([
         ['more than two days overdue', -3 * DAY],
-        ['more than eight days away', 9 * DAY],
+        ['due long after its reminder would fire', 9 * DAY],
       ])('does not even look at an instance %s', async (_label, dueOffset) => {
         const member = await seedMember(1)
         await seedReminder({ assignee: member, due: at(dueOffset) })
@@ -910,9 +1051,9 @@ describe('jobs HTTP integration', () => {
         for (let i = 1; i <= 7; i++) await seedInstance(task, member, at(-i * MIN).toISOString())
         outbox.status = 500
 
-        const res = await job(JOBS.send.name).expect(200) // failed sends do not fail the job
+        const outcome = await trigger(JOBS.send.name) // failed sends do not fail the job
 
-        expect(res.body.data[0].result).toMatchObject({ candidates: 7, due: 7, sent: 0, failed: 7 })
+        expect(outcome.result).toMatchObject({ candidates: 7, due: 7, sent: 0, failed: 7 })
         const logs = await logRows()
         expect(logs).toHaveLength(7)
         expect(logs.every((l) => l.status === 'failed' && l.attempts === 1)).toBe(true)
@@ -1069,14 +1210,13 @@ describe('jobs HTTP integration', () => {
       if (!(keepDays >= 1)) throw new Error(`env.audit.daysToKeep must be at least 1 for these tests, got ${keepDays}`)
     })
 
-    // Margins of two hours on both sides, because the cutoff is computed when the request arrives
+    // Margins of two hours on both sides, because the cutoff is computed when the job runs
     const keepMs = () => keepDays * DAY
     const old = () => at(-(keepMs() + 2 * HOUR)).toISOString() // just outside the retention window
     const recent = () => at(-(keepMs() - 2 * HOUR)).toISOString() // just inside it
 
-    const cleanup = (headers: Record<string, string> = goodHeaders()) => job('cleanup', headers)
-    const deletedCount = (res: { body: { metadata: { responseCrudInfo: { deletedRowsCount: number } } } }) =>
-      res.body.metadata.responseCrudInfo.deletedRowsCount
+    const cleanup = () => run(JOBS.cleanup.name)
+    const deletedCount = ({ result }: Outcome) => Number(result.auditLogs) + Number(result.notificationLogs)
 
     // Synthetic audit rows get their own table name, so the rows the real triggers write never interfere
     const seedAudit = (changedAt: string, action: 'INSERT' | 'UPDATE' | 'DELETE' = 'UPDATE') =>
@@ -1108,10 +1248,9 @@ describe('jobs HTTP integration', () => {
       await seedLogAt(parent, recent())
       await seedLogAt(parent, at(-MIN).toISOString())
 
-      const res = await cleanup().expect(200)
+      const outcome = await cleanup()
 
-      expect(res.body.data).toEqual([])
-      expect(deletedCount(res)).toBe(3 + 4)
+      expect(outcome.result).toEqual({ auditLogs: 3, notificationLogs: 4 })
       expect(await markedAudit()).toBe(2)
       expect(await allLogs()).toBe(2)
     })
@@ -1128,9 +1267,9 @@ describe('jobs HTTP integration', () => {
           await seedLogAt(parent, old())
         }
 
-        const res = await cleanup().expect(200)
+        const outcome = await cleanup()
 
-        expect(deletedCount(res)).toBe(1)
+        expect(deletedCount(outcome)).toBe(1)
         const left = await queryTestDatabase<{ t: Date | string }>(
           table === 'audit_logs'
             ? `SELECT changed_at AS t FROM audit_logs WHERE table_name = 'cleanup_test'`
@@ -1150,9 +1289,9 @@ describe('jobs HTTP integration', () => {
       const config = await seedConfig(parent.taskId, '1 day')
       await seedLog({ ...parent, type: 'automatic', configId: config, status: 'sent', sentAt: old() })
 
-      const res = await cleanup().expect(200)
+      const outcome = await cleanup()
 
-      expect(deletedCount(res)).toBe(3 + 5)
+      expect(deletedCount(outcome)).toBe(3 + 5)
       expect(await markedAudit()).toBe(0)
       expect(await allLogs()).toBe(0)
     })
@@ -1166,19 +1305,19 @@ describe('jobs HTTP integration', () => {
       )
       for (let i = 0; i < 3; i++) await seedLogAt(parent, old())
 
-      const res = await cleanup().expect(200)
+      const outcome = await cleanup()
 
-      expect(deletedCount(res)).toBe(303)
+      expect(deletedCount(outcome)).toBe(303)
       expect(await markedAudit()).toBe(0)
       expect(await allLogs()).toBe(0)
     })
 
     it('reports zero when there is nothing to delete', async () => {
-      const empty = await cleanup().expect(200)
+      const empty = await cleanup()
       expect(deletedCount(empty)).toBe(0)
 
       await seedAudit(recent())
-      const onlyRecent = await cleanup().expect(200)
+      const onlyRecent = await cleanup()
       expect(deletedCount(onlyRecent)).toBe(0)
       expect(await markedAudit()).toBe(1)
     })
@@ -1187,8 +1326,8 @@ describe('jobs HTTP integration', () => {
       await seedAudit(old())
       await seedAudit(recent())
 
-      const first = await cleanup().expect(200)
-      const second = await cleanup().expect(200) // not held back by a minimum gap
+      const first = await cleanup()
+      const second = await cleanup()
 
       expect(deletedCount(first)).toBe(1)
       expect(deletedCount(second)).toBe(0)
@@ -1200,14 +1339,14 @@ describe('jobs HTTP integration', () => {
       await seedAudit(old())
       await seedLogAt(parent, recent())
 
-      const onlyAudit = await cleanup().expect(200)
+      const onlyAudit = await cleanup()
       expect(deletedCount(onlyAudit)).toBe(1)
       expect(await allLogs()).toBe(1)
 
       await seedLogAt(parent, old())
       await seedAudit(recent())
 
-      const onlyLogs = await cleanup().expect(200)
+      const onlyLogs = await cleanup()
       expect(deletedCount(onlyLogs)).toBe(1)
       expect(await markedAudit()).toBe(1)
     })
@@ -1218,79 +1357,114 @@ describe('jobs HTTP integration', () => {
       await seedTaskItem(task, 'A', 1)
       await seedInstance(task, member)
       await seedConfig(task, '1 day')
-      await job(JOBS.send.name).expect(200) // creates a job record
+      await trigger(JOBS.send.name) // creates a job record
       await seedAudit(old())
 
       const tables = ['members', 'tasks', 'task_items', 'task_instances', 'notification_configs', 'job_runs']
       const sizes = () => Promise.all(tables.map((t) => count(`SELECT count(*)::int AS n FROM ${t}`)))
       const written = () => count(`SELECT count(*)::int AS n FROM audit_logs WHERE table_name <> 'cleanup_test'`)
+      await run(JOBS.cleanup.name) // so that its own job record exists too
+      await seedAudit(old())
       const sizesBefore = await sizes()
       const writtenBefore = await written()
       expect(writtenBefore).toBeGreaterThan(0) // the triggers wrote rows for the data above
 
-      await cleanup().expect(200)
+      await cleanup()
 
       expect(await sizes()).toEqual(sizesBefore)
       expect(await written()).toBe(writtenBefore)
     })
 
-    it('finishes the cleanup on a retry after a failure, without leaking the cause', async () => {
+    it('finishes the cleanup on a retry after a failure', async () => {
       const parent = await seedLogParent()
       await seedAudit(old())
       await seedAudit(recent())
       await seedLogAt(parent, old())
       await seedLogAt(parent, recent())
 
-      const failed = await withTableMissing('notification_logs', () => cleanup())
-      expect(failed.status).toBe(500)
-      expect(JSON.stringify(failed.body)).not.toContain('notification_logs')
+      await withTableMissing('notification_logs', () => expect(cleanup()).rejects.toThrow())
 
-      await cleanup().expect(200) // nothing is held back after a failure
+      await trigger(JOBS.cleanup.name) // nothing is held back after a failure
 
       expect(await markedAudit()).toBe(1) // only the recent audit row is left
       expect(await allLogs()).toBe(1) // only the recent log is left
     })
+  })
 
-    describe('as a destructive endpoint', () => {
-      it.each<[string, () => Record<string, string>]>([
-        ['no credentials', () => ({})],
-        ['basic auth only', () => ({ Authorization: basic(creds.user, creds.pass) })],
-        ['the secret header only', () => ({ [creds.headerName]: creds.headerValue })],
-        ['a wrong password', () => ({ ...goodHeaders(), Authorization: basic(creds.user, `${creds.pass}x`) })],
-      ])('deletes nothing for %s', async (_label, headers) => {
-        const parent = await seedLogParent()
-        await seedAudit(old())
-        await seedLogAt(parent, old())
+  // =========================================================================================
 
-        await cleanup(headers()).expect(401)
+  describe('the schedule', () => {
+    it('runs every job, on a schedule wider than its minimum gap', () => {
+      expect(jobs.map((j) => j.name).sort()).toEqual(
+        Object.values(JOBS)
+          .map((j) => j.name)
+          .sort(),
+      )
+      for (const job of jobs) {
+        const task = createTask(job.cron, () => undefined, { timezone: 'Etc/UTC' })
+        const [first, second] = task.getNextRuns(2).map((d) => d.getTime())
+        expect(Number(second) - Number(first)).toBeGreaterThan(job.minGapMs)
+        void task.destroy()
+      }
+    })
 
-        expect(await markedAudit()).toBe(1)
-        expect(await allLogs()).toBe(1)
-      })
+    it('never starts two jobs in the same minute', () => {
+      const tasks = jobs.map((job) => createTask(job.cron, () => undefined, { timezone: 'Etc/UTC' }))
+      const day = Date.UTC(2026, 0, 1)
+      for (let minute = 0; minute < 24 * 60; minute++) {
+        const date = new Date(day + minute * MIN)
+        expect(tasks.filter((task) => task.match(date)).length).toBeLessThanOrEqual(1)
+      }
+      for (const task of tasks) void task.destroy()
+    })
 
-      it.each(['post', 'put', 'delete'] as const)('does not delete anything on %s', async (method) => {
-        await seedAudit(old())
+    const everySecond = (execute: ScheduledJob['execute'], name = 'test-job'): ScheduledJob => ({
+      name,
+      cron: '* * * * * *',
+      minGapMs: 0,
+      maxRuntimeMs: MIN,
+      execute,
+    })
 
-        await request(workerApp)[method]('/job/cleanup').set(goodHeaders()).expect(404)
+    it('runs jobs on their schedule, keeps going after a failure, and stops', async () => {
+      const execute = vi.fn(async () => ({ ok: true }))
+      execute.mockRejectedValueOnce(new Error('first run fails'))
+      const scheduler = new JobScheduler([everySecond(execute)], runner)
 
-        expect(await markedAudit()).toBe(1)
-      })
+      scheduler.start()
+      try {
+        await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(2), { timeout: 5_000 })
+      } finally {
+        await scheduler.stop()
+      }
 
-      it('is not served by the API app', async () => {
-        await seedAudit(old())
+      const calls = execute.mock.calls.length
+      expect(await jobRow('test-job')).toMatchObject({ status: 'successful', failureCount: 1, runCount: calls })
+      await new Promise((resolve) => setTimeout(resolve, 1_200))
+      expect(execute).toHaveBeenCalledTimes(calls)
+    })
 
-        await request(serverApp).get('/job/cleanup').set(goodHeaders()).expect(404)
+    it('waits for a run in progress before it has stopped', async () => {
+      let finish = () => {}
+      const execute = vi.fn(() => new Promise<Json>((resolve) => (finish = () => resolve({ ok: true }))))
+      const scheduler = new JobScheduler([everySecond(execute)], runner)
 
-        expect(await markedAudit()).toBe(1)
-      })
+      scheduler.start()
+      await vi.waitFor(() => expect(execute).toHaveBeenCalled(), { timeout: 5_000 })
+      let stopped = false
+      const stopping = scheduler.stop().then(() => (stopped = true))
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      expect(stopped).toBe(false)
+
+      finish()
+      await stopping
+      expect(await jobRow('test-job')).toMatchObject({ status: 'successful', runCount: 1 })
     })
   })
 
   // =========================================================================================
 
   describe('security', () => {
-    const routes = [JOBS.generate.name, JOBS.send.name, 'status', 'cleanup']
-
     const wrong: [string, () => Record<string, string>][] = [
       ['no credentials', () => ({})],
       ['basic auth only', () => ({ Authorization: basic(creds.user, creds.pass) })],
@@ -1311,22 +1485,15 @@ describe('jobs HTTP integration', () => {
       ],
     ]
 
-    it.each(routes)('accepts the right credentials on %s', async (path) => {
-      await job(path).expect(200)
+    it('accepts the right credentials', async () => {
+      await endpoint('status').expect(200)
     })
 
-    it.each(wrong)('rejects %s with 401, and runs nothing', async (_label, headers) => {
-      const res = await job(JOBS.send.name, headers())
+    it.each(wrong)('rejects %s with 401', async (_label, headers) => {
+      const res = await endpoint('status', headers())
 
       expect(res.status).toBe(401)
       expect(res.headers['www-authenticate']).toMatch(/^Basic/i)
-      expect(await jobRow(JOBS.send.name)).toBeNull()
-    })
-
-    it.each(routes)('rejects a request without credentials on %s', async (path) => {
-      await job(path, {}).expect(401)
-      expect(await jobRow(JOBS.send.name)).toBeNull()
-      expect(await jobRow(JOBS.generate.name)).toBeNull()
     })
 
     it('gives the same answer whichever check failed', async () => {
@@ -1334,7 +1501,7 @@ describe('jobs HTTP integration', () => {
       const answers = new Set<string>()
 
       for (const [, headers] of wrong) {
-        const res = await job(JOBS.send.name, headers())
+        const res = await endpoint('status', headers())
         expect(res.status).toBe(401)
 
         const message = String(res.body.metadata?.responseStatusInfo?.errMsg)
@@ -1355,18 +1522,25 @@ describe('jobs HTTP integration', () => {
 
     it('does not accept an API bearer token', async () => {
       const token = tokenWithPermissionNames('TASKSVC_TASK_READ')
-      await request(workerApp).get(`/job/v1/${JOBS.send.name}`).set('Authorization', `Bearer ${token}`).expect(401)
+      await request(workerApp).get('/job/v1/status').set('Authorization', `Bearer ${token}`).expect(401)
     })
 
-    it('answers 401 for an unknown job without credentials, and 404 with them', async () => {
-      await job('does-not-exist', {}).expect(401) // does not reveal which jobs exist
-      await job('does-not-exist').expect(404)
+    it('answers 401 for an unknown path without credentials, and 404 with them', async () => {
+      await endpoint('does-not-exist', {}).expect(401) // does not reveal which paths exist
+      await endpoint('does-not-exist').expect(404)
     })
 
     it('supports GET only', async () => {
-      await request(workerApp).post(`/job/v1/${JOBS.send.name}`).set(goodHeaders()).expect(404)
-      await request(workerApp).delete(`/job/v1/${JOBS.send.name}`).set(goodHeaders()).expect(404)
-      expect(await jobRow(JOBS.send.name)).toBeNull()
+      await request(workerApp).post('/job/v1/status').set(goodHeaders()).expect(404)
+      await request(workerApp).delete('/job/v1/status').set(goodHeaders()).expect(404)
+    })
+
+    it.each(Object.values(JOBS))('$name cannot be started over HTTP', async ({ name }) => {
+      for (const app of [workerApp, serverApp]) {
+        await request(app).get(`/job/v1/${name}`).set(goodHeaders()).expect(404)
+        await request(app).post(`/job/v1/${name}`).set(goodHeaders()).expect(404)
+      }
+      expect(await jobRow(name)).toBeNull()
     })
 
     it('keeps the health check public', async () => {
@@ -1383,9 +1557,11 @@ describe('jobs HTTP integration', () => {
     })
 
     it('does not serve the job endpoints from the API', async () => {
-      await request(serverApp).get(`/job/v1/${JOBS.send.name}`).set(goodHeaders()).expect(404)
       await request(serverApp).get('/job/v1/status').set(goodHeaders()).expect(404)
-      expect(await jobRow(JOBS.send.name)).toBeNull()
+    })
+
+    it('answers App Engine warmup requests on the worker, without credentials', async () => {
+      await request(workerApp).get('/_ah/warmup').expect(200)
     })
 
     it('serves the health check from both', async () => {
@@ -1396,7 +1572,7 @@ describe('jobs HTTP integration', () => {
     it('does not authenticate the job endpoints through the auth service', async () => {
       // the invalid token would be refused by the auth service, but the worker never asks it
       await request(workerApp)
-        .get(`/job/v1/${JOBS.send.name}`)
+        .get('/job/v1/status')
         .set({ ...goodHeaders(), 'x-unused': testAuthTokens.invalid })
         .expect(200)
     })

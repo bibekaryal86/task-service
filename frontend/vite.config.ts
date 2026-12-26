@@ -43,18 +43,19 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    pool: 'vmThreads',
+    // Not vmThreads: it leaks memory from file to file, until the worker runs out of heap on small CI runners.
+    pool: 'threads',
     environmentOptions: { jsdom: { url: 'http://localhost:3000' } },
     globals: true,
     setupFiles: ['./src/tests/setup.ts'],
     css: false,
-    exclude: ['e2e/**', 'node_modules/**'],
+    exclude: ['tests/e2e/**', 'node_modules/**'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
       include: ['src/**/*.{ts,tsx}'],
       exclude: ['src/tests/**', 'src/**/*.d.ts', 'src/main.tsx'],
-      thresholds: { lines: 70, functions: 70, branches: 70, statements: 70 },
+      thresholds: { lines: 90, functions: 90, branches: 90, statements: 90 },
     },
   },
 })

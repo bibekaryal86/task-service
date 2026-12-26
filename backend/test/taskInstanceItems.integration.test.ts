@@ -508,7 +508,7 @@ describe('task instance items HTTP integration', () => {
         .expect(400)
 
       expect(res.body.data).toEqual([])
-      expect(res.body.metadata.responseStatusInfo.errMsg).toContain('"Unrecognized keys: "isCompleted", "completedBy"')
+      expect(res.body.metadata.responseStatusInfo.errMsg).toContain('Unrecognized keys: "isCompleted", "completedBy"')
     })
 
     it('records the caller in the audit trail', async () => {

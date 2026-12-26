@@ -1,5 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { MemberUpdateRequest } from 'task-service-common'
+import { type MemberUpdateRequest, PAGE_MAX_LIMIT, PAGE_MIN_DEFAULT } from 'task-service-common'
+
+import { readAllPages } from './readAllPages.ts'
 
 import { membersService } from '@/services'
 
@@ -14,10 +16,7 @@ const membersReadQueries = {
   list: () =>
     queryOptions({
       queryKey: membersQueryKeys.lists(),
-      queryFn: async () => {
-        const response = await membersService.readMembers()
-        return response.data
-      },
+      queryFn: () => readAllPages(membersService.readMembers, { page: PAGE_MIN_DEFAULT, limit: PAGE_MAX_LIMIT }),
       staleTime: 60_000,
     }),
 
@@ -45,9 +44,10 @@ export const useCreateMember = () => {
   })
 }
 
-export const useReadMembers = () =>
+export const useReadMembers = (enabled = true) =>
   useQuery({
     ...membersReadQueries.list(),
+    enabled,
     select: (members) => ({ members }),
   })
 

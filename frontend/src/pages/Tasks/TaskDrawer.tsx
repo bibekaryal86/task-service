@@ -14,30 +14,31 @@ import {
   IconButton,
   MenuItem,
   Stack,
-  Table,
-  TableContainer,
-  TableHead,
-  TableCell,
-  TableRow,
   TextField,
   Typography,
-  TableBody,
 } from '@mui/material'
 import React, { useMemo, useState } from 'react'
-import { type MemberDto, TaskCreateSchema, type TaskDtoClean, TaskUpdateSchema } from 'task-service-common'
+import { type MemberDto, permissions, TaskCreateSchema, type TaskDtoClean, TaskUpdateSchema } from 'task-service-common'
 import type { TaskDto } from 'task-service-common'
 
-import { NotificationConfigsEditor, NotificationConfigsView } from './NotificationConfigs.tsx'
+import { NotificationConfigsEditor, NotificationConfigsManager } from './NotificationConfigs.tsx'
 import { TaskForm } from './TaskForm'
 import { TaskItemsEditor, TaskItemsManager } from './TaskItems.tsx'
 
 import type { TaskActions } from '@/actions'
 import { Heading } from '@/components'
-import { UPCOMING_INSTANCES } from '@/constants'
 import { useMembers } from '@/contexts'
+import { PreviousTaskInstancesList } from '@/pages'
 import { useReadTask } from '@/queries'
 import type { FormErrors, TaskFormValues } from '@/types'
-import { buildTaskDetailParams, formatDate, isoToLocalInput, issuesToErrors, localInputToIso } from '@/utils'
+import {
+  buildTaskDetailParams,
+  formatDate,
+  isoToLocalInput,
+  issuesToErrors,
+  localInputToIso,
+  useHasPermission,
+} from '@/utils'
 
 export type DrawerTarget = { kind: 'create'; initial: TaskFormValues } | { kind: 'edit'; id: string }
 
@@ -103,6 +104,13 @@ const buildUpdateInput = (initial: TaskFormValues, v: TaskFormValues) => {
   if (v.isActive !== initial.isActive) input.isActive = v.isActive
 
   return { input, changed: Object.keys(input).length > 0 }
+}
+
+/** The update schema sees only what changed, so what depends on the other fields is checked here. */
+const checkDates = (v: TaskFormValues): FormErrors => {
+  if (!v.startDate) return { startDate: 'Start date is required' }
+  if (v.endDate && new Date(v.endDate) <= new Date(v.startDate)) return { endDate: 'endDate must be after startDate' }
+  return {}
 }
 
 export const TaskDrawer: React.FC<Props> = ({ open, target, listTask, ...shared }) => (
@@ -222,6 +230,9 @@ const EditForm: React.FC<Shared & { task: TaskDto }> = ({ task, taskAreas, actio
   const [errors, setErrors] = useState<FormErrors>({})
   const [confirmDelete, setConfirmDelete] = useState(false)
 
+  const canUpdate = useHasPermission(permissions.tasks.update)
+  const canDelete = useHasPermission(permissions.tasks.delete)
+
   const { members: membersWithColor } = useMembers()
   const members = membersWithColor.map(({ member }) => member)
 
@@ -229,13 +240,18 @@ const EditForm: React.FC<Shared & { task: TaskDto }> = ({ task, taskAreas, actio
   const busy = actions.pending.update || actions.pending.delete
 
   const save = () => {
+    const dateErrors = checkDates(values)
+    if (Object.keys(dateErrors).length > 0) {
+      setErrors(dateErrors)
+      return
+    }
     const parsed = TaskUpdateSchema.safeParse(input)
     if (!parsed.success) {
       setErrors(issuesToErrors(parsed.error.issues))
       return
     }
     setErrors({})
-    actions.updateTask(task.id, parsed.data)
+    actions.updateTask(task.id, parsed.data, (saved) => saved && setValues(taskToForm(saved)))
   }
 
   const updatedBy = task.updatedByUser ? ` by ${task.updatedByUser}` : ''
@@ -255,24 +271,26 @@ const EditForm: React.FC<Shared & { task: TaskDto }> = ({ task, taskAreas, actio
         errors={errors}
         members={members}
         taskAreas={taskAreas}
-        disabled={busy}
+        disabled={busy || !canUpdate}
         onChange={(p) => setValues((v) => ({ ...v, ...p }))}
       />
 
-      <Stack direction='row' spacing={1} sx={{ justifyContent: 'flex-end', mt: 1.5 }}>
-        <Button color='inherit' disabled={!changed || busy} onClick={() => (setValues(initial), setErrors({}))}>
-          Reset
-        </Button>
-        <Button variant='contained' disabled={!changed || busy} onClick={save}>
-          {actions.pending.update ? 'Saving…' : 'Save changes'}
-        </Button>
-      </Stack>
+      {canUpdate && (
+        <Stack direction='row' spacing={1} sx={{ justifyContent: 'flex-end', mt: 1.5 }}>
+          <Button color='inherit' disabled={!changed || busy} onClick={() => (setValues(initial), setErrors({}))}>
+            Reset
+          </Button>
+          <Button variant='contained' disabled={!changed || busy} onClick={save}>
+            {actions.pending.update ? 'Saving…' : 'Save changes'}
+          </Button>
+        </Stack>
+      )}
 
       <Heading>Checklist</Heading>
       <TaskItemsManager task={task} actions={actions} />
 
       <Heading>Reminders</Heading>
-      <NotificationConfigsView task={task} />
+      <NotificationConfigsManager task={task} actions={actions} />
 
       <Heading>Instances</Heading>
       <InstancesSection task={task} members={members} actions={actions} />
@@ -283,9 +301,11 @@ const EditForm: React.FC<Shared & { task: TaskDto }> = ({ task, taskAreas, actio
           Updated {formatDate(task.updatedAt)}
           {updatedBy}
         </Typography>
-        <Button color='error' disabled={busy} onClick={() => setConfirmDelete(true)}>
-          Delete task
-        </Button>
+        {canDelete && (
+          <Button color='error' disabled={busy} onClick={() => setConfirmDelete(true)}>
+            Delete task
+          </Button>
+        )}
       </Stack>
 
       <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)} maxWidth='xs'>
@@ -319,22 +339,17 @@ const InstancesSection: React.FC<{ task: TaskDto; members: MemberDto[]; actions:
   members,
   actions,
 }) => {
+  const canAdd = useHasPermission(permissions.taskInstances.create)
+
   const [due, setDue] = useState('')
   const [assignee, setAssignee] = useState('')
 
-  const { pending, done, upcoming, completed } = useMemo(() => {
+  const { pending, done, skipped } = useMemo(() => {
     const list = task.taskInstances
     return {
       pending: list.filter((i) => i.status === 'pending').length,
       done: list.filter((i) => i.status === 'completed').length,
-      upcoming: list
-        .filter((i) => i.status === 'pending')
-        .sort((a, b) => +new Date(a.dueDate) - +new Date(b.dueDate))
-        .slice(0, UPCOMING_INSTANCES),
-      completed: list
-        .filter((i) => i.status === 'completed')
-        .sort((a, b) => +new Date(a.dueDate) - +new Date(b.dueDate))
-        .slice(0, UPCOMING_INSTANCES),
+      skipped: list.filter((i) => i.status === 'skipped').length,
     }
   }, [task.taskInstances])
 
@@ -350,82 +365,56 @@ const InstancesSection: React.FC<{ task: TaskDto; members: MemberDto[]; actions:
     )
   }
 
-  const member = (id: string) => members.find((m) => m.id === id)
-
   return (
     <Stack spacing={1}>
       {task.taskInstances.length > 0 ? (
         <>
           <Typography variant='body2' color='text.secondary'>
-            {pending} pending · {done} completed
+            {pending} pending · {done} completed · {skipped} skipped
           </Typography>
 
-          <TableContainer sx={{ mt: 1, variant: 'outlined' }}>
-            <Table size='small' aria-label='Task instances'>
-              <TableHead>
-                <TableRow>
-                  <TableCell>Assigned To</TableCell>
-                  <TableCell>Status</TableCell>
-                  <TableCell>Due Date</TableCell>
-                  <TableCell>Completed Date</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {[...upcoming, ...completed].map((i) => (
-                  <TableRow key={i.id} hover>
-                    <TableCell>
-                      {member(i.assignedTo)?.name ?? 'Unknown Member'}
-                      {i.completedBy && i.completedBy !== i.assignedTo && (
-                        <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
-                          Completed by {member(i.completedBy)?.name ?? 'Unknown Member'}
-                        </Typography>
-                      )}
-                    </TableCell>
-                    <TableCell>{i.status.toUpperCase()}</TableCell>
-                    <TableCell>{formatDate(i.dueDate)}</TableCell>
-                    <TableCell>{i.completedAt ? formatDate(i.completedAt) : '-'}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          <PreviousTaskInstancesList taskInstances={task.taskInstances} />
         </>
       ) : (
         <Typography color='text.secondary'>No instances yet.</Typography>
       )}
 
-      <Typography variant='subtitle2' sx={{ pt: 1 }}>
-        Add a one-off instance
-      </Typography>
-      <Stack direction='row' spacing={1}>
-        <TextField
-          size='small'
-          type='datetime-local'
-          label='Due'
-          value={due}
-          onChange={(e) => setDue(e.target.value)}
-          slotProps={{ inputLabel: { shrink: true } }}
-          sx={{ flex: 1 }}
-        />
-        <TextField
-          select
-          size='small'
-          label='Assignee'
-          value={assignee}
-          onChange={(e) => setAssignee(e.target.value)}
-          sx={{ flex: 1 }}
-        >
-          <MenuItem value=''>Task’s assignee</MenuItem>
-          {members.map((m) => (
-            <MenuItem key={m.id} value={m.id}>
-              {m.name}
-            </MenuItem>
-          ))}
-        </TextField>
-        <Button variant='outlined' color='inherit' disabled={!due || actions.pending.instance} onClick={add}>
-          Add
-        </Button>
-      </Stack>
+      {canAdd && (
+        <>
+          <Typography variant='subtitle2' sx={{ pt: 1 }}>
+            Add a one-off instance
+          </Typography>
+          <Stack direction='row' spacing={1}>
+            <TextField
+              size='small'
+              type='datetime-local'
+              label='Due'
+              value={due}
+              onChange={(e) => setDue(e.target.value)}
+              slotProps={{ inputLabel: { shrink: true } }}
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              select
+              size='small'
+              label='Assignee'
+              value={assignee}
+              onChange={(e) => setAssignee(e.target.value)}
+              sx={{ flex: 1 }}
+            >
+              <MenuItem value=''>Task’s assignee</MenuItem>
+              {members.map((m) => (
+                <MenuItem key={m.id} value={m.id}>
+                  {m.name}
+                </MenuItem>
+              ))}
+            </TextField>
+            <Button variant='outlined' color='inherit' disabled={!due || actions.pending.instance} onClick={add}>
+              Add
+            </Button>
+          </Stack>
+        </>
+      )}
     </Stack>
   )
 }

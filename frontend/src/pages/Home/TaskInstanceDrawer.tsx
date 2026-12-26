@@ -16,6 +16,7 @@ import CircularProgress from '@mui/material/CircularProgress'
 import React, { useMemo, useState } from 'react'
 import { AuditActionSchema, permissions, type TaskInstanceDto, TaskInstanceStatusSchema } from 'task-service-common'
 
+import { PreviousTaskInstancesList } from './PreviousTaskInstancesList.tsx'
 import { TaskInstanceActionBar } from './TaskInstanceActionBar.tsx'
 
 import { Heading, LogLine, PriorityLabel, TaskCheckList } from '@/components'
@@ -103,7 +104,7 @@ const DrawerBody: React.FC<BodyProps> = ({
 
   const late = t.status === TaskInstanceStatusSchema.enum.pending && dueDate < new Date()
   const markers: string[] = []
-  if (+dueDate !== +originalDueDate) markers.push(`Rescheduled from ${formatDate(originalDueDate)}`)
+  if (+dueDate !== +originalDueDate) markers.push(`Rescheduled from ${formatDate(originalDueDate, undefined, true)}`)
   if (t.assignedTo !== t.originalAssignedTo) markers.push(`Reassigned from ${originalAssignedTo.member.name}`)
 
   const memberItems = members.map(({ member }) => member)
@@ -112,8 +113,6 @@ const DrawerBody: React.FC<BodyProps> = ({
     : [assignedTo.member, ...memberItems]
 
   const getRecurrenceLabel = (recurrence: number) => `Every ${recurrence} day(s)`
-
-  const member = (id: string) => members.find((m) => m.member.id === id)?.member
 
   return (
     <>
@@ -135,9 +134,7 @@ const DrawerBody: React.FC<BodyProps> = ({
             {formatDate(t.dueDate)}
           </Box>
         </Typography>
-        {t.task?.recurrence && t.task.recurrence > 0 && (
-          <Chip size='small' variant='outlined' label={getRecurrenceLabel(t.task?.recurrence)} />
-        )}
+        {!!t.task?.recurrence && <Chip size='small' variant='outlined' label={getRecurrenceLabel(t.task.recurrence)} />}
       </Stack>
 
       {markers.map((m) => (
@@ -198,15 +195,7 @@ const DrawerBody: React.FC<BodyProps> = ({
       <Heading>Previous Instances</Heading>
       <Stack spacing={1}>
         {t.previousInstances.length > 0 ? (
-          <>
-            {t.previousInstances.map((i) => (
-              <Typography key={i.id} variant='body2'>
-                {' '}
-                {i.status.toUpperCase()} · {member(i.completedBy ?? i.assignedTo)?.name ?? 'Unknown Member'} ·{' '}
-                {formatDate(i.dueDate)} · {formatDate(i.completedAt)}
-              </Typography>
-            ))}
-          </>
+          <PreviousTaskInstancesList taskInstances={t.previousInstances} />
         ) : (
           <Typography color='text.secondary'>No previous instances</Typography>
         )}

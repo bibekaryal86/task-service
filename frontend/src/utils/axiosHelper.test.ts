@@ -61,6 +61,33 @@ describe('extractAxiosErrorMessage', () => {
       expect(extractAxiosErrorMessage(axiosError(404, data))).toBe('Task is locked')
     })
 
+    describe('from our own server', () => {
+      const requestId = '994ffa55-4628-48c7-ab2b-acc11fa125a1'
+      const body = (errMsg: string) => ({ data: [], metadata: { responseStatusInfo: { errMsg } } })
+
+      it.each([400, 404, 409])('shows the message without the request id (%i)', (status) => {
+        const error = axiosError(status, body(`${requestId} Duplicate value: email`))
+        expect(extractAxiosErrorMessage(error)).toBe('Duplicate value: email')
+      })
+
+      it('shows a message that has no request id as it is', () => {
+        expect(extractAxiosErrorMessage(axiosError(409, body('Still in use')))).toBe('Still in use')
+      })
+
+      it.each([
+        [401, 'Unauthorized - Please login again'],
+        [403, 'Forbidden - You do not have permission'],
+        [500, 'Server error - Please try again later'],
+        [503, 'Service unavailable - Please try again later'],
+      ])('keeps the friendlier text for %i', (status, expected) => {
+        expect(extractAxiosErrorMessage(axiosError(status, body(`${requestId} Internal`)))).toBe(expected)
+      })
+
+      it('falls back to the status text when there is only a request id', () => {
+        expect(extractAxiosErrorMessage(axiosError(404, body(`${requestId} `)))).toBe('Resource not found')
+      })
+    })
+
     it.each([
       ['no body', undefined],
       ['a null body', null],
@@ -125,6 +152,20 @@ describe('ApiHelper requests', () => {
       const params = new URL(url).searchParams
       expect(params.get('page')).toBe('2')
       expect(params.get('title')).toBe('a b')
+    })
+
+    it('GET repeats the name of a list parameter, which is how the server reads lists', async () => {
+      let url = ''
+      server.use(
+        http.get(core('/tasks'), ({ request }) => {
+          url = request.url
+          return HttpResponse.json({})
+        }),
+      )
+
+      await apiHelperCore.get('/tasks', { taskArea: ['Kitchen', 'Garden'] })
+
+      expect(new URL(url).search).toBe('?taskArea=Kitchen&taskArea=Garden')
     })
 
     it.each([

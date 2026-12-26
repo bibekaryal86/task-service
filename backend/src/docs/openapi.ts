@@ -32,7 +32,6 @@ import {
   TaskInstanceCompleteSchema,
   TaskInstanceNotesSchema,
   TaskInstanceNotifySchema,
-  JobRunOutcomeDtoSchema,
   JobRunStatusDtoSchema,
 } from 'task-service-common'
 import { z } from 'zod'
@@ -121,7 +120,6 @@ const TaskInstance = z.object(TaskInstanceDtoSchema.shape).openapi('TaskInstance
 const TaskInstanceItem = z.object(TaskInstanceItemDtoSchema.shape).openapi('TaskInstanceItem')
 const NotificationLog = z.object(NotificationLogDtoSchema.shape).openapi('NotificationLog')
 const NotificationConfig = z.object(NotificationConfigDtoSchema.shape).openapi('NotificationConfig')
-const JobRunOutcome = z.object(JobRunOutcomeDtoSchema.shape).openapi('JobRunOutcome')
 const JobRunStatus = z.object(JobRunStatusDtoSchema.shape).openapi('JobRunStatus')
 
 const serverRegisterPath = serverRegistry.registerPath.bind(serverRegistry)
@@ -587,44 +585,11 @@ serverRegistry.registerPath({
 
 workerRegistry.registerPath({
   method: 'get',
-  path: '/job/v1/generate-instances',
-  security: [{ basicAuth: [], workerHeaderAuth: [] }],
-  tags: ['Jobs'],
-  responses: {
-    200: { description: 'Generate Instances', content: json(apiResponse(JobRunOutcome)) },
-    500: InternalError,
-  },
-})
-
-workerRegistry.registerPath({
-  method: 'get',
-  path: '/job/v1/send-notifications',
-  security: [{ basicAuth: [], workerHeaderAuth: [] }],
-  tags: ['Jobs'],
-  responses: {
-    200: { description: 'Send Notifications', content: json(apiResponse(JobRunOutcome)) },
-    500: InternalError,
-  },
-})
-
-workerRegistry.registerPath({
-  method: 'get',
   path: '/job/v1/status',
   security: [{ basicAuth: [], workerHeaderAuth: [] }],
   tags: ['Jobs'],
   responses: {
     200: { description: 'Job Runs', content: json(apiResponse(JobRunStatus)) },
-    500: InternalError,
-  },
-})
-
-workerRegistry.registerPath({
-  method: 'get',
-  path: '/job/v1/cleanup',
-  security: [{ basicAuth: [], workerHeaderAuth: [] }],
-  tags: ['Jobs'],
-  responses: {
-    200: { description: 'Cleanup', content: json(apiCrudResponse(z.unknown(), 'deletedRowsCount')) },
     500: InternalError,
   },
 })

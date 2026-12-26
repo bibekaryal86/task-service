@@ -97,6 +97,17 @@ export const Calendars: React.FC = () => {
   const monthSummary = calendarSummarize([...byDay.values()].flat(), nowMs)
   const selectedItems = selected ? (byDay.get(selected.getDate()) ?? []) : []
 
+  // Without data, an empty month means only that nothing is known about it
+  const loading = !data && !error
+  const failed = !data && !!error
+
+  const summaryText = () => {
+    if (loading) return 'Loading…'
+    if (monthSummary.total === 0) return 'Nothing scheduled this month'
+    const overdue = monthSummary.overdue ? ` · ${monthSummary.overdue} overdue` : ''
+    return `${monthSummary.done} of ${monthSummary.total} done${overdue}`
+  }
+
   const goTo = (c: Cursor) => setCursor(c)
 
   const tick = (t: TaskInstanceDto) => {
@@ -153,12 +164,11 @@ export const Calendars: React.FC = () => {
         </Stack>
       </Stack>
 
-      <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>
-        {monthSummary.total === 0
-          ? 'Nothing scheduled this month'
-          : `${monthSummary.done} of ${monthSummary.total} done` +
-            (monthSummary.overdue ? ` · ${monthSummary.overdue} overdue` : '')}
-      </Typography>
+      {!failed && (
+        <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>
+          {summaryText()}
+        </Typography>
+      )}
 
       <Box sx={{ height: 3, mb: 0.5 }}>{isFetching && <LinearProgress />}</Box>
 
@@ -168,7 +178,7 @@ export const Calendars: React.FC = () => {
         </Alert>
       )}
 
-      {view === 'calendar' ? (
+      {!failed && view === 'calendar' && (
         <MonthGrid
           cursor={cursor}
           byDay={byDay}
@@ -179,7 +189,8 @@ export const Calendars: React.FC = () => {
             setDrawerOpen(true)
           }}
         />
-      ) : (
+      )}
+      {data && view === 'list' && (
         <ListView
           cursor={cursor}
           byDay={byDay}

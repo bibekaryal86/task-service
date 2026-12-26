@@ -32,7 +32,7 @@ export const TaskFilter: React.FC<Props> = (props: Props) => {
     setTaskFilterRecurrence,
     setTaskFilterTitle,
     setTaskFilterTaskArea,
-    resetTaskState,
+    clearTaskFilters,
     showFilters,
     setShowFilters,
   } = useTaskStore()
@@ -54,7 +54,7 @@ export const TaskFilter: React.FC<Props> = (props: Props) => {
       color='primary'
       variant='outlined'
       disabled={!isFilterActive}
-      onClick={resetTaskState}
+      onClick={clearTaskFilters}
       sx={{
         height: 25,
         minWidth: 0,

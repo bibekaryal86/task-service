@@ -34,8 +34,8 @@ jobs:
       - run: npm run type-check
       - run: npm run build
 
-  test:
-    name: Tests (backend + frontend)
+  test-backend:
+    name: Backend tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -46,50 +46,42 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
-      - run: npm run test
+      - run: npm run test:backend
 
-#      - name: Backend tests
-#        run: npm run test:backend
-#        env:
-#          NODE_ENV: test
-#          DATABASE_URL: postgres://unused:unused@localhost:5432/unused # the tests run on PGlite, nothing connects
-#          AUTH_API_BASE_URL: https://auth.example.test/authsvc/api
-#          AUTH_PLATFORM_ID: '1'
-#          NOTIFICATION_API_URL: https://notify.example.test/notificationsvc/api/v1/email/send
-#          NOTIFICATIONS_ENABLED: 'true'
-#          JOBS_BASIC_USER: ci-scheduler
-#          JOBS_BASIC_PASSWORD: ci-password-0123456789
-#          JOBS_HEADER_VALUE: ci-header-value-0123456789
-#      - name: Frontend tests (with coverage)
-#        run: npm run test:coverage
-#      - name: Upload coverage
-#        if: always()
-#        uses: actions/upload-artifact@v4
-#        with:
-#          name: frontend-coverage
-#          path: frontend/coverage/
-#          if-no-files-found: ignore
-#
-#  e2e:
-#    name: E2E (Playwright)
-#    runs-on: ubuntu-latest
-#    steps:
-#      - name: Checkout Repository
-#        uses: actions/checkout@v7
-#      - name: Setup Node.js
-#        uses: actions/setup-node@v7
-#        with:
-#          node-version: ${{ env.NODE_VERSION }}
-#          cache: npm
-#      - run: npm ci
-#      - name: Install Playwright browser
-#        run: npx -w frontend playwright install --with-deps chromium
-#      - name: Run E2E tests
-#        run: npm run test:e2e
-#      - name: Upload Playwright report
-#        if: failure()
-#        uses: actions/upload-artifact@v4
-#        with:
-#          name: playwright-report
-#          path: frontend/playwright-report/
-#          if-no-files-found: ignore
+  test-frontend:
+    name: Frontend tests (with coverage)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run test:coverage
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright browser
+        run: npx -w frontend playwright install --with-deps chromium
+      - name: Run E2E tests
+        run: npm run test:e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          if-no-files-found: ignore

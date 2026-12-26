@@ -78,8 +78,8 @@ export const MemberModal: React.FC = () => {
     e.preventDefault()
     let successMsg = ''
     try {
-      if (isCreate) {
-        const { isValid, errors } = validateMemberCreateForm(memberFormData)
+      if (isCreate || isUpdate) {
+        const { isValid, errors } = validateMemberForm(memberFormData)
         if (!isValid) {
           setErrors(errors)
           return
@@ -112,16 +112,16 @@ export const MemberModal: React.FC = () => {
     }
   }
 
-  const validateMemberCreateForm = (formData: MemberCreateRequest): ValidationResult => {
+  const validateMemberForm = (formData: MemberCreateRequest): ValidationResult => {
     const errors: Record<string, string> = {}
 
-    if (!formData.name) {
+    if (!formData.name.trim()) {
       errors.name = 'Name is required'
     }
-    if (!formData.email) {
+    if (!formData.email.trim()) {
       errors.email = 'Email is required'
     }
-    if (!formData.timezone) {
+    if (!formData.timezone.trim()) {
       errors.timezone = 'Timezone is required'
     }
 
@@ -157,6 +157,7 @@ export const MemberModal: React.FC = () => {
       ...prev,
       [field]: value,
     }))
+    setErrors((prev) => ({ ...prev, [field]: '' }))
   }
 
   if (!isOpen) return null

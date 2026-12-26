@@ -12,7 +12,7 @@ import React from 'react'
 import { permissions, type TaskInstanceDto, TaskInstanceStatusSchema } from 'task-service-common'
 
 import type { RowMenuTarget } from '@/types'
-import { useHasPermission } from '@/utils'
+import { addDaysISO, moveToDay, toISODate, useHasPermission } from '@/utils'
 
 type RowMenuProps = {
   target: RowMenuTarget | null
@@ -29,6 +29,12 @@ export const RowMenu: React.FC<RowMenuProps> = ({ target, onClose, onSkip, onRes
     onClose()
     fn()
   }
+  const today = toISODate(new Date())
+  // Tomorrow is counted from today, not from the due date, so an overdue task stops being overdue
+  const rescheduleTomorrow = (task: TaskInstanceDto) =>
+    onReschedule({ ...task, dueDate: moveToDay(task.dueDate, addDaysISO(today, 1)) })
+  const isOverdueOrDueToday =
+    taskInstance?.status === TaskInstanceStatusSchema.enum.pending && toISODate(new Date(taskInstance.dueDate)) <= today
 
   const canComplete = useHasPermission(permissions.taskInstances.complete)
   const canUpdate = useHasPermission(permissions.taskInstances.update)
@@ -39,8 +45,8 @@ export const RowMenu: React.FC<RowMenuProps> = ({ target, onClose, onSkip, onRes
       {taskInstance && canComplete && taskInstance.status === TaskInstanceStatusSchema.enum.pending && (
         <MenuItem onClick={run(() => onSkip(taskInstance))}>Skip</MenuItem>
       )}
-      {taskInstance && canUpdate && (
-        <MenuItem onClick={run(() => onReschedule(taskInstance))}>Reschedule +1 day</MenuItem>
+      {taskInstance && canUpdate && isOverdueOrDueToday && (
+        <MenuItem onClick={run(() => rescheduleTomorrow(taskInstance))}>Reschedule +1 day</MenuItem>
       )}
       {taskInstance && canNotify && taskInstance.status === TaskInstanceStatusSchema.enum.pending && (
         <MenuItem onClick={run(() => onRemind(taskInstance))}>Send reminder</MenuItem>

@@ -16,12 +16,4 @@ export const JobRunStatusDtoSchema = z.object({
   failureCount: z.number().int().nonnegative().default(0),
 })
 
-export const JobRunOutcomeDtoSchema = z.object({
-  job: z.string(),
-  ran: z.boolean(),
-  result: z.record(z.string(), z.unknown()).nullable(),
-  nextRunAt: z.iso.datetime().nullable(),
-})
-
 export type JobRunStatusDto = z.infer<typeof JobRunStatusDtoSchema>
-export type JobRunOutcomeDto = z.infer<typeof JobRunOutcomeDtoSchema>

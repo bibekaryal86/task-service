@@ -27,7 +27,8 @@ export const Login: React.FC = () => {
   const [mode, setMode] = useState<'login' | 'reset_init' | 'reset_exit'>(() => {
     const searchParams = new URLSearchParams(location.search)
     const isReset = searchParams.get('is_reset')
-    return isReset === 'true' || isReset === 'false' ? 'reset_exit' : 'login'
+    // A failed link cannot be used to set a password, so the user is asked for their email to get a new one
+    return isReset === 'true' ? 'reset_exit' : isReset === 'false' ? 'reset_init' : 'login'
   })
 
   const [loginFormData, setLoginFormData] = useState<LoginForm>({
@@ -41,6 +42,7 @@ export const Login: React.FC = () => {
   })
 
   const [loading, setLoading] = useState(false)
+  const [validationError, setValidationError] = useState('')
   const [showValidationMessage, setShowValidationMessage] = useState(() => {
     const searchParams = new URLSearchParams(location.search)
     const isValidated = searchParams.get('is_validated')
@@ -61,6 +63,7 @@ export const Login: React.FC = () => {
   }
 
   const handleResetChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setValidationError('')
     const { name, value } = e.target
     setResetFormData((prev) => ({
       ...prev,
@@ -75,11 +78,15 @@ export const Login: React.FC = () => {
     const submitAsync = async () => {
       try {
         const response = await authService.login(loginFormData.email, loginFormData.password)
+        if (!response.accessToken) {
+          showAlert('error', 'Login failed! Please try again.')
+          return
+        }
         login(response)
-        showAlert('success', 'Login successful!')
         await navigate('/home')
-        // } catch (error) {
-        // console.error(error)
+        showAlert('success', 'Login successful!')
+      } catch {
+        // API helpers display the backend or fallback error message.
       } finally {
         setLoading(false)
       }
@@ -93,12 +100,12 @@ export const Login: React.FC = () => {
 
     if (mode === 'reset_exit') {
       if (resetFormData.newPassword !== resetFormData.confirmPassword) {
-        showAlert('error', 'Passwords do not match.')
+        setValidationError('Passwords do not match.')
         return
       }
 
       if (resetFormData.newPassword.length < 8) {
-        showAlert('error', 'Password must be at least 8 characters long.')
+        setValidationError('Password must be at least 8 characters long.')
         return
       }
     }
@@ -120,7 +127,10 @@ export const Login: React.FC = () => {
           newPassword: '',
           confirmPassword: '',
         })
+        setShowResetMessage('')
         setMode('login')
+      } catch {
+        // API helpers display the backend or fallback error message.
       } finally {
         setLoading(false)
       }
@@ -130,12 +140,15 @@ export const Login: React.FC = () => {
   }
 
   const handleSwitchToLogin = () => {
+    setValidationError('')
     setShowValidationMessage('')
     setShowResetMessage('')
     setMode('login')
   }
 
   const handleSwitchToReset = () => {
+    setValidationError('')
+    setShowValidationMessage('')
     setMode('reset_init')
   }
 
@@ -229,6 +242,11 @@ export const Login: React.FC = () => {
             </Typography>
           </Alert>
         )}
+        {validationError && (
+          <Alert severity='error' sx={{ width: '100%', mb: 2 }}>
+            {validationError}
+          </Alert>
+        )}
 
         {mode === 'login' ? (
           <Box component='form' onSubmit={handleLoginSubmit} sx={{ width: '100%' }}>
@@ -284,7 +302,7 @@ export const Login: React.FC = () => {
               onChange={handleResetChange}
               disabled={loading}
             />
-            {mode === 'reset_exit' && showResetMessage === 'true' && (
+            {mode === 'reset_exit' && (
               <>
                 <TextField
                   margin='normal'

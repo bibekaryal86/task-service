@@ -176,7 +176,13 @@ describe('membersService', () => {
       path: '/v1/members',
       body: payload,
     },
-    { name: 'readMembers', call: () => membersService.readMembers(), method: 'GET', path: '/v1/members' },
+    {
+      name: 'readMembers',
+      call: () => membersService.readMembers({ page: 2, limit: 50 }),
+      method: 'GET',
+      path: '/v1/members',
+      query: { page: '2', limit: '50' },
+    },
     {
       name: 'readMember',
       call: () => membersService.readMember('m1', true),
@@ -268,14 +274,28 @@ describe('tasksService', () => {
       method: 'DELETE',
       path: '/v1/tasks/t1/items/i9',
     },
+    {
+      name: 'createNotificationConfig',
+      call: () => tasksService.createNotificationConfig('t1', payload),
+      method: 'POST',
+      path: '/v1/tasks/t1/notification-configs',
+      body: payload,
+    },
+    {
+      name: 'updateNotificationConfig',
+      call: () => tasksService.updateNotificationConfig('t1', 'c9', payload),
+      method: 'PATCH',
+      path: '/v1/tasks/t1/notification-configs/c9',
+      body: payload,
+    },
   ])
 
-  // Pins how array filters reach the backend. axios's default is bracket notation (taskArea[]=a&taskArea[]=b).
-  // If the backend expects repeated keys (taskArea=a&taskArea=b), configure paramsSerializer and update this test.
-  it('readTasks serializes array params in bracket notation', async () => {
+  // Pins how array filters reach the backend, which reads repeated keys (taskArea=a&taskArea=b) and ignores axios's
+  // default, bracket notation (taskArea[]=a&taskArea[]=b). See paramsSerializer in axiosHelper.
+  it('readTasks repeats the name of array params, as the server expects', async () => {
     await tasksService.readTasks({ page: 1, limit: 20, taskArea: ['kitchen', 'garden'] } as never)
 
-    expect(seen.searchParams.getAll('taskArea[]')).toEqual(['kitchen', 'garden'])
+    expect(seen.searchParams.getAll('taskArea')).toEqual(['kitchen', 'garden'])
   })
 })
 

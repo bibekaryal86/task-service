@@ -51,6 +51,11 @@ export async function createApp(isServer: boolean): Promise<Express> {
       })
     })
   } else {
+    // For Google App Engine calls, this to start the instance that app-job.yaml keeps running. The database is connected by then.
+    app.get('/_ah/warmup', (_req, res) => {
+      res.sendStatus(200)
+    })
+
     app.get('/job/v1/tests/ping', async (_req, res) => {
       res.json({
         ping: 'successful',

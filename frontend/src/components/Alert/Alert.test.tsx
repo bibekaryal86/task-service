@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 import { Alert } from './Alert'
 
-const mockHideAlert = vi.fn()
 const mockResetAlertState = vi.fn()
 const mockUseAlertStore = vi.hoisted(() => vi.fn())
 
@@ -22,7 +21,6 @@ function setupStore(overrides: Record<string, unknown> = {}) {
     isOpen: true,
     messageType: 'success',
     messageText: 'Saved successfully',
-    hideAlert: mockHideAlert,
     resetAlertState: mockResetAlertState,
     ...overrides,
   })
@@ -76,24 +74,12 @@ describe('Alert', () => {
     }
   })
 
-  it('close button hides the alert immediately and resets state after 300ms', async () => {
-    vi.useFakeTimers()
+  it('close button closes the alert', () => {
     setupStore({ messageType: 'success', messageText: 'Saved' })
     render(<Alert />)
 
     fireEvent.click(screen.getByLabelText(/close/i))
 
-    expect(mockHideAlert).toHaveBeenCalledTimes(1)
-    expect(mockResetAlertState).not.toHaveBeenCalled()
-
-    await act(async () => {
-      vi.advanceTimersByTime(299)
-    })
-    expect(mockResetAlertState).not.toHaveBeenCalled()
-
-    await act(async () => {
-      vi.advanceTimersByTime(1)
-    })
     expect(mockResetAlertState).toHaveBeenCalledTimes(1)
   })
 
@@ -106,8 +92,8 @@ describe('Alert', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10_000)
     })
-    // Snackbar onClose -> close() -> hideAlert()
-    expect(mockHideAlert).toHaveBeenCalled()
+    // Snackbar onClose -> resetAlertState()
+    expect(mockResetAlertState).toHaveBeenCalled()
   })
 
   it('keeps an INVALID_SESSION message visible past 10s', async () => {
@@ -119,9 +105,9 @@ describe('Alert', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10_000)
     })
-    // autoHideDuration is 1_000_000 for INVALID_SESSION, so hideAlert
+    // autoHideDuration is 1_000_000 for INVALID_SESSION, so resetAlertState
     // should NOT have been called yet via auto-hide.
-    expect(mockHideAlert).not.toHaveBeenCalled()
+    expect(mockResetAlertState).not.toHaveBeenCalled()
     expect(screen.getByText(INVALID_SESSION_TEXT)).toBeInTheDocument()
   })
 })

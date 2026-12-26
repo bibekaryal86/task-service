@@ -1,4 +1,4 @@
-import { Box, Button, CircularProgress, Container, Paper, Typography } from '@mui/material'
+import { Alert, Box, Button, CircularProgress, Container, Paper, Typography } from '@mui/material'
 import Stack from '@mui/material/Stack'
 import React, { useMemo } from 'react'
 import { permissions } from 'task-service-common'
@@ -56,6 +56,11 @@ export const Members: React.FC = () => {
           <CircularProgress />
         </Box>
       )}
+      {error && (
+        <Alert severity='error' sx={{ mb: 2 }}>
+          Couldn’t load members: {error.message}
+        </Alert>
+      )}
       {!isLoading && !error && members.length === 0 && (
         <Paper sx={{ p: 4, textAlign: 'center' }}>
           <Typography variant='h6' gutterBottom>
@@ -67,7 +72,7 @@ export const Members: React.FC = () => {
       {!isLoading && !error && members.length > 0 && (
         <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
           <Typography variant='body2' color='text.secondary'>
-            Showing {members.length} members
+            Showing {members.length} {members.length === 1 ? 'member' : 'members'}
           </Typography>
         </Box>
       )}

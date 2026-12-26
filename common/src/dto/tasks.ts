@@ -29,7 +29,7 @@ export const TaskDtoSchema = z.object({
 const taskRequestFields = {
   title: z.string().min(1),
   description: z.string().optional(),
-  recurrence: z.number().min(0).max(365),
+  recurrence: z.number().int().min(0).max(365),
   priority: TaskPrioritySchema,
   effort: TaskEffortSchema,
   taskArea: z.array(z.string()).optional(),

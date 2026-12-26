@@ -370,26 +370,29 @@ describe('toggleItem', () => {
   })
 })
 
-// When an instance has no task attached (e.g. a list endpoint that does not include it), the messages below read
-// "Completed “undefined”". These pass while that is the case, and start failing once the title falls back to something
-// sensible. When that happens, change it.fails to it.
+// An instance may have no task attached (e.g. from a list endpoint that does not include it), so there is no title.
 describe('messages for an instance without a task', () => {
   const noTask = () => instance({ task: undefined, taskInstanceItems: [item('i1')] })
 
-  const cases: [string, (a: TaskInstanceActions, t: TaskInstanceDto) => void, { mutate: Mutate }][] = [
-    ['complete', (a, t) => a.complete(t, true), m.complete],
-    ['skip', (a, t) => a.skip(t), m.skip],
-    ['takeOver', (a, t) => a.takeOver(t), m.update],
-    ['toggleItem (last item)', (a, t) => a.toggleItem(t, item('i1')), m.completeItem],
+  const cases: [string, (a: TaskInstanceActions, t: TaskInstanceDto) => void, { mutate: Mutate }, string][] = [
+    ['complete', (a, t) => a.complete(t, true), m.complete, 'Completed the task'],
+    ['skip', (a, t) => a.skip(t), m.skip, 'Skipped the task'],
+    ['takeOver', (a, t) => a.takeOver(t), m.update, 'You took over the task'],
+    [
+      'toggleItem (last item)',
+      (a, t) => a.toggleItem(t, item('i1')),
+      m.completeItem,
+      'All items done. Completed the task',
+    ],
   ]
 
-  for (const [name, run, mutation] of cases) {
-    it.fails(`${name} does not say "undefined"`, () => {
+  for (const [name, run, mutation, message] of cases) {
+    it(`${name} says "the task" instead of a title`, () => {
       const { actions, notify } = setup()
       run(actions, noTask())
       succeed(mutation.mutate)
 
-      expect(lastToast(notify).message).not.toContain('undefined')
+      expect(lastToast(notify).message).toBe(message)
     })
   }
 })

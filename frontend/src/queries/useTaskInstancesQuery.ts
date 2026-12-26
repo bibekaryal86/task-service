@@ -8,13 +8,17 @@ import type {
   TaskInstanceUpdateRequest,
 } from 'task-service-common'
 
+import { readAllPages } from './readAllPages.ts'
+import { tasksQueryKeys } from './useTasksQuery.ts'
+
 import { taskInstancesService } from '@/services'
 
 // Callers should pass stable values, such as start-of-day dates or memoized params for Dates
 export const taskInstancesQueryKeys = {
   all: ['task-instances'] as const,
   lists: () => [...taskInstancesQueryKeys.all, 'list'] as const,
-  list: (params: TaskInstancesQuery) => [...taskInstancesQueryKeys.all, 'list', { ...params }] as const,
+  list: (...lists: TaskInstancesQuery[]) =>
+    [...taskInstancesQueryKeys.all, 'list', ...lists.map((params) => ({ ...params }))] as const,
   details: () => [...taskInstancesQueryKeys.all, 'detail'] as const,
   detail: (id: string, params: TaskInstanceQuery) => [...taskInstancesQueryKeys.details(), id, { ...params }] as const,
 }
@@ -34,16 +38,17 @@ export const taskInstancesMutationKeys = {
 
 const useInvalidateTaskInstances = () => {
   const qc = useQueryClient()
-  return () => qc.invalidateQueries({ queryKey: taskInstancesQueryKeys.all })
+  return () => {
+    void qc.invalidateQueries({ queryKey: taskInstancesQueryKeys.all })
+    void qc.invalidateQueries({ queryKey: tasksQueryKeys.all }) // a task shows its instances
+  }
 }
 
 const taskInstancesReadQueries = {
-  list: (params: TaskInstancesQuery) =>
+  list: (...lists: TaskInstancesQuery[]) =>
     queryOptions({
-      queryKey: taskInstancesQueryKeys.list(params),
-      queryFn: async () => {
-        return await taskInstancesService.readTaskInstances(params)
-      },
+      queryKey: taskInstancesQueryKeys.list(...lists),
+      queryFn: () => readAllPages(taskInstancesService.readTaskInstances, ...lists),
       staleTime: 60_000,
     }),
 
@@ -140,13 +145,11 @@ export const useCreateTaskInstance = () => {
   })
 }
 
-export const useReadTaskInstances = (params: TaskInstancesQuery) =>
+/** Reads every instance that matches any of the given filters, as one list that loads, fails and refreshes as a whole. */
+export const useReadTaskInstances = (...lists: TaskInstancesQuery[]) =>
   useQuery({
-    ...taskInstancesReadQueries.list(params),
-    select: (data) => ({
-      taskInstances: data.data,
-      pageInfo: data.metadata.responsePageInfo,
-    }),
+    ...taskInstancesReadQueries.list(...lists),
+    select: (taskInstances) => ({ taskInstances }),
   })
 
 export const useReadTaskInstance = (id: string, params: TaskInstanceQuery) =>

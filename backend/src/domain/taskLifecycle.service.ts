@@ -120,6 +120,28 @@ export class TaskLifecycleService {
     return DateTime.fromJSDate(completedDate, { zone: timeZone }).plus({ days: task.recurrence }).toJSDate()
   }
 
+  /**
+   * Calculates the next occurrence date after a skipped instance: its due date plus the recurrence, repeated until
+   * the day is not over yet for the assignee, so a late skip leaves no backlog.
+   * Pure, no database access.
+   */
+  dateAfterSkip(
+    skipped: Pick<TaskInstance, 'dueDate' | 'originalDueDate'>,
+    recurrence: number,
+    timeZone: string,
+    now: Date,
+  ): Date {
+    const due = DateTime.fromJSDate(skipped.dueDate, { zone: timeZone })
+    if (!due.isValid) throw new Error(`Invalid timezone: ${timeZone}`) // no date would ever be usable below
+    const today = DateTime.fromJSDate(now, { zone: timeZone }).startOf('day')
+    // The original date is taken, and is later than the due date if the instance was rescheduled to an earlier one
+    const isUsable = (date: DateTime) => date >= today && date.toJSDate() > skipped.originalDueDate
+
+    let days = recurrence
+    while (!isUsable(due.plus({ days }))) days += recurrence
+    return due.plus({ days }).toJSDate()
+  }
+
   async generateInstances(
     task: Task,
     timeZone: string,
@@ -130,11 +152,25 @@ export class TaskLifecycleService {
       return { createdInstances: [], createdInstanceItemsCount: 0 }
     }
 
-    const lastCompleted = await this.instancesRepo.readLatestCompleted(task.id, tx)
+    const now = new Date()
+    const lastClosed = await this.instancesRepo.readLatestClosed(task.id, tx)
 
-    const dueDate = this.occurrenceDate(task, lastCompleted?.completedAt ?? null, timeZone)
+    if (lastClosed) {
+      const isOneTime = task.recurrence === 0
+      if (isOneTime || (await this.instancesRepo.hasPendingAfter(task.id, lastClosed.originalDueDate, tx))) {
+        return { createdInstances: [], createdInstanceItemsCount: 0 }
+      }
+    }
 
-    if (task.endDate && (dueDate > task.endDate || new Date() > task.endDate)) {
+    let dueDate: Date
+    if (lastClosed?.status === 'skipped') {
+      dueDate = this.dateAfterSkip(lastClosed, task.recurrence, timeZone, now)
+    } else {
+      const lastCompleted = await this.instancesRepo.readLatestCompleted(task.id, tx)
+      dueDate = this.occurrenceDate(task, lastCompleted?.completedAt ?? null, timeZone)
+    }
+
+    if (task.endDate && (dueDate > task.endDate || now > task.endDate)) {
       return { createdInstances: [], createdInstanceItemsCount: 0 }
     }
 

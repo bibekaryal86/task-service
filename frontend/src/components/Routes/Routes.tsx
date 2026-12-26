@@ -11,12 +11,10 @@ export const Routes: React.FC = () => {
     <RouterRoutes>
       {routes.map(({ path, component: Component, isProtected }) => {
         if (isProtected && !isAuthenticated) {
-          // Redirect to login if trying to access protected route without auth
           return <Route key={path} path={path} element={<Navigate to='/' replace />} />
         }
 
         if (path === '/' && isAuthenticated) {
-          // Redirect to home if trying to access login while authenticated
           return <Route key={path} path={path} element={<Navigate to='/home' replace />} />
         }
 

@@ -7,6 +7,7 @@ import {
   type TaskInstanceDto,
   type TaskInstanceQuery,
   type TaskInstancesQuery,
+  TaskInstanceStatusSchema,
   type TaskQuery,
   type TasksQuery,
 } from 'task-service-common'
@@ -80,6 +81,18 @@ export const localInputToIso = (v: string): string | undefined => (v ? new Date(
 export const sendTimeToInput = (s: string): string => s.slice(0, 5)
 export const inputToSendTime = (s: string): string => (s.length === 5 ? `${s}:00` : s)
 
+type Reminder = { leadTime: string; sendTime: string }
+
+/** Only reminders a day or more ahead go out at their send time. The others go out exactly that long before the due time. */
+export const usesSendTime = (leadTime: string): boolean => /days?/i.test(leadTime)
+
+/** Whether two reminders would go out at the same moment. */
+export const isSameReminder = (a: Reminder, b: Reminder): boolean =>
+  a.leadTime === b.leadTime && (!usesSendTime(a.leadTime) || a.sendTime === b.sendTime)
+
+export const reminderLabel = ({ leadTime, sendTime }: Reminder): string =>
+  usesSendTime(leadTime) ? `${leadTimeLabel(leadTime)} · ${sendTimeToInput(sendTime)}` : leadTimeLabel(leadTime)
+
 const plural = (n: number, unit: string): string => `${n} ${unit}${n === 1 ? '' : 's'}`
 
 export const leadTimeLabel = (lt: string): string => {
@@ -87,7 +100,7 @@ export const leadTimeLabel = (lt: string): string => {
   if (!m || (m[1] === undefined && m[2] === undefined)) return lt
 
   const total = Number(m[1] ?? 0) * 86400 + Number(m[2] ?? 0) * 3600 + Number(m[3] ?? 0) * 60 + Number(m[4] ?? 0)
-  if (total === 0) return 'Same day'
+  if (total === 0) return 'At due time'
 
   const parts: string[] = []
   const days = Math.floor(total / 86400)
@@ -140,15 +153,19 @@ export const buildTaskDetailParams = (
   historyLimit,
 })
 
-export const buildTaskInstanceListParams = (
-  dayKey: number,
-  page: number = PAGE_MIN_DEFAULT,
-  limit: number = PAGE_MAX_LIMIT,
-): TaskInstancesQuery => ({
-  dueTo: dayBounds(dayKey).nextEnd.toISOString(),
-  page,
-  limit,
-})
+export const buildHomeTaskInstanceParams = (dayKey: number): { open: TaskInstancesQuery; done: TaskInstancesQuery } => {
+  const { nextEnd, weekStart, weekEnd } = dayBounds(dayKey)
+  const paging = { page: PAGE_MIN_DEFAULT, limit: PAGE_MAX_LIMIT }
+  return {
+    open: { ...paging, status: TaskInstanceStatusSchema.enum.pending, dueTo: nextEnd.toISOString() },
+    done: {
+      ...paging,
+      status: TaskInstanceStatusSchema.enum.completed,
+      dueFrom: weekStart.toISOString(),
+      dueTo: weekEnd.toISOString(),
+    },
+  }
+}
 
 export const buildTaskInstanceDetailParams = (
   historyPage: number = PAGE_MIN_DEFAULT,
@@ -193,10 +210,11 @@ export const describeRecurrence = (input: string | number): string => {
   return `Every ${days} days`
 }
 
+/** As on the home page, a task due earlier today is not overdue until the day is over. */
 export const statusOf = (instance: TaskInstanceDto, nowMs: number): ItemStatus => {
   if (instance.status === 'completed') return 'done'
   if (instance.status === 'skipped') return 'skipped'
-  return +new Date(instance.dueDate) < nowMs ? 'overdue' : 'pending'
+  return +new Date(instance.dueDate) < startOfDayMs(new Date(nowMs)) ? 'overdue' : 'pending'
 }
 
 export const calendarSummarize = (instances: TaskInstanceDto[], nowMs: number): CalSummary => {

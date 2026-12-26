@@ -1,5 +1,7 @@
 import { mutationOptions, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
+  NotificationConfigCreateRequest,
+  NotificationConfigUpdateRequest,
   PaginationQuery,
   TaskCreateRequest,
   TaskItemCreateRequest,
@@ -30,6 +32,8 @@ export const tasksMutationKeys = {
   createItem: () => [...tasksMutationKeys.all, 'create-item'] as const,
   updateItem: () => [...tasksMutationKeys.all, 'update-item'] as const,
   deleteItem: () => [...tasksMutationKeys.all, 'delete-item'] as const,
+  createConfig: () => [...tasksMutationKeys.all, 'create-config'] as const,
+  updateConfig: () => [...tasksMutationKeys.all, 'update-config'] as const,
 }
 
 export const useInvalidateTasks = () => {
@@ -119,6 +123,30 @@ export const tasksMutationQueries = {
         return await tasksService.deleteTaskItem(taskId, itemId)
       },
     }),
+
+  createConfig: () =>
+    mutationOptions({
+      mutationKey: tasksMutationKeys.createConfig(),
+      mutationFn: async ({ taskId, request }: { taskId: string; request: NotificationConfigCreateRequest }) => {
+        return await tasksService.createNotificationConfig(taskId, request)
+      },
+    }),
+
+  updateConfig: () =>
+    mutationOptions({
+      mutationKey: tasksMutationKeys.updateConfig(),
+      mutationFn: async ({
+        taskId,
+        configId,
+        request,
+      }: {
+        taskId: string
+        configId: string
+        request: NotificationConfigUpdateRequest
+      }) => {
+        return await tasksService.updateNotificationConfig(taskId, configId, request)
+      },
+    }),
 }
 
 export const useCreateTask = () => {
@@ -151,9 +179,17 @@ export const useUpdateTask = () => {
 }
 
 export const useDeleteTask = () => {
+  const queryClient = useQueryClient()
   return useMutation({
     ...tasksMutationQueries.delete(),
-    onSuccess: useInvalidateTasks(),
+    onSuccess: (_, id) => {
+      // The deleted task can still be on screen, and asking for it again would fail, so it is only marked as out of date
+      const deleted = [...tasksQueryKeys.details(), id]
+      void queryClient.invalidateQueries({ queryKey: deleted, refetchType: 'none' })
+      void queryClient.invalidateQueries({ queryKey: tasksQueryKeys.lists() })
+      void queryClient.invalidateQueries({ queryKey: taskInstancesQueryKeys.all })
+      void queryClient.invalidateQueries({ queryKey: refQueryKeys.all })
+    },
   })
 }
 
@@ -174,6 +210,20 @@ export const useUpdateTaskItem = () => {
 export const useDeleteTaskItem = () => {
   return useMutation({
     ...tasksMutationQueries.deleteItem(),
+    onSuccess: useInvalidateTasks(),
+  })
+}
+
+export const useCreateNotificationConfig = () => {
+  return useMutation({
+    ...tasksMutationQueries.createConfig(),
+    onSuccess: useInvalidateTasks(),
+  })
+}
+
+export const useUpdateNotificationConfig = () => {
+  return useMutation({
+    ...tasksMutationQueries.updateConfig(),
     onSuccess: useInvalidateTasks(),
   })
 }

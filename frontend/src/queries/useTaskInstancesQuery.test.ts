@@ -20,6 +20,7 @@ import {
   useSkipTaskInstance,
   useUpdateTaskInstance,
 } from './useTaskInstancesQuery'
+import { tasksQueryKeys } from './useTasksQuery'
 
 import { isInvalidated, mutationKeysInCache, renderHookWithClient, seedQuery } from '@/tests'
 
@@ -40,7 +41,7 @@ vi.mock('@/services', () => ({ taskInstancesService: mocks }))
 
 const instance1 = { id: 'ti1', status: 'pending' }
 const instance2 = { id: 'ti2', status: 'pending' }
-const pageInfo = { page: 1, limit: 100, total: 2 }
+const pageInfo = { totalItems: 2, totalPages: 1, pageNumber: 1, perPage: 100 }
 const apiResponse = <T>(data: T[]) => ({ data, metadata: { responsePageInfo: pageInfo } })
 const listParams = (dueTo: string) => ({ page: 1, limit: 100, dueTo }) as never
 const detailParams = { includeItems: true } as never
@@ -80,14 +81,65 @@ describe('taskInstancesQueryKeys', () => {
 })
 
 describe('useReadTaskInstances', () => {
-  it('exposes the instances and page info', async () => {
+  it('exposes the instances, with a single request when they fit on one page', async () => {
     mocks.readTaskInstances.mockResolvedValue(apiResponse([instance1, instance2]))
 
     const { result } = renderHookWithClient(() => useReadTaskInstances(listParams('a')))
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(result.current.data).toEqual({ taskInstances: [instance1, instance2], pageInfo })
-    expect(mocks.readTaskInstances).toHaveBeenCalledWith(listParams('a'))
+    expect(result.current.data).toEqual({ taskInstances: [instance1, instance2] })
+    expect(mocks.readTaskInstances.mock.calls).toEqual([[listParams('a')]])
+  })
+
+  describe('with several pages', () => {
+    const page = (data: unknown[], totalPages: number) => ({ data, metadata: { responsePageInfo: { totalPages } } })
+    const instance3 = { id: 'ti3', status: 'pending' }
+
+    it('reads and joins all of them, in order', async () => {
+      const pages = [[instance1], [instance2], [instance3]]
+      mocks.readTaskInstances.mockImplementation(async (p: { page: number }) => page(pages[p.page - 1], 3))
+
+      const { result } = renderHookWithClient(() => useReadTaskInstances(listParams('a')))
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+      expect(result.current.data?.taskInstances).toEqual([instance1, instance2, instance3])
+      expect(mocks.readTaskInstances.mock.calls.map(([p]) => p)).toEqual(
+        [1, 2, 3].map((n) => ({ page: n, limit: 100, dueTo: 'a' })),
+      )
+    })
+
+    it('lists an instance once when it moved to the next page in between', async () => {
+      const pages = [
+        [instance1, instance2],
+        [instance2, instance3],
+      ]
+      mocks.readTaskInstances.mockImplementation(async (p: { page: number }) => page(pages[p.page - 1], 2))
+
+      const { result } = renderHookWithClient(() => useReadTaskInstances(listParams('a')))
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+      expect(result.current.data?.taskInstances).toEqual([instance1, instance2, instance3])
+    })
+
+    it('fails as a whole when a later page fails, rather than showing part of the list', async () => {
+      mocks.readTaskInstances.mockResolvedValueOnce(page([instance1], 2)).mockRejectedValue(new Error('boom'))
+
+      const { result } = renderHookWithClient(() => useReadTaskInstances(listParams('a')))
+
+      await waitFor(() => expect(result.current.isError).toBe(true))
+      expect(result.current.data).toBeUndefined()
+    })
+  })
+
+  it('joins several lists into one', async () => {
+    mocks.readTaskInstances.mockImplementation(async (p: { dueTo: string }) =>
+      apiResponse([p.dueTo === 'a' ? instance1 : instance2]),
+    )
+
+    const { result } = renderHookWithClient(() => useReadTaskInstances(listParams('a'), listParams('b')))
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(result.current.data).toEqual({ taskInstances: [instance1, instance2] })
   })
 
   it('reuses the cache for equal params, even as a new object', async () => {
@@ -231,7 +283,12 @@ describe('task instance mutations', () => {
     },
   ]
 
-  const affected = [taskInstancesQueryKeys.list(listParams('a')), taskInstancesQueryKeys.detail('ti1', detailParams)]
+  // A task shows its instances, so it is out of date as well
+  const affected = [
+    taskInstancesQueryKeys.list(listParams('a')),
+    taskInstancesQueryKeys.detail('ti1', detailParams),
+    tasksQueryKeys.detail('t1', {} as never),
+  ]
   const unaffected = [membersQueryKeys.lists(), notificationLogsQueryKeys.list(), refQueryKeys.taskAreas()]
 
   const seedAll = (client: QueryClient) => {
@@ -261,7 +318,7 @@ describe('task instance mutations', () => {
       expect(mutationKeysInCache(client)).toContainEqual(key)
     })
 
-    it('invalidates task instance queries on success, but not members, logs or task areas', async () => {
+    it('invalidates task instances and tasks on success, but not members, logs or task areas', async () => {
       service.mockResolvedValue(apiResponse([instance1]))
       const { result, client } = renderHookWithClient(() => hook())
       seedAll(client)

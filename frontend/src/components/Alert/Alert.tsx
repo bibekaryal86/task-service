@@ -11,24 +11,20 @@ const Alerts = forwardRef<HTMLDivElement, AlertProps>(function Alert(props, ref)
 })
 
 export const Alert: React.FC = () => {
-  const { isOpen, messageType, messageText, hideAlert, resetAlertState } = useAlertStore()
-
-  const close = () => {
-    hideAlert()
-    setTimeout(() => resetAlertState(), 300)
-  }
+  const { isOpen, messageType, messageText, messageId, resetAlertState } = useAlertStore()
 
   const autoHideDuration = messageText === INVALID_SESSION ? 1000000 : 10000
 
   return isOpen && messageType && messageText ? (
     <Stack spacing={2} sx={{ width: '100%' }}>
       <Snackbar
+        key={messageId} // so that each message gets its full time, not what was left for the one it replaces
         open={isOpen}
         autoHideDuration={autoHideDuration}
-        onClose={close}
+        onClose={resetAlertState}
         anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
       >
-        <Alerts onClose={close} severity={messageType} sx={{ width: '100%' }}>
+        <Alerts onClose={resetAlertState} severity={messageType} sx={{ width: '100%' }}>
           {messageText}
         </Alerts>
       </Snackbar>

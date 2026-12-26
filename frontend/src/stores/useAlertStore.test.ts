@@ -26,11 +26,12 @@ describe('useAlertStore', () => {
     expect(state()).toMatchObject({ isOpen: true, messageType: 'success', messageText: 'second' })
   })
 
-  it('hideAlert closes the alert but keeps the message, so it can still render while closing', () => {
-    state().showAlert('warning', 'Careful')
-    state().hideAlert()
+  it('showAlert tells messages apart, even with the same text', () => {
+    state().showAlert('error', 'same')
+    const { messageId } = state()
+    state().showAlert('error', 'same')
 
-    expect(state()).toMatchObject({ isOpen: false, messageType: 'warning', messageText: 'Careful' })
+    expect(state().messageId).not.toBe(messageId)
   })
 
   it('resetAlertState clears everything', () => {

@@ -50,11 +50,14 @@ const isHttpError = (e: unknown): e is { status: number; message: string; expose
 
 function normalizePgError(pg: PgErrorLike): AppError | undefined {
   switch (pg.code) {
-    case '23505': // unique_violation
-      return new ConflictError('Duplicate value', {
-        fields: fieldsFromDetail(pg.detail),
+    case '23505': {
+      // unique_violation
+      const fields = fieldsFromDetail(pg.detail)
+      return new ConflictError(fields.length > 0 ? `Duplicate value: ${fields.join(', ')}` : 'Duplicate value', {
+        fields,
         constraint: pg.constraint,
       })
+    }
     case '23503': // foreign_key_violation (bad parent on insert, or children exist on delete)
       return new ConflictError('Referenced record does not exist or is still in use', {
         constraint: pg.constraint,
@@ -92,7 +95,7 @@ function normalize(err: unknown): AppError {
 
   if (err instanceof ZodError) {
     const errMsg = err.issues.map((i) => i.message).join(', ')
-    return new BadRequestError(`Zod Errors "${errMsg}"`)
+    return new BadRequestError(errMsg)
   }
 
   const pg = findPgError(err)

@@ -3,6 +3,7 @@ import HistoryIcon from '@mui/icons-material/History'
 import PeopleIcon from '@mui/icons-material/People'
 import TaskIcon from '@mui/icons-material/Task'
 import React from 'react'
+import { permissions } from 'task-service-common'
 
 import { Home, Login, Members, NotFound, Calendars, NotificationLogs, Tasks } from '@/pages'
 
@@ -42,7 +43,7 @@ export const routes: RouteConfig[] = [
     isNavigationItem: true,
     label: 'Tasks',
     icon: <TaskIcon sx={{ mr: 1 }} />,
-    permissionName: 'tasks.read',
+    permissionName: permissions.tasks.read,
   },
   {
     path: '/calendar',
@@ -51,7 +52,7 @@ export const routes: RouteConfig[] = [
     isNavigationItem: true,
     label: 'Calendar',
     icon: <CalendarMonthIcon sx={{ mr: 1 }} />,
-    permissionName: 'taskInstances.read',
+    permissionName: permissions.taskInstances.read,
   },
   {
     path: '/logs',
@@ -60,7 +61,7 @@ export const routes: RouteConfig[] = [
     isNavigationItem: true,
     label: 'Logs',
     icon: <HistoryIcon sx={{ mr: 1 }} />,
-    permissionName: 'notificationLogs.read',
+    permissionName: permissions.notificationLogs.read,
   },
   {
     path: '/members',
@@ -69,7 +70,7 @@ export const routes: RouteConfig[] = [
     isNavigationItem: true,
     label: 'Members',
     icon: <PeopleIcon sx={{ mr: 1 }} />,
-    permissionName: 'members.read',
+    permissionName: permissions.members.read,
   },
   {
     path: '*',

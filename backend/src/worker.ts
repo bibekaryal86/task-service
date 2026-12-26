@@ -4,9 +4,12 @@ import { connectDb, disconnectDb } from '@/database/drizzle'
 import { onShutdown } from '@/lib/lifecycle'
 import { listen } from '@/lib/listen'
 import { logger } from '@/lib/logger'
+import { createJobs } from '@/workers/job.definitions'
+import { JobRunner } from '@/workers/job.runner'
+import { JobScheduler } from '@/workers/job.scheduler'
 
 /** using a separate port for the worker API allows us to run it in a separate process, which is useful for scaling and isolation */
-/** ideally this would be a scheduled job, but for costs saving reasons we run it in the same container as the main API */
+/** the jobs run on a schedule inside this process, so it must stay up; its API only reports health and job status */
 async function main(): Promise<void> {
   await connectDb()
 
@@ -14,11 +17,15 @@ async function main(): Promise<void> {
   const server = await listen(app, env.port2)
   logger.info({ port: env.port2, nodeEnv: env.nodeEnv }, 'Worker API listening')
 
+  const scheduler = new JobScheduler(createJobs(), new JobRunner())
+  scheduler.start()
+
   onShutdown(async () => {
-    await new Promise<void>((resolve, reject) => {
+    const serverClosed = new Promise<void>((resolve, reject) => {
       server.close((e) => (e ? reject(e) : resolve()))
       server.closeIdleConnections()
     })
+    await Promise.all([serverClosed, scheduler.stop()])
     await disconnectDb()
   })
 }

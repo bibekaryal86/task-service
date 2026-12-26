@@ -49,3 +49,7 @@ gcp/frontend/package-lock.json
 gcp/common/dist
 gcp/common/package.json
 gcp/common/package-lock.json
+
+coverage/
+frontend/test-results/
+frontend/playwright-report/

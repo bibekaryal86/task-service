@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   buildPaginationParams,
   buildTaskDetailParams,
+  buildHomeTaskInstanceParams,
   buildTaskInstanceDetailParams,
-  buildTaskInstanceListParams,
   buildTaskListParams,
   calendarSummarize,
   capitalizeFirstLetter,
@@ -19,17 +19,20 @@ import {
   inputToSendTime,
   isoToLocalInput,
   issuesToErrors,
+  isSameReminder,
   leadTimeLabel,
   localInputToIso,
   monthParams,
   monthTitle,
   parseDays,
+  reminderLabel,
   sendTimeToInput,
   shiftMonth,
   startOfDayMs,
   statusOf,
   todayKey,
   toLocalInput,
+  usesSendTime,
 } from './appUtils.ts'
 
 import type { MemberDtoWithColor } from '@/types'
@@ -246,11 +249,34 @@ describe('send time conversion', () => {
   })
 })
 
+describe('reminders', () => {
+  it.each([
+    ['00:00:00', false, 'At due time'],
+    ['00:15:00', false, '15 minutes before'],
+    ['12:00:00', false, '12 hours before'],
+    ['1 day', true, '1 day before · 08:00'],
+    ['30 days', true, '30 days before · 08:00'],
+  ])('%s: the send time matters: %s, label: %s', (leadTime, matters, label) => {
+    expect(usesSendTime(leadTime)).toBe(matters)
+    expect(reminderLabel({ leadTime, sendTime: '08:00:00' })).toBe(label)
+  })
+
+  it.each([
+    ['1 day', '1 day', '08:00:00', true],
+    ['1 day', '1 day', '09:00:00', false],
+    ['1 day', '2 days', '08:00:00', false],
+    ['01:00:00', '01:00:00', '09:00:00', true], // both go out an hour before the due time
+    ['01:00:00', '02:00:00', '08:00:00', false],
+  ])('%s at 08:00 and %s at %s are the same: %s', (first, second, sendTime, same) => {
+    expect(isSameReminder({ leadTime: first, sendTime: '08:00:00' }, { leadTime: second, sendTime })).toBe(same)
+  })
+})
+
 describe('leadTimeLabel', () => {
   // Inputs are Postgres-style intervals, as accepted by LEAD_TIME_REGEX: "2 days", "1 day 02:30:00", "00:00:00".
 
-  it.each([['0 days'], ['00:00:00'], ['0 days 00:00:00']])('returns "Same day" for the zero value %j', (input) => {
-    expect(leadTimeLabel(input)).toBe('Same day')
+  it.each([['0 days'], ['00:00:00'], ['0 days 00:00:00']])('returns "At due time" for the zero value %j', (input) => {
+    expect(leadTimeLabel(input)).toBe('At due time')
   })
 
   describe('singular and plural units', () => {
@@ -386,16 +412,19 @@ describe('query param builders', () => {
     })
   })
 
-  describe('buildTaskInstanceListParams', () => {
-    it('sets dueTo to the end of the 8-day window and defaults to the max page size', () => {
-      const p = buildTaskInstanceListParams(local(2026, 0, 14).getTime())
-      expect(ymd(new Date(p.dueTo!))).toEqual([2026, 0, 22])
-      expect(p.page).toBe(PAGE_MIN_DEFAULT)
-      expect(p.limit).toBe(PAGE_MAX_LIMIT)
-    })
+  describe('buildHomeTaskInstanceParams', () => {
+    const page = { page: PAGE_MIN_DEFAULT, limit: PAGE_MAX_LIMIT }
 
-    it('uses provided paging', () => {
-      expect(buildTaskInstanceListParams(local(2026, 0, 14).getTime(), 3, 25)).toMatchObject({ page: 3, limit: 25 })
+    it('covers open tasks to the end of the 8-day window, and those completed in the Monday-based week', () => {
+      expect(buildHomeTaskInstanceParams(local(2026, 0, 14).getTime())).toEqual({
+        open: { ...page, status: 'pending', dueTo: local(2026, 0, 22).toISOString() },
+        done: {
+          ...page,
+          status: 'completed',
+          dueFrom: local(2026, 0, 12).toISOString(),
+          dueTo: local(2026, 0, 19).toISOString(),
+        },
+      })
     })
   })
 
@@ -521,15 +550,19 @@ describe('calendar status', () => {
       expect(statusOf(item('skipped', local(2026, 0, 1)), NOW)).toBe('skipped')
     })
 
-    it('is "overdue" for open items due before now', () => {
-      expect(statusOf(item('pending', local(2026, 0, 13)), NOW)).toBe('overdue')
+    it('is "overdue" for open items due before today', () => {
+      expect(statusOf(item('pending', local(2026, 0, 13, 23, 59)), NOW)).toBe('overdue')
+    })
+
+    it('is "pending" for open items due earlier today', () => {
+      expect(statusOf(item('pending', local(2026, 0, 14, 0, 0)), NOW)).toBe('pending')
     })
 
     it('is "pending" for open items due after now', () => {
       expect(statusOf(item('pending', local(2026, 0, 15)), NOW)).toBe('pending')
     })
 
-    it('is "pending" when due exactly now (overdue is strictly before)', () => {
+    it('is "pending" when due exactly now', () => {
       expect(statusOf(item('pending', new Date(NOW)), NOW)).toBe('pending')
     })
   })

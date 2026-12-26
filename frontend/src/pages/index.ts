@@ -1,6 +1,7 @@
 export { Calendars } from './Calendars/Calendars.tsx'
 export { Home } from './Home/Home.tsx'
 export { ConfirmCompleteDialog } from './Home/Overlays.tsx'
+export { PreviousTaskInstancesList } from './Home/PreviousTaskInstancesList.tsx'
 export { TaskInstanceActionBar } from './Home/TaskInstanceActionBar.tsx'
 export { Login } from './Login/Login.tsx'
 export { Members } from './Members/Members.tsx'

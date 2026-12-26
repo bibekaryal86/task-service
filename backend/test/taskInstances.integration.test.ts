@@ -323,7 +323,7 @@ describe('task instances HTTP integration', () => {
 
       expect(res.body.data).toEqual([])
       expect(res.body.metadata.responseStatusInfo.errMsg).toContain(
-        '"Unrecognized keys: "id", "originalDueDate", "originalAssignedTo", "createdBy"',
+        'Unrecognized keys: "id", "originalDueDate", "originalAssignedTo", "createdBy"',
       )
     })
 
@@ -657,24 +657,34 @@ describe('task instances HTTP integration', () => {
         return { ...w, completed, skipped, pending }
       }
 
-      it('includes earlier completed and skipped instances for the task', async () => {
+      it('includes the completed and skipped ones, but not those pending', async () => {
         const w = await seedPreviousInstances()
 
         const res = await readInstance(w.instance, { includePrevInstances: 'true' }).expect(200)
         expect(previousInstancesOf(res)).toEqual([
-          expect.objectContaining({ id: w.completed, status: 'completed' }),
           expect.objectContaining({ id: w.skipped, status: 'skipped' }),
+          expect.objectContaining({ id: w.completed, status: 'completed' }),
         ])
       })
 
-      it('does not include pending instances among previous instances', async () => {
+      it('lists the latest due date first, whenever they were completed', async () => {
         const w = await seedPreviousInstances()
+        const later = await seedInstance(w.task, w.caller, '2026-03-06T09:00:00Z')
+        const earlier = await seedInstance(w.task, w.caller, '2026-02-20T09:00:00Z')
+        await queryTestDatabase(
+          `UPDATE task_instances
+           SET status = 'completed', completed_by = $2, completed_at = CASE WHEN id = $1 THEN now() - interval '9 days' ELSE now() END
+           WHERE id IN ($1, $3)`,
+          [later, w.caller, earlier],
+        )
 
         const res = await readInstance(w.instance, { includePrevInstances: 'true' }).expect(200)
-        const previousInstances = previousInstancesOf(res)
-
-        expect(previousInstances.map((instance) => instance.id)).not.toContain(w.pending)
-        expect(previousInstances.every((instance) => instance.status !== 'pending')).toBe(true)
+        expect(previousInstancesOf(res).map((instance) => instance.id)).toEqual([
+          later,
+          w.skipped,
+          w.completed,
+          earlier,
+        ])
       })
     })
 
@@ -949,7 +959,7 @@ describe('task instances HTTP integration', () => {
 
       expect(res.body.data).toEqual([])
       expect(res.body.metadata.responseStatusInfo.errMsg).toContain(
-        '"Unrecognized keys: "taskId", "originalDueDate", "originalAssignedTo"',
+        'Unrecognized keys: "taskId", "originalDueDate", "originalAssignedTo"',
       )
     })
 

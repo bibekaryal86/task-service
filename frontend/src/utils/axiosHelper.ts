@@ -18,6 +18,13 @@ const getRefreshPromise = (): Promise<boolean> => {
   return refreshPromise
 }
 
+const REQUEST_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\s+/i
+
+const extractServerMessage = (status: number, errMsg: unknown): string => {
+  if (status === 401 || status === 403 || status >= 500 || typeof errMsg !== 'string') return ''
+  return errMsg.replace(REQUEST_ID, '').trim()
+}
+
 export const extractAxiosErrorMessage = (error: AxiosError | unknown): string => {
   if (error) {
     if (axios.isAxiosError(error)) {
@@ -27,6 +34,9 @@ export const extractAxiosErrorMessage = (error: AxiosError | unknown): string =>
         }
 
         const status = error.response.status
+        const serverMessage = extractServerMessage(status, error.response.data?.metadata?.responseStatusInfo?.errMsg)
+        if (serverMessage) return serverMessage
+
         switch (status) {
           case 401:
             return 'Unauthorized - Please login again'
@@ -61,6 +71,7 @@ export const extractAxiosErrorMessage = (error: AxiosError | unknown): string =>
 
 const createAxiosInstance = (baseUrl: string): AxiosInstance => {
   const instance = axios.create({
+    paramsSerializer: { indexes: null }, // lists as `a=1&a=2`: the server ignores the default `a[]=1`
     baseURL: baseUrl,
     headers: COMMON_HEADERS,
     timeout: 15000,

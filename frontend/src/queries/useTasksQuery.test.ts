@@ -9,6 +9,7 @@ import { taskInstancesQueryKeys } from './useTaskInstancesQuery'
 import {
   tasksMutationKeys,
   tasksQueryKeys,
+  useCreateNotificationConfig,
   useCreateTask,
   useCreateTaskItem,
   useDeleteTask,
@@ -16,6 +17,7 @@ import {
   useInvalidateTasks,
   useReadTask,
   useReadTasks,
+  useUpdateNotificationConfig,
   useUpdateTask,
   useUpdateTaskItem,
 } from './useTasksQuery'
@@ -31,6 +33,8 @@ const mocks = vi.hoisted(() => ({
   createTaskItem: vi.fn(),
   updateTaskItem: vi.fn(),
   deleteTaskItem: vi.fn(),
+  createNotificationConfig: vi.fn(),
+  updateNotificationConfig: vi.fn(),
 }))
 vi.mock('@/services', () => ({ tasksService: mocks }))
 
@@ -193,6 +197,22 @@ describe('task mutations', () => {
       service: mocks.deleteTaskItem,
       expectedArgs: ['t1', 'i9'],
       key: tasksMutationKeys.deleteItem(),
+    },
+    {
+      name: 'useCreateNotificationConfig',
+      hook: useCreateNotificationConfig,
+      variables: { taskId: 't1', request },
+      service: mocks.createNotificationConfig,
+      expectedArgs: ['t1', request],
+      key: tasksMutationKeys.createConfig(),
+    },
+    {
+      name: 'useUpdateNotificationConfig',
+      hook: useUpdateNotificationConfig,
+      variables: { taskId: 't1', configId: 'c9', request },
+      service: mocks.updateNotificationConfig,
+      expectedArgs: ['t1', 'c9', request],
+      key: tasksMutationKeys.updateConfig(),
     },
   ]
 

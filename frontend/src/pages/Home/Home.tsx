@@ -23,7 +23,7 @@ import { HOME_TASK_GROUPS } from '@/constants'
 import { useMembers } from '@/contexts'
 import { useReadTaskInstances } from '@/queries'
 import type { GroupKey, Groups, RowMenuTarget, Toast } from '@/types'
-import { buildTaskInstanceListParams, dayBounds, getDate, todayKey } from '@/utils'
+import { buildHomeTaskInstanceParams, dayBounds, getDate, todayKey } from '@/utils'
 
 const toggled = <T,>(set: Set<T>, key: T): Set<T> => {
   const next = new Set(set)
@@ -57,14 +57,14 @@ const groupTaskInstances = (taskInstances: TaskInstanceDto[], dayKey: number, on
 
 export const Home: React.FC = () => {
   const dayKey = todayKey()
-  const listParams = useMemo(() => buildTaskInstanceListParams(dayKey), [dayKey])
+  const { open, done } = useMemo(() => buildHomeTaskInstanceParams(dayKey), [dayKey])
 
-  const { data, isLoading, error } = useReadTaskInstances(listParams)
+  const { data, isLoading, error } = useReadTaskInstances(open, done)
 
   const { members, me, getMember } = useMembers()
 
   const [selectedScope, setScope] = useState<string | null>(null)
-  const scope = selectedScope ?? me
+  const scope = selectedScope ?? (me || 'all')
 
   const [drawerId, setDrawerId] = useState<string | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)

@@ -42,7 +42,7 @@ export class TasksService {
     if (!task) return null
 
     const [instances, items, configs, { content }] = await Promise.all([
-      includeInstances ? this.instancesRepo.readByTask(id) : [],
+      includeInstances ? this.instancesRepo.readByTask(id, ['pending', 'completed', 'skipped']) : [],
       includeItems ? this.itemsRepo.readByTask(id) : [],
       includeConfigs ? this.configsRepo.readByTask(id) : [],
       historyQuery

@@ -1,5 +1,8 @@
 import type {
   ApiResponse,
+  NotificationConfigCreateRequest,
+  NotificationConfigDto,
+  NotificationConfigUpdateRequest,
   PaginationQuery,
   TaskCreateRequest,
   TaskDto,
@@ -47,5 +50,26 @@ export const tasksService = {
 
   deleteTaskItem: async (taskId: string, itemId: string): Promise<ApiResponse<TaskItemDto>> => {
     return await apiHelperCore.delete<ApiResponse<TaskItemDto>>(`/v1/tasks/${taskId}/items/${itemId}`)
+  },
+
+  createNotificationConfig: async (
+    taskId: string,
+    request: NotificationConfigCreateRequest,
+  ): Promise<ApiResponse<NotificationConfigDto>> => {
+    return await apiHelperCore.post<ApiResponse<NotificationConfigDto>>(
+      `/v1/tasks/${taskId}/notification-configs`,
+      request,
+    )
+  },
+
+  updateNotificationConfig: async (
+    taskId: string,
+    configId: string,
+    request: NotificationConfigUpdateRequest,
+  ): Promise<ApiResponse<NotificationConfigDto>> => {
+    return await apiHelperCore.patch<ApiResponse<NotificationConfigDto>>(
+      `/v1/tasks/${taskId}/notification-configs/${configId}`,
+      request,
+    )
   },
 }

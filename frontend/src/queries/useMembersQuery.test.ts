@@ -55,6 +55,16 @@ describe('useReadMembers', () => {
     expect(result.current.data).toEqual({ members: [alice, bob] })
   })
 
+  it('reads every page', async () => {
+    const page = (data: unknown[]) => ({ data, metadata: { responsePageInfo: { totalPages: 2 } } })
+    mocks.readMembers.mockResolvedValueOnce(page([alice])).mockResolvedValueOnce(page([bob]))
+
+    const { result } = renderHookWithClient(() => useReadMembers())
+
+    await waitFor(() => expect(result.current.data).toEqual({ members: [alice, bob] }))
+    expect(mocks.readMembers.mock.calls.map(([params]) => params)).toEqual([1, 2].map((n) => ({ page: n, limit: 250 })))
+  })
+
   it('caches the plain member array under the list key', async () => {
     mocks.readMembers.mockResolvedValue(apiResponse([alice, bob]))
 

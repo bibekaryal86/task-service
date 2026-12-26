@@ -124,6 +124,7 @@ export const TaskForm: React.FC<Props> = ({ values, errors, members, taskAreas, 
         })
       }
       options={taskAreas}
+      disabled={disabled}
       label='Task Areas'
       placeholder='Type and press Enter'
       size='small'

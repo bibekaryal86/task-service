@@ -139,7 +139,7 @@ describe('notification configs HTTP integration', () => {
 
       expect(res.body.data).toEqual([])
       expect(res.body.metadata.responseStatusInfo.errMsg).toContain(
-        '"Unrecognized keys: "id", "taskId", "createdBy", "updatedBy"',
+        'Unrecognized keys: "id", "taskId", "createdBy", "updatedBy"',
       )
 
       expect(await listConfigs(second.task)).toEqual([])
@@ -341,7 +341,7 @@ describe('notification configs HTTP integration', () => {
         .expect(400)
 
       expect(res.body.data).toEqual([])
-      expect(res.body.metadata.responseStatusInfo.errMsg).toContain('"Unrecognized key: "taskId"')
+      expect(res.body.metadata.responseStatusInfo.errMsg).toContain('Unrecognized key: "taskId"')
     })
 
     it('returns 409 when the new values collide with another config of the task', async () => {

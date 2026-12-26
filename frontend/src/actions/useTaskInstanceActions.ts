@@ -12,6 +12,8 @@ import {
 import type { Toast } from '@/types'
 import { formatDate, toIsoDate } from '@/utils'
 
+const titleOf = (t: TaskInstanceDto) => (t.task?.title ? `“${t.task.title}”` : 'the task')
+
 export type TaskInstanceActions = ReturnType<typeof useTaskInstanceActions>
 
 export const useTaskInstanceActions = (notify: (toast: Toast) => void, me: string, nameOf: (id: string) => string) => {
@@ -30,19 +32,22 @@ export const useTaskInstanceActions = (notify: (toast: Toast) => void, me: strin
   const complete = (t: TaskInstanceDto, completeAllItems: boolean) =>
     completeM.mutate(
       { id: t.id, request: { completeAllItems, completedAt: toIsoDate(t.completedAt) } },
-      { onSuccess: () => notify({ message: `Completed “${t.task?.title}”`, undo: () => reopen(t) }), onError: fail },
+      { onSuccess: () => notify({ message: `Completed ${titleOf(t)}`, undo: () => reopen(t) }), onError: fail },
     )
 
   const skip = (t: TaskInstanceDto) =>
     skipM.mutate(t.id, {
-      onSuccess: () => notify({ message: `Skipped “${t.task?.title}”`, undo: () => reopen(t) }),
+      onSuccess: () => notify({ message: `Skipped ${titleOf(t)}`, undo: () => reopen(t) }),
       onError: fail,
     })
 
   const reschedule = (t: TaskInstanceDto) => {
     updateM.mutate(
       { id: t.id, request: { dueDate: toIsoDate(t.dueDate) } },
-      { onSuccess: () => notify({ message: `Rescheduled to ${formatDate(t.dueDate)}` }), onError: fail },
+      {
+        onSuccess: () => notify({ message: `Rescheduled to ${formatDate(t.dueDate, undefined, true)}` }),
+        onError: fail,
+      },
     )
   }
 
@@ -61,7 +66,7 @@ export const useTaskInstanceActions = (notify: (toast: Toast) => void, me: strin
   const takeOver = (t: TaskInstanceDto) =>
     updateM.mutate(
       { id: t.id, request: { assignedTo: me } },
-      { onSuccess: () => notify({ message: `You took over “${t.task?.title}”` }), onError: fail },
+      { onSuccess: () => notify({ message: `You took over ${titleOf(t)}` }), onError: fail },
     )
 
   const saveNotes = (t: TaskInstanceDto, notes: string) =>
@@ -80,7 +85,7 @@ export const useTaskInstanceActions = (notify: (toast: Toast) => void, me: strin
         const wasLast =
           t.status === TaskInstanceStatusSchema.enum.pending &&
           t.taskInstanceItems.every((x) => x.id === item.id || x.isCompleted)
-        if (wasLast) notify({ message: `All items done. Completed “${t.task?.title}”`, undo: () => reopen(t) })
+        if (wasLast) notify({ message: `All items done. Completed ${titleOf(t)}`, undo: () => reopen(t) })
       },
       onError: fail,
     })

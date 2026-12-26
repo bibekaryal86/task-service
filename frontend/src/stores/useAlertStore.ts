@@ -6,8 +6,8 @@ interface AlertState {
   isOpen: boolean
   messageType: AlertColor | null
   messageText: string | null
+  messageId: number // new for each message, even when its text is the same
   showAlert: (type: AlertColor, text: string) => void
-  hideAlert: () => void
   resetAlertState: () => void
 }
 
@@ -17,11 +17,14 @@ export const useAlertStore = create<AlertState>()(
       isOpen: false,
       messageType: null,
       messageText: null,
+      messageId: 0,
 
       showAlert: (type: AlertColor, text: string) =>
-        set({ isOpen: true, messageType: type, messageText: text }, false, 'alert/showAlert'),
-
-      hideAlert: () => set({ isOpen: false }, false, 'alert/hideAlert'),
+        set(
+          (state) => ({ isOpen: true, messageType: type, messageText: text, messageId: state.messageId + 1 }),
+          false,
+          'alert/showAlert',
+        ),
 
       resetAlertState: () => set({ isOpen: false, messageType: null, messageText: null }, false, 'alert/resetAlert'),
     }),
