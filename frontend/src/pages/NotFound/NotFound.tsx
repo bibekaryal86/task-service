@@ -11,7 +11,9 @@ export const NotFound: React.FC = () => {
         sx={{
           p: 6,
           textAlign: 'center',
-          background: 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)',
+          // The light gradient would hide the light text of the dark theme, which keeps its own paper color
+          backgroundImage: ({ palette }) =>
+            palette.mode === 'light' ? 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)' : 'none',
         }}
       >
         <Typography
