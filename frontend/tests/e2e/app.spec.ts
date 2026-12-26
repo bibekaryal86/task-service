@@ -159,11 +159,17 @@ test.describe('on a phone', () => {
   })
 
   test('keeps the actions of a member in reach', async ({ page }) => {
-    test.fail(true, 'Known bug: the table is cut off at the edge of the screen, and cannot be scrolled')
+    const email = 'a.rather.long.address.that.does.not.fit@subdomain.example.com'
     await signIn(page)
     await page.goto('/members')
+    await page.getByRole('button', { name: 'Create New Member' }).click()
+    const form = page.getByRole('dialog', { name: 'Create Member' })
+    await form.getByLabel('Name').fill('Grace Hopper')
+    await form.getByLabel('Email').fill(email)
+    await form.getByLabel('Timezone').fill('America/Argentina/Buenos_Aires')
+    await form.getByRole('button', { name: 'Create Member' }).click()
 
-    const actions = page.getByRole('row').filter({ hasText: users.ada.email }).getByRole('button')
+    const actions = page.getByRole('row').filter({ hasText: email }).getByRole('button')
     await expect(actions).toHaveCount(3)
     for (const action of await actions.all()) {
       const { x, width } = (await action.boundingBox())!

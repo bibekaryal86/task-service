@@ -249,6 +249,7 @@ describe('creating a member', () => {
     await refill(user, 'Email', grace.email)
     await click(user, 'Create Member')
     await expectClosed()
+    expect(screen.getByText('Successfully Created Member...')).toBeVisible()
     await waitFor(() => expect(names()).toContain('GRACE HOPPER'))
   })
 

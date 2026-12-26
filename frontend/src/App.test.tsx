@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
 import { permissions } from 'task-service-common'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -229,9 +229,46 @@ describe('global toast', () => {
     await user.click(screen.getByRole('button', { name: 'Close' }))
 
     expect(screen.queryByText('All saved')).not.toBeInTheDocument()
-    // Closing also clears the stored message shortly afterwards. Waiting for that keeps the delayed reset from
-    // firing during a later test.
-    await waitFor(() => expect(useAlertStore.getState().messageText).toBeNull())
+  })
+
+  describe('when a message follows another', () => {
+    const show = (text: string) => act(() => useAlertStore.getState().showAlert('success', text))
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      act(() => useAlertStore.getState().resetAlertState())
+      vi.useRealTimers()
+    })
+
+    it('keeps the new one when the old one was only just dismissed', async () => {
+      renderApp('/')
+      show('First')
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+      show('Second')
+
+      await wait(9_000)
+      expect(screen.getByText('Second')).toBeInTheDocument()
+
+      await wait(1_000)
+      expect(screen.queryByText('Second')).not.toBeInTheDocument()
+    })
+
+    it.each(['Second', 'First'])('shows it for its full time when it replaces an open one (%s)', async (text) => {
+      renderApp('/')
+      show('First')
+      await wait(9_000)
+      show(text)
+
+      await wait(9_000)
+      expect(screen.getByText(text)).toBeInTheDocument()
+
+      await wait(1_000)
+      expect(screen.queryByText(text)).not.toBeInTheDocument()
+    })
   })
 
   it('shows nothing when there is no message', () => {

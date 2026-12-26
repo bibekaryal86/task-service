@@ -5,7 +5,7 @@ import { permissions } from 'task-service-common'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ACCESS_TOKEN_KEY, APP_ID, BASE_URL, BASE_URL_AUTH } from '@/constants'
-import { useAlertStore, useAuthStore } from '@/stores'
+import { useAuthStore } from '@/stores'
 import { renderApp, resetApp, testAuthToken, server } from '@/tests'
 
 // The sign-in page is rendered inside the real app: router, auth store, API client, global toast and header.
@@ -292,9 +292,6 @@ describe('password reset request', () => {
 
     await openResetRequest(user)
     expect(resetEmail()).toHaveValue('')
-
-    // That click also closed the toast, which clears its text a moment later. Wait, or it would clear the next test's toast.
-    await waitFor(() => expect(useAlertStore.getState().messageText).toBeNull())
   })
 
   it('is busy while the request is in flight', async () => {
