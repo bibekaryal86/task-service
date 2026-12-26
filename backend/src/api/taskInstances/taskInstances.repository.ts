@@ -183,6 +183,32 @@ export class TaskInstancesRepository implements Repository<TaskInstance, TaskIns
     return instance ?? null
   }
 
+  async readLatestClosed(taskId: bigint, tx: Tx): Promise<TaskInstance | null> {
+    const [instance] = await tx
+      .select()
+      .from(taskInstances)
+      .where(and(eq(taskInstances.taskId, taskId), ne(taskInstances.status, 'pending')))
+      .orderBy(desc(taskInstances.originalDueDate))
+      .limit(1)
+
+    return instance ?? null
+  }
+
+  async hasPendingAfter(taskId: bigint, originalDueDate: Date, tx: Tx): Promise<boolean> {
+    const rows = await tx
+      .select({ id: taskInstances.id })
+      .from(taskInstances)
+      .where(
+        and(
+          eq(taskInstances.taskId, taskId),
+          eq(taskInstances.status, 'pending'),
+          gt(taskInstances.originalDueDate, originalDueDate),
+        ),
+      )
+      .limit(1)
+    return rows.length > 0
+  }
+
   async update(id: bigint, changes: TaskInstanceUpdate, actorId: number, tx?: Tx): Promise<TaskInstance | null> {
     return runAsActor(actorId, tx, async (t) => {
       const [updated] = await t

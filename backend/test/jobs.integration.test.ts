@@ -471,6 +471,133 @@ describe('jobs integration', () => {
       expect(instances[1]?.status).toBe('pending')
     })
 
+    describe('after an instance was skipped', () => {
+      const noonToday = () => new Date().toISOString().slice(0, 10) + 'T12:00:00Z' // members are in UTC
+      const setStatus = (id: string, status: 'skipped' | 'pending') =>
+        queryTestDatabase('UPDATE task_instances SET status = $1 WHERE id = $2', [status, id])
+      const complete = (id: string, memberId: string, completedAt: string) =>
+        queryTestDatabase(
+          `UPDATE task_instances SET status = 'completed', completed_at = $1, completed_by = $2 WHERE id = $3`,
+          [completedAt, memberId, id],
+        )
+      const pendingOf = async (taskId: string) =>
+        (await instancesOf(taskId)).filter((i) => i.status === 'pending').map((i) => iso(i.dueDate.getTime()))
+
+      /** A task whose first instance, due on its start date, was skipped. */
+      async function seedSkipped(startDate: string, recurrence = 7, endDate: string | null = null) {
+        const member = await seedMember(1)
+        const task = await seedScheduledTask({ assignedTo: member, recurrence, startDate, endDate })
+        const instance = await seedInstance(task, member, startDate)
+        await setStatus(instance, 'skipped')
+        return { member, task, instance }
+      }
+
+      // [due date of the skipped one, due date of the next one], in days from today, for a weekly task
+      it.each([
+        [2, 9],
+        [0, 7],
+        [-1, 6],
+        [-7, 0], // due today, even if the time has passed
+        [-8, 6],
+        [-30, 5], // no backlog
+      ])('creates only the next one that is not over (%i -> %i)', async (skipped, next) => {
+        const { task } = await seedSkipped(plusDays(noonToday(), skipped))
+
+        expect((await runGenerate()).result).toMatchObject({ created: 1, failed: 0 })
+        expect(await pendingOf(task)).toEqual([plusDays(noonToday(), next)])
+
+        expect((await runGenerate()).result).toMatchObject({ created: 0 })
+      })
+
+      it('continues after a skip that followed a completion, and after a completion that followed a skip', async () => {
+        const { member, task, instance } = await seedSkipped(plusDays(noonToday(), -10))
+        await complete(instance, member, plusDays(noonToday(), -8))
+        await runGenerate()
+        expect(await pendingOf(task)).toEqual([plusDays(noonToday(), -1)])
+
+        await setStatus(only(await instanceIds(task), 1), 'skipped')
+        await runGenerate()
+        expect(await pendingOf(task)).toEqual([plusDays(noonToday(), 6)])
+
+        await complete(only(await instanceIds(task), 2), member, noonToday())
+        await runGenerate()
+        expect(await pendingOf(task)).toEqual([plusDays(noonToday(), 7)])
+      })
+
+      it('counts from the date it was rescheduled to', async () => {
+        const { task, instance } = await seedSkipped(noonToday())
+        await queryTestDatabase('UPDATE task_instances SET due_date = $1 WHERE id = $2', [
+          plusDays(noonToday(), 2),
+          instance,
+        ])
+
+        await runGenerate()
+
+        expect(await pendingOf(task)).toEqual([plusDays(noonToday(), 9)])
+      })
+
+      it('does not get stuck when it was rescheduled to an earlier date', async () => {
+        const { task, instance } = await seedSkipped(plusDays(noonToday(), 2), 1)
+        await queryTestDatabase('UPDATE task_instances SET due_date = $1 WHERE id = $2', [
+          plusDays(noonToday(), 1),
+          instance,
+        ])
+
+        await runGenerate()
+
+        expect(await pendingOf(task)).toEqual([plusDays(noonToday(), 3)])
+      })
+
+      it('adds nothing while a later one is pending, even if that is overdue', async () => {
+        const { member, task } = await seedSkipped(plusDays(noonToday(), -20))
+        const later = await seedInstance(task, member, plusDays(noonToday(), -13))
+
+        expect((await runGenerate()).result).toMatchObject({ created: 0 })
+        expect(await instanceIds(task)).toHaveLength(2)
+        expect(await instanceIds(task)).toContain(later)
+      })
+
+      it('adds nothing when the skipped one is reopened and completed after the next one was created', async () => {
+        const { member, task, instance } = await seedSkipped(plusDays(noonToday(), -1))
+        await runGenerate()
+        await complete(instance, member, noonToday())
+
+        expect((await runGenerate()).result).toMatchObject({ created: 0 })
+        expect(await pendingOf(task)).toEqual([plusDays(noonToday(), 6)])
+      })
+
+      it('adds nothing after the end date', async () => {
+        const { task } = await seedSkipped(noonToday(), 7, plusDays(noonToday(), 6))
+
+        expect((await runGenerate()).result).toMatchObject({ created: 0 })
+        expect(await pendingOf(task)).toEqual([])
+      })
+
+      it('fails only that task when the timezone of the assignee is invalid', async () => {
+        const { member, task } = await seedSkipped(noonToday())
+        await breakTimezone(member)
+
+        expect((await runGenerate()).result).toMatchObject({ tasks: 1, created: 0, failed: 1 })
+        expect(await pendingOf(task)).toEqual([])
+      })
+
+      it('goes by the day and the clock of the assignee', async () => {
+        const { createTaskLifecycle } = await import('../src/domain')
+        const next = (due: string, timeZone: string, now: string) =>
+          iso(
+            createTaskLifecycle()
+              .dateAfterSkip({ dueDate: new Date(due), originalDueDate: new Date(due) }, 1, timeZone, new Date(now))
+              .getTime(),
+          )
+
+        // 02:00 UTC on March 11 is still March 10 in New York, so what was due there on the 10th at 09:00 is not over
+        expect(next('2026-03-09T13:00:00Z', 'America/New_York', '2026-03-11T02:00:00Z')).toBe('2026-03-10T13:00:00Z')
+        expect(next('2026-03-09T13:00:00Z', 'UTC', '2026-03-11T02:00:00Z')).toBe('2026-03-11T13:00:00Z')
+        // 09:00 stays 09:00 when the clocks change, on March 8
+        expect(next('2026-03-07T14:00:00Z', 'America/New_York', '2026-03-07T15:00:00Z')).toBe('2026-03-08T13:00:00Z')
+      })
+    })
+
     it('attributes everything it creates to the system actor', async () => {
       const member = await seedMember(1)
       const task = await seedScheduledTask({ assignedTo: member, recurrence: 14, startDate: inDays(1.5) })

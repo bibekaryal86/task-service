@@ -165,8 +165,9 @@ A **task** is the plan: what to do, who does it, and how often. An **instance** 
 - A task has one upcoming instance at a time. The first is due on the start date and is created together with the task.
 - After an instance is completed, `generate-instances` creates the next one, due `recurrence` days after the
   **completion** date, not after the old due date. Nothing is created after the task's end date.
-- **Known limitation:** after an instance is skipped, no next one is created. The task continues only once that instance is reopened
-  and completed.
+- After an instance is skipped, the next one is due `recurrence` days after its due date. If that day is already over, the
+  next one that is not is used, so a late skip leaves no backlog.
+- A one-time task is finished once its instance is completed or skipped.
 - Each instance gets its own copy of the task's checklist. It can only be completed when every item is done, or when the user
   chooses to complete the items along with it.
 - Changing a task's dates or recurrence replaces the instances that are not completed. Completed ones are kept.

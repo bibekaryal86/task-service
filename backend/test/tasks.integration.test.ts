@@ -1150,6 +1150,17 @@ describe('tasks HTTP integration', () => {
         }
       })
 
+      it('does not bring back a one-time task that is finished', async () => {
+        const caller = await seedMember(1)
+        const other = await seedMember(2)
+        const task = await createTask(taskBody(caller, { recurrence: 0 }))
+        await completeInstance(only(await instanceIds(task.id), 0), caller)
+
+        await api().patch(taskUrl(task.id)).send({ assignedTo: other }).expect(200)
+
+        expect((await instancesOf(task.id)).map((i) => i.status)).toEqual(['completed'])
+      })
+
       it('returns 400 and changes nothing when the new assignee does not exist', async () => {
         const caller = await seedMember(1)
         const task = await createTask(taskBody(caller))
