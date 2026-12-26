@@ -93,8 +93,6 @@ export const Z_INDEX = {
 } as const
 
 // Displays
-export const UPCOMING_INSTANCES = 25
-
 export const HOME_TASK_GROUPS: { key: GroupKey; label: string; danger?: boolean; empty: string }[] = [
   { key: 'over', label: 'Overdue', danger: true, empty: 'Nothing overdue' },
   { key: 'today', label: 'Today', empty: 'Nothing here' },

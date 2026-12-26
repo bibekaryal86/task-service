@@ -94,10 +94,10 @@ describe('the details drawer', () => {
 
       expect(await screen.findByRole('heading', { name: 'Bins' })).toBeInTheDocument()
       expect(inDrawer().getByPlaceholderText('Add a note…')).toHaveValue('Bring gloves')
-      expect(inDrawer().queryByText(/COMPLETED · /)).not.toBeInTheDocument()
+      expect(inDrawer().queryByRole('table', { name: 'Task instances' })).not.toBeInTheDocument()
 
       hold.release()
-      expect(await inDrawer().findByText(/COMPLETED · /)).toBeInTheDocument()
+      expect(await inDrawer().findByRole('table', { name: 'Task instances' })).toBeInTheDocument()
     })
 
     it('shows that it is loading, and then the problem, when the task is in neither the list nor the detail', async () => {
@@ -180,7 +180,14 @@ describe('the details drawer', () => {
     it('lists previous instances with who did them and when', async () => {
       await openDrawerFor('Bins', [bins()], { detail: binsDetail })
 
-      expect(await inDrawer().findByText('COMPLETED · Bob Builder · 2026-03-04 · 2026-03-05')).toBeInTheDocument()
+      const table = await inDrawer().findByRole('table', { name: 'Task instances' })
+      const cells = within(table).getAllByRole('cell')
+      expect(cells.map((cell) => cell.textContent)).toEqual([
+        'Ada LovelaceCompleted by Bob Builder',
+        'COMPLETED',
+        '2026-03-04',
+        '2026-03-05',
+      ])
     })
 
     it('says so when there are no previous instances', async () => {
@@ -206,7 +213,7 @@ describe('the details drawer', () => {
 
     it('hides the history from users who may not audit', async () => {
       await openDrawerFor('Bins', [bins()], { detail: binsDetail, permissions: [CAN_COMPLETE, CAN_UPDATE] })
-      await inDrawer().findByText(/COMPLETED · /)
+      await inDrawer().findByRole('table', { name: 'Task instances' })
 
       expect(inDrawer().queryByText('History (newest first)')).not.toBeInTheDocument()
       expect(inDrawer().queryByText(/Record (created|updated)/)).not.toBeInTheDocument()

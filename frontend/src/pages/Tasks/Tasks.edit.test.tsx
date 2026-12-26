@@ -368,35 +368,25 @@ describe('the instances of a task', () => {
     expect(inDrawer().queryByRole('table')).not.toBeInTheDocument()
   })
 
-  it('counts them, and lists the pending ones first, then the latest completed ones', async () => {
+  it('counts them, and lists them in the order of the server', async () => {
     await openTask({
       taskInstances: [
         instance('i1', at(20)),
-        instance('i2', at(4), { status: 'completed', completedBy: bob.id, completedAt: at(5) }),
-        instance('i3', at(3), { status: 'completed', completedBy: ada.id, completedAt: at(3) }),
-        instance('i4', at(12), { assignedTo: '99' }), // no longer a member
+        instance('i2', at(12), { assignedTo: '99' }), // no longer a member
         instance('i5', at(6), { status: 'skipped' }),
+        instance('i3', at(4), { status: 'completed', completedBy: bob.id, completedAt: at(5) }),
+        instance('i4', at(3), { status: 'completed', completedBy: ada.id, completedAt: at(3) }),
       ],
     })
 
-    expect(inDrawer().getByText('2 pending · 2 completed')).toBeInTheDocument()
+    expect(inDrawer().getByText('2 pending · 2 completed · 1 skipped')).toBeInTheDocument()
     expect(cells()).toEqual([
-      ['Unknown Member', 'PENDING', '2026-03-12', '-'],
       ['Ada Lovelace', 'PENDING', '2026-03-20', '-'],
+      ['Unknown Member', 'PENDING', '2026-03-12', '-'],
+      ['Ada Lovelace', 'SKIPPED', '2026-03-06', '-'],
       ['Ada LovelaceCompleted by Bob Builder', 'COMPLETED', '2026-03-04', '2026-03-05'],
       ['Ada Lovelace', 'COMPLETED', '2026-03-03', '2026-03-03'],
     ])
-  })
-
-  it('shows the 25 latest when many were completed', async () => {
-    const thirty = Array.from({ length: 30 }, (_, i) =>
-      instance(`i${i}`, at(i + 1), { status: 'completed', completedAt: at(i + 1) }),
-    )
-    await openTask({ taskInstances: thirty })
-
-    expect(cells()).toHaveLength(25)
-    expect(cells()[0][2]).toBe('2026-03-30')
-    expect(cells().at(-1)![2]).toBe('2026-03-06')
   })
 
   it('adds a one-off instance for the task’s assignee, and clears the form', async () => {

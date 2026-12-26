@@ -14,14 +14,8 @@ import {
   IconButton,
   MenuItem,
   Stack,
-  Table,
-  TableContainer,
-  TableHead,
-  TableCell,
-  TableRow,
   TextField,
   Typography,
-  TableBody,
 } from '@mui/material'
 import React, { useMemo, useState } from 'react'
 import { type MemberDto, permissions, TaskCreateSchema, type TaskDtoClean, TaskUpdateSchema } from 'task-service-common'
@@ -33,8 +27,8 @@ import { TaskItemsEditor, TaskItemsManager } from './TaskItems.tsx'
 
 import type { TaskActions } from '@/actions'
 import { Heading } from '@/components'
-import { UPCOMING_INSTANCES } from '@/constants'
 import { useMembers } from '@/contexts'
+import { PreviousTaskInstancesList } from '@/pages'
 import { useReadTask } from '@/queries'
 import type { FormErrors, TaskFormValues } from '@/types'
 import {
@@ -350,19 +344,12 @@ const InstancesSection: React.FC<{ task: TaskDto; members: MemberDto[]; actions:
   const [due, setDue] = useState('')
   const [assignee, setAssignee] = useState('')
 
-  const { pending, done, upcoming, completed } = useMemo(() => {
+  const { pending, done, skipped } = useMemo(() => {
     const list = task.taskInstances
     return {
       pending: list.filter((i) => i.status === 'pending').length,
       done: list.filter((i) => i.status === 'completed').length,
-      upcoming: list
-        .filter((i) => i.status === 'pending')
-        .sort((a, b) => +new Date(a.dueDate) - +new Date(b.dueDate))
-        .slice(0, UPCOMING_INSTANCES),
-      completed: list
-        .filter((i) => i.status === 'completed')
-        .sort((a, b) => +new Date(b.dueDate) - +new Date(a.dueDate)) // latest first
-        .slice(0, UPCOMING_INSTANCES),
+      skipped: list.filter((i) => i.status === 'skipped').length,
     }
   }, [task.taskInstances])
 
@@ -378,45 +365,15 @@ const InstancesSection: React.FC<{ task: TaskDto; members: MemberDto[]; actions:
     )
   }
 
-  const member = (id: string) => members.find((m) => m.id === id)
-
   return (
     <Stack spacing={1}>
       {task.taskInstances.length > 0 ? (
         <>
           <Typography variant='body2' color='text.secondary'>
-            {pending} pending · {done} completed
+            {pending} pending · {done} completed · {skipped} skipped
           </Typography>
 
-          <TableContainer sx={{ mt: 1, variant: 'outlined' }}>
-            <Table size='small' aria-label='Task instances'>
-              <TableHead>
-                <TableRow>
-                  <TableCell>Assigned To</TableCell>
-                  <TableCell>Status</TableCell>
-                  <TableCell>Due Date</TableCell>
-                  <TableCell>Completed Date</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {[...upcoming, ...completed].map((i) => (
-                  <TableRow key={i.id} hover>
-                    <TableCell>
-                      {member(i.assignedTo)?.name ?? 'Unknown Member'}
-                      {i.completedBy && i.completedBy !== i.assignedTo && (
-                        <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
-                          Completed by {member(i.completedBy)?.name ?? 'Unknown Member'}
-                        </Typography>
-                      )}
-                    </TableCell>
-                    <TableCell>{i.status.toUpperCase()}</TableCell>
-                    <TableCell>{formatDate(i.dueDate)}</TableCell>
-                    <TableCell>{i.completedAt ? formatDate(i.completedAt) : '-'}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          <PreviousTaskInstancesList taskInstances={task.taskInstances} />
         </>
       ) : (
         <Typography color='text.secondary'>No instances yet.</Typography>

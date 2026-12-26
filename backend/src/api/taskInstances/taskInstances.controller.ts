@@ -86,7 +86,7 @@ export class TaskInstancesController {
 
     const canIncludeTask = checkPermission(req, false, permissions.tasks.read)
     const task = canIncludeTask ? await this.service.readTask(result.instance.taskId) : null
-    const prevInstances = includePrevInstances ? await this.service.readByTask(result.instance.taskId, false, true) : []
+    const prevInstances = includePrevInstances ? await this.service.readPreviousByTask(result.instance.taskId) : []
     const prevInstancesDto = toTaskInstanceDTOs(prevInstances, profiles)
 
     return okResponse([

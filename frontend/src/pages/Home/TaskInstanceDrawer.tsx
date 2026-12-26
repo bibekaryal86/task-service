@@ -9,12 +9,6 @@ import {
   MenuItem,
   Select,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   TextField,
   Typography,
 } from '@mui/material'
@@ -22,6 +16,7 @@ import CircularProgress from '@mui/material/CircularProgress'
 import React, { useMemo, useState } from 'react'
 import { AuditActionSchema, permissions, type TaskInstanceDto, TaskInstanceStatusSchema } from 'task-service-common'
 
+import { PreviousTaskInstancesList } from './PreviousTaskInstancesList.tsx'
 import { TaskInstanceActionBar } from './TaskInstanceActionBar.tsx'
 
 import { Heading, LogLine, PriorityLabel, TaskCheckList } from '@/components'
@@ -119,8 +114,6 @@ const DrawerBody: React.FC<BodyProps> = ({
 
   const getRecurrenceLabel = (recurrence: number) => `Every ${recurrence} day(s)`
 
-  const member = (id: string) => members.find((m) => m.member.id === id)?.member
-
   return (
     <>
       <Stack direction='row' sx={{ alignItems: 'center' }}>
@@ -202,37 +195,7 @@ const DrawerBody: React.FC<BodyProps> = ({
       <Heading>Previous Instances</Heading>
       <Stack spacing={1}>
         {t.previousInstances.length > 0 ? (
-          <>
-            <TableContainer sx={{ mt: 1, variant: 'outlined' }}>
-              <Table size='small' aria-label='Task instances'>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Assigned To</TableCell>
-                    <TableCell>Status</TableCell>
-                    <TableCell>Due Date</TableCell>
-                    <TableCell>Completed Date</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {t.previousInstances.map((i) => (
-                    <TableRow key={i.id} hover>
-                      <TableCell>
-                        {member(i.assignedTo)?.name ?? 'Unknown Member'}
-                        {i.completedBy && i.completedBy !== i.assignedTo && (
-                          <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
-                            Completed by {member(i.completedBy)?.name ?? 'Unknown Member'}
-                          </Typography>
-                        )}
-                      </TableCell>
-                      <TableCell>{i.status.toUpperCase()}</TableCell>
-                      <TableCell>{formatDate(i.dueDate)}</TableCell>
-                      <TableCell>{i.completedAt ? formatDate(i.completedAt) : '-'}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          </>
+          <PreviousTaskInstancesList taskInstances={t.previousInstances} />
         ) : (
           <Typography color='text.secondary'>No previous instances</Typography>
         )}

@@ -1,6 +1,6 @@
 import type { Express } from 'express'
 import request from 'supertest'
-import { permissions } from 'task-service-common'
+import { PAGE_DEFAULT_LIMIT, permissions } from 'task-service-common'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ACTOR_ID, BAD_IDS, MISSING_ID } from './support/constants'
@@ -18,7 +18,7 @@ import {
   testAuthTokens,
   tokenWithPermissionNames,
 } from './support/security'
-import { seedLog, seedMember, seedTask } from './support/seed'
+import { seedInstance, seedLog, seedMember, seedTask } from './support/seed'
 
 vi.mock('@/database/drizzle', async () => {
   const { getTestDatabase } = await import('./support/database')
@@ -908,6 +908,43 @@ describe('tasks HTTP integration', () => {
         const res = await readAs(fullToken, task.id, { includeInstances: 'true' }).expect(200)
         expect(nested(res, FIELD.taskInstances)).toHaveLength(1)
         expect(nested(res, FIELD.taskInstances).every((i) => i.taskId === task.id)).toBe(true)
+      })
+
+      it('lists pending, completed and skipped instances together, the latest due date first', async () => {
+        const member = await seedMember()
+        const task = await seedTask(member)
+        const pending = await seedInstance(task, member, '2026-03-10T09:00:00Z')
+        const skipped = await seedInstance(task, member, '2026-03-11T09:00:00Z')
+        const completed = await seedInstance(task, member, '2026-03-12T09:00:00Z')
+        const lastPending = await seedInstance(task, member, '2026-03-13T09:00:00Z')
+        await queryTestDatabase(`UPDATE task_instances SET status = 'skipped' WHERE id = $1`, [skipped])
+        await queryTestDatabase(
+          `UPDATE task_instances SET status = 'completed', completed_by = $2, completed_at = now() WHERE id = $1`,
+          [completed, member],
+        )
+
+        const res = await readAs(fullToken, task, { includeInstances: 'true' }).expect(200)
+        expect(nested(res, FIELD.taskInstances).map((i) => i.id)).toEqual([lastPending, completed, skipped, pending])
+      })
+
+      it('keeps the pending instances due soonest, and the completed ones, when there are very many', async () => {
+        const member = await seedMember()
+        const task = await seedTask(member)
+        const completed = await seedInstance(task, member, '2026-03-01T09:00:00Z')
+        await queryTestDatabase(
+          `UPDATE task_instances SET status = 'completed', completed_by = $2, completed_at = now() WHERE id = $1`,
+          [completed, member],
+        )
+        const pending: string[] = []
+        for (let day = 0; day < PAGE_DEFAULT_LIMIT + 5; day++) {
+          pending.push(await seedInstance(task, member, new Date(Date.UTC(2026, 2, 2 + day, 9)).toISOString()))
+        }
+
+        const res = await readAs(fullToken, task, { includeInstances: 'true' }).expect(200)
+        expect(nested(res, FIELD.taskInstances).map((i) => i.id)).toEqual([
+          ...pending.slice(0, PAGE_DEFAULT_LIMIT).reverse(),
+          completed,
+        ])
       })
 
       it('lists the checklist in order', async () => {

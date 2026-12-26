@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lte, ne, sql, type SQL } from 'drizzle-orm'
-import { PAGE_DEFAULT_LIMIT } from 'task-service-common'
+import { PAGE_DEFAULT_LIMIT, type TaskInstanceStatus } from 'task-service-common'
 
 import type { TaskInstanceItem } from '@/api/taskInstances/taskInstanceItems.types'
 import type {
@@ -137,25 +137,21 @@ export class TaskInstancesRepository implements Repository<TaskInstance, TaskIns
     return instance ?? null
   }
 
-  async readByTask(
-    taskId: bigint,
-    isPendingOnly: boolean = false,
-    isCompletedOrSkippedOnly: boolean = false,
-    tx?: Tx,
-  ): Promise<TaskInstance[]> {
-    const conditions = [eq(taskInstances.taskId, taskId)]
-
-    if (isPendingOnly) {
-      conditions.push(eq(taskInstances.status, 'pending'))
-    } else if (isCompletedOrSkippedOnly) {
-      conditions.push(ne(taskInstances.status, 'pending'))
-    }
-    return (tx ?? this.database)
-      .select()
-      .from(taskInstances)
-      .where(and(...conditions))
-      .orderBy(asc(taskInstances.dueDate), asc(taskInstances.id))
-      .limit(PAGE_DEFAULT_LIMIT)
+  // Latest due date first. The limit is per status, so that the many upcoming instances of a frequent task
+  // do not crowd out the completed ones: it keeps the pending ones due soonest, and the latest of the others.
+  async readByTask(taskId: bigint, statuses: TaskInstanceStatus[]): Promise<TaskInstance[]> {
+    const rows = await Promise.all(
+      statuses.map((status) => {
+        const direction = status === 'pending' ? asc : desc
+        return this.database
+          .select()
+          .from(taskInstances)
+          .where(and(eq(taskInstances.taskId, taskId), eq(taskInstances.status, status)))
+          .orderBy(direction(taskInstances.dueDate), direction(taskInstances.id))
+          .limit(PAGE_DEFAULT_LIMIT)
+      }),
+    )
+    return rows.flat().sort((a, b) => +b.dueDate - +a.dueDate || Number(b.id - a.id))
   }
 
   async readOriginalDueDates(taskId: bigint, from: Date, to: Date, tx?: Tx): Promise<Date[]> {
