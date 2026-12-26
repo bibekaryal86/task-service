@@ -341,3 +341,84 @@ Run these from the root folder. Those for [testing](#testing) and the [database]
 ## License
 
 [MIT](LICENSE)
+
+## Alternative: Deploy the Jobs to a Separate GCP Project
+
+This is **not** the current setup. Today the API, frontend and jobs all deploy to one project. Follow these steps only if
+the jobs move to their own project:
+
+| GCP project | Runs |
+|---|---|
+| `tasksvc` | API and frontend |
+| `taskjobssvc` | Jobs (worker) |
+
+Always pass `--project` in this setup. The frontend and the worker are both the `default` service of their project, so
+deploying to the wrong project replaces the other app.
+
+### 1. Create the Jobs Project
+
+Create the `taskjobssvc` project in the GCP console and enable billing. Then create the App Engine app. Choose a region
+close to the database, because it cannot be changed later:
+
+```bash
+gcloud services enable appengine.googleapis.com cloudbuild.googleapis.com --project=taskjobssvc
+gcloud app create --project=taskjobssvc --region=us-west-2
+```
+
+### 2. Update the Configuration
+
+In `gcp/backend/app-job.yaml`, rename the service, because the first service of a project must be `default`:
+
+```yaml
+service: default # was: job
+```
+
+In `gcp/dispatch.yaml`, remove this rule, because it cannot route to another project:
+
+```yaml
+  - url: "*/job/*"
+    service: job
+```
+
+If the database restricts access by network, allow the new project as well.
+
+### 3. Prepare for Deployment
+
+```bash
+npm run gcp:prepare
+```
+
+### 4. Deploy the Jobs
+
+```bash
+gcloud app deploy gcp/backend/app-job.yaml --project=taskjobssvc
+```
+
+### 5. Check the Jobs
+
+Get the URL of the new app:
+
+```bash
+gcloud app browse --no-launch-browser --project=taskjobssvc
+```
+
+Open `/job/v1/tests/ping` on that URL. The response must contain `"isDbReady":true`. After about 10 minutes,
+`/job/v1/status` (which needs the jobs credentials) should show new runs. If the old worker is still running, both share
+the same job history, and the database lock keeps a job from running twice at once.
+
+Point any external ping at the new URL. Once step 6 is done, the old `/job/...` URL returns the frontend page with a 200,
+so check the response body and not just the status.
+
+### 6. Deploy the API and Frontend, and Remove the Old Worker
+
+Do this only after step 5 succeeds:
+
+```bash
+gcloud app deploy gcp/backend/app-api.yaml --project=tasksvc
+gcloud app deploy gcp/frontend/app.yaml --project=tasksvc
+gcloud app deploy gcp/dispatch.yaml --project=tasksvc
+gcloud app services delete job --project=tasksvc
+```
+
+The last command stops the old worker, so it no longer uses instance hours. Skip it if the `job` service was never
+deployed to `tasksvc`.
