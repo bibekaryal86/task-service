@@ -547,15 +547,19 @@ describe('calendar status', () => {
       expect(statusOf(item('skipped', local(2026, 0, 1)), NOW)).toBe('skipped')
     })
 
-    it('is "overdue" for open items due before now', () => {
-      expect(statusOf(item('pending', local(2026, 0, 13)), NOW)).toBe('overdue')
+    it('is "overdue" for open items due before today', () => {
+      expect(statusOf(item('pending', local(2026, 0, 13, 23, 59)), NOW)).toBe('overdue')
+    })
+
+    it('is "pending" for open items due earlier today', () => {
+      expect(statusOf(item('pending', local(2026, 0, 14, 0, 0)), NOW)).toBe('pending')
     })
 
     it('is "pending" for open items due after now', () => {
       expect(statusOf(item('pending', local(2026, 0, 15)), NOW)).toBe('pending')
     })
 
-    it('is "pending" when due exactly now (overdue is strictly before)', () => {
+    it('is "pending" when due exactly now', () => {
       expect(statusOf(item('pending', new Date(NOW)), NOW)).toBe('pending')
     })
   })

@@ -6,7 +6,7 @@ import type { TaskInstanceDto } from 'task-service-common'
 import { CalendarItemsChecklist } from './CalendarItemsChecklist.tsx'
 
 import { Heading, MemberAvatar, PriorityLabel, StatusDot } from '@/components'
-import { STATUS_META, STATUS_ORDER } from '@/constants'
+import { STATUS_META, STATUS_ORDER, unknownMember } from '@/constants'
 import { useMembers } from '@/contexts'
 import { TaskInstanceActionBar } from '@/pages'
 import type { TaskInstanceHandlers } from '@/types'
@@ -49,8 +49,8 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, nowMs, ...handlers }) => {
 
       {status === 'done' && item.completedAt && (
         <Typography variant='body2' sx={{ mt: 0.75 }}>
-          Completed{item.completedBy ? ` by ${findMember(members, item.completedBy)?.name}` : ''} ·{' '}
-          {formatDate(item.completedAt)}
+          Completed{item.completedBy ? ` by ${findMember(members, item.completedBy)?.name ?? unknownMember.name}` : ''}{' '}
+          · {formatDate(item.completedAt)}
         </Typography>
       )}
 

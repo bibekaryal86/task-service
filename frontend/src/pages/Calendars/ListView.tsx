@@ -5,7 +5,7 @@ import type { TaskInstanceDto } from 'task-service-common'
 import { CalendarItemsChecklist } from './CalendarItemsChecklist.tsx'
 
 import { Heading, MemberAvatar, PriorityLabel, StatusDot } from '@/components'
-import { STATUS_META, STATUS_ORDER } from '@/constants'
+import { STATUS_META, STATUS_ORDER, unknownMember } from '@/constants'
 import { useMembers } from '@/contexts'
 import { TaskInstanceActionBar } from '@/pages'
 import type { Cursor, TaskInstanceHandlers } from '@/types'
@@ -24,7 +24,7 @@ const ListRow: React.FC<RowProps> = ({ item, nowMs, ...handlers }) => {
 
   const details: string[] = []
   if (status === 'done' && item.completedAt) {
-    const by = item.completedBy ? ` by ${findMember(members, item.completedBy)?.name}` : ''
+    const by = item.completedBy ? ` by ${findMember(members, item.completedBy)?.name ?? unknownMember.name}` : ''
     details.push(`Completed${by} · ${formatDate(item.completedAt)}`)
   }
   if (item.notes) details.push(item.notes)

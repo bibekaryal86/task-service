@@ -205,10 +205,11 @@ export const describeRecurrence = (input: string | number): string => {
   return `Every ${days} days`
 }
 
+/** As on the home page, a task due earlier today is not overdue until the day is over. */
 export const statusOf = (instance: TaskInstanceDto, nowMs: number): ItemStatus => {
   if (instance.status === 'completed') return 'done'
   if (instance.status === 'skipped') return 'skipped'
-  return +new Date(instance.dueDate) < nowMs ? 'overdue' : 'pending'
+  return +new Date(instance.dueDate) < startOfDayMs(new Date(nowMs)) ? 'overdue' : 'pending'
 }
 
 export const calendarSummarize = (instances: TaskInstanceDto[], nowMs: number): CalSummary => {
