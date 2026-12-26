@@ -4,7 +4,6 @@ import { PAGE_DEFAULT_LIMIT, permissions } from 'task-service-common'
 import { beforeEach, expect, vi } from 'vitest'
 
 import { BASE_URL } from '@/constants'
-import { useTaskStore } from '@/stores'
 import { renderApp, resetApp, server } from '@/tests'
 
 // Shared by the tests of the tasks page: Tasks.test.tsx (the list), Tasks.create.test.tsx and Tasks.edit.test.tsx (the
@@ -16,6 +15,16 @@ import { renderApp, resetApp, server } from '@/tests'
 
 export const CAN_ADD_REMINDER = permissions.notificationConfigs.create
 export const CAN_REMOVE_REMINDER = permissions.notificationConfigs.update
+export const ALL_PERMISSIONS = [
+  permissions.tasks.create,
+  permissions.tasks.update,
+  permissions.tasks.delete,
+  permissions.taskItems.create,
+  permissions.taskItems.update,
+  permissions.taskInstances.create,
+  CAN_ADD_REMINDER,
+  CAN_REMOVE_REMINDER,
+]
 
 export const api = (path: string) => `${window.location.origin}${BASE_URL}${path}`
 export const at = (day: number, hour = 10) => new Date(2026, 2, day, hour, 0).toISOString()
@@ -142,7 +151,9 @@ export const startBackend = (initial: Task[], { taskAreas = [] }: { taskAreas?: 
       (!active || active === 'all' || t.isActive === (active === 'active')) &&
       (!recurrence || recurrence === 'all' || t.recurrence > 0 === (recurrence === 'recurring')) &&
       [null, 'all', t.assignedTo].includes(search.get('assignedTo')) &&
-      t.title.toLowerCase().includes((search.get('title') ?? '').toLowerCase())
+      t.title.toLowerCase().includes((search.get('title') ?? '').toLowerCase()) &&
+      // As in the real server, areas are read from repeated `taskArea` parameters, and other spellings are ignored
+      search.getAll('taskArea').every((area) => t.taskArea.includes(area))
     )
   }
 
@@ -217,7 +228,7 @@ export const startBackend = (initial: Task[], { taskAreas = [] }: { taskAreas?: 
 export const openTasks = async (
   tasks: Task[],
   {
-    permissions: granted = [CAN_ADD_REMINDER, CAN_REMOVE_REMINDER],
+    permissions: granted = ALL_PERMISSIONS,
     email = ada.email,
     taskAreas = [],
   }: { permissions?: string[]; email?: string; taskAreas?: string[] } = {},
@@ -250,7 +261,6 @@ export const gate = () => {
 export const setUpTasksTests = () => {
   beforeEach(() => {
     resetApp()
-    useTaskStore.setState(useTaskStore.getInitialState(), true) // resetApp clears the filters, as a sign-out does
     vi.spyOn(console, 'log').mockImplementation(() => {}) // the API client logs every failed request
   })
 }

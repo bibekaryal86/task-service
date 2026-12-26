@@ -14,6 +14,7 @@ import React, { useMemo, useState } from 'react'
 import {
   PAGE_DEFAULT_LIMIT,
   PAGE_MIN_DEFAULT,
+  permissions,
   type ResponsePageInfo,
   taskEffortValues,
   taskPriorityValues,
@@ -29,7 +30,7 @@ import { useMembers } from '@/contexts'
 import { useReadTaskAreas, useReadTasks } from '@/queries'
 import { useTaskStore } from '@/stores'
 import type { TaskFormValues } from '@/types'
-import { buildTaskListParams } from '@/utils'
+import { buildTaskListParams, useHasPermission } from '@/utils'
 
 const emptyForm = (assignedTo: string): TaskFormValues => ({
   title: '',
@@ -54,6 +55,22 @@ export const Tasks: React.FC = () => {
 
   const { taskFilterAssignedTo, taskFilterActive, taskFilterRecurrence, taskFilterTitle, taskFilterTaskArea } =
     useTaskStore()
+
+  // Another filter gives another list, so start at its first page. Set while rendering, so the old page is never requested.
+  const filters = JSON.stringify([
+    taskFilterAssignedTo,
+    taskFilterActive,
+    taskFilterRecurrence,
+    taskFilterTitle,
+    taskFilterTaskArea,
+  ])
+  const [pagedFilters, setPagedFilters] = useState(filters)
+  if (filters !== pagedFilters) {
+    setPagedFilters(filters)
+    setPagination((prev) => ({ ...prev, pageNumber: PAGE_MIN_DEFAULT }))
+  }
+
+  const canCreate = useHasPermission(permissions.tasks.create)
 
   const [target, setTarget] = useState<DrawerTarget | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -146,9 +163,11 @@ export const Tasks: React.FC = () => {
         <Typography variant='h5' component='h1' sx={{ flex: 1, fontWeight: 700, fontSize: 20 }}>
           Tasks
         </Typography>
-        <Button variant='contained' startIcon={<AddIcon />} onClick={openCreate}>
-          New task
-        </Button>
+        {canCreate && (
+          <Button variant='contained' startIcon={<AddIcon />} onClick={openCreate}>
+            New task
+          </Button>
+        )}
       </Stack>
 
       <TaskFilter

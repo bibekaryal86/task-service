@@ -127,6 +127,20 @@ describe('ApiHelper requests', () => {
       expect(params.get('title')).toBe('a b')
     })
 
+    it('GET repeats the name of a list parameter, which is how the server reads lists', async () => {
+      let url = ''
+      server.use(
+        http.get(core('/tasks'), ({ request }) => {
+          url = request.url
+          return HttpResponse.json({})
+        }),
+      )
+
+      await apiHelperCore.get('/tasks', { taskArea: ['Kitchen', 'Garden'] })
+
+      expect(new URL(url).search).toBe('?taskArea=Kitchen&taskArea=Garden')
+    })
+
     it.each([
       ['post', http.post, 'POST'],
       ['put', http.put, 'PUT'],

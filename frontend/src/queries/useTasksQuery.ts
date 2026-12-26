@@ -179,9 +179,17 @@ export const useUpdateTask = () => {
 }
 
 export const useDeleteTask = () => {
+  const queryClient = useQueryClient()
   return useMutation({
     ...tasksMutationQueries.delete(),
-    onSuccess: useInvalidateTasks(),
+    onSuccess: (_, id) => {
+      // The deleted task can still be on screen, and asking for it again would fail, so it is only marked as out of date
+      const deleted = [...tasksQueryKeys.details(), id]
+      void queryClient.invalidateQueries({ queryKey: deleted, refetchType: 'none' })
+      void queryClient.invalidateQueries({ queryKey: tasksQueryKeys.lists() })
+      void queryClient.invalidateQueries({ queryKey: taskInstancesQueryKeys.all })
+      void queryClient.invalidateQueries({ queryKey: refQueryKeys.all })
+    },
   })
 }
 

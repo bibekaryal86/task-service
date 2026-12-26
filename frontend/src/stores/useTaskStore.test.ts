@@ -58,16 +58,19 @@ describe('useTaskStore', () => {
     expect(state().showFilters).toBe(false)
   })
 
-  it('resetTaskState clears every filter and hides the panel', () => {
+  it.each([
+    ['clearTaskFilters', 'clears every filter, also the one for active tasks', null],
+    ['resetTaskState', 'goes back to how the page starts, with active tasks only', 'active'],
+  ] as const)('%s %s, and hides the panel', (reset, _name, active) => {
     state().setTaskFilterAssignedTo('user-1')
-    state().setTaskFilterActive('active' as never)
+    state().setTaskFilterActive('inactive')
     state().setTaskFilterRecurrence('weekly' as never)
     state().setTaskFilterTitle('Bins')
     state().setTaskFilterTaskArea(['kitchen'])
     state().setShowFilters(true)
 
-    state().resetTaskState()
+    state()[reset]()
 
-    expect(state()).toMatchObject({ ...initialFilters, taskFilterActive: null, showFilters: false })
+    expect(state()).toMatchObject({ ...initialFilters, taskFilterActive: active, showFilters: false })
   })
 })

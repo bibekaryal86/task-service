@@ -284,12 +284,12 @@ describe('tasksService', () => {
     },
   ])
 
-  // Pins how array filters reach the backend. axios's default is bracket notation (taskArea[]=a&taskArea[]=b).
-  // If the backend expects repeated keys (taskArea=a&taskArea=b), configure paramsSerializer and update this test.
-  it('readTasks serializes array params in bracket notation', async () => {
+  // Pins how array filters reach the backend, which reads repeated keys (taskArea=a&taskArea=b) and ignores axios's
+  // default, bracket notation (taskArea[]=a&taskArea[]=b). See paramsSerializer in axiosHelper.
+  it('readTasks repeats the name of array params, as the server expects', async () => {
     await tasksService.readTasks({ page: 1, limit: 20, taskArea: ['kitchen', 'garden'] } as never)
 
-    expect(seen.searchParams.getAll('taskArea[]')).toEqual(['kitchen', 'garden'])
+    expect(seen.searchParams.getAll('taskArea')).toEqual(['kitchen', 'garden'])
   })
 })
 

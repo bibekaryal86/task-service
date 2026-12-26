@@ -16,7 +16,7 @@ import {
   respond,
   setUpTasksTests,
   type User,
-} from './Tasks.fixtures.ts'
+} from './Tasks.test.fixtures.ts'
 
 import { server } from '@/tests'
 
@@ -174,6 +174,7 @@ describe('mistakes in the new task form', () => {
     ['365', true],
     ['0', true],
     ['-1', false],
+    ['1.5', false],
   ])('a task repeating every %s days is accepted: %s', async (days, accepted) => {
     const { user, backend } = await openForm()
     fillRequired()

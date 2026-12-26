@@ -8,6 +8,8 @@ import type {
   TaskInstanceUpdateRequest,
 } from 'task-service-common'
 
+import { tasksQueryKeys } from './useTasksQuery.ts'
+
 import { taskInstancesService } from '@/services'
 
 // Callers should pass stable values, such as start-of-day dates or memoized params for Dates
@@ -34,7 +36,10 @@ export const taskInstancesMutationKeys = {
 
 const useInvalidateTaskInstances = () => {
   const qc = useQueryClient()
-  return () => qc.invalidateQueries({ queryKey: taskInstancesQueryKeys.all })
+  return () => {
+    void qc.invalidateQueries({ queryKey: taskInstancesQueryKeys.all })
+    void qc.invalidateQueries({ queryKey: tasksQueryKeys.all }) // a task shows its instances
+  }
 }
 
 const taskInstancesReadQueries = {

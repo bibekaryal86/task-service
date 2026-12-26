@@ -20,6 +20,7 @@ import {
   useSkipTaskInstance,
   useUpdateTaskInstance,
 } from './useTaskInstancesQuery'
+import { tasksQueryKeys } from './useTasksQuery'
 
 import { isInvalidated, mutationKeysInCache, renderHookWithClient, seedQuery } from '@/tests'
 
@@ -231,7 +232,12 @@ describe('task instance mutations', () => {
     },
   ]
 
-  const affected = [taskInstancesQueryKeys.list(listParams('a')), taskInstancesQueryKeys.detail('ti1', detailParams)]
+  // A task shows its instances, so it is out of date as well
+  const affected = [
+    taskInstancesQueryKeys.list(listParams('a')),
+    taskInstancesQueryKeys.detail('ti1', detailParams),
+    tasksQueryKeys.detail('t1', {} as never),
+  ]
   const unaffected = [membersQueryKeys.lists(), notificationLogsQueryKeys.list(), refQueryKeys.taskAreas()]
 
   const seedAll = (client: QueryClient) => {
@@ -261,7 +267,7 @@ describe('task instance mutations', () => {
       expect(mutationKeysInCache(client)).toContainEqual(key)
     })
 
-    it('invalidates task instance queries on success, but not members, logs or task areas', async () => {
+    it('invalidates task instances and tasks on success, but not members, logs or task areas', async () => {
       service.mockResolvedValue(apiResponse([instance1]))
       const { result, client } = renderHookWithClient(() => hook())
       seedAll(client)

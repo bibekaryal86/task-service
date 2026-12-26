@@ -19,12 +19,15 @@ interface TaskState {
   showFilters: boolean
   setShowFilters: (show: boolean) => void
 
+  /** Shows every task. */
+  clearTaskFilters: () => void
+  /** Back to how the page starts, e.g. on sign-out. */
   resetTaskState: () => void
 }
 
 export const useTaskStore = create<TaskState>()(
   devtools(
-    (set) => ({
+    (set, _get, store) => ({
       taskFilterAssignedTo: null,
       taskFilterActive: 'active',
       taskFilterRecurrence: null,
@@ -40,7 +43,7 @@ export const useTaskStore = create<TaskState>()(
       showFilters: false,
       setShowFilters: (show) => set({ showFilters: show }, false, 'task/setShowFilters'),
 
-      resetTaskState: () =>
+      clearTaskFilters: () =>
         set(
           {
             taskFilterAssignedTo: null,
@@ -51,8 +54,10 @@ export const useTaskStore = create<TaskState>()(
             showFilters: false,
           },
           false,
-          'task/resetTaskState',
+          'task/clearTaskFilters',
         ),
+
+      resetTaskState: () => set(store.getInitialState(), true, 'task/resetTaskState'),
     }),
     {
       name: 'TaskStore',

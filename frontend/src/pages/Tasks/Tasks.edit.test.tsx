@@ -1,9 +1,11 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
+import { permissions } from 'task-service-common'
 import { describe, expect, it } from 'vitest'
 
 import {
   ada,
+  ALL_PERMISSIONS,
   api,
   at,
   bob,
@@ -22,8 +24,9 @@ import {
   type Task,
   task,
   type User,
-} from './Tasks.fixtures.ts'
+} from './Tasks.test.fixtures.ts'
 
+import { useAlertStore } from '@/stores'
 import { server } from '@/tests'
 
 setUpTasksTests()
@@ -163,6 +166,23 @@ describe('changing a task', () => {
     expect(inDrawer().queryByText('Title is required')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['an end before the start', /^End/, '2026-02-01T10:00', 'endDate must be after startDate'],
+    ['an end equal to the start', /^End/, '2026-03-01T10:00', 'endDate must be after startDate'],
+    ['a start after the end', /^Start/, '2026-03-21T10:00', 'endDate must be after startDate'],
+    ['no start', /^Start/, '', 'Start date is required'],
+    ['a fraction of a day', /^Repeat every/, '1.5', 'Valid recurrence is required'],
+  ])('refuses %s', async (_name, label, value, message) => {
+    const { user, backend } = await openTask({ endDate: at(20) })
+    fill(field(/^Title/), 'Boxes')
+    fill(field(label), value)
+
+    await save(user)
+
+    expect(await inDrawer().findByText(message)).toBeInTheDocument()
+    expect(backend.changes()).toEqual([])
+  })
+
   it('keeps the changes when the server refuses', async () => {
     const { user } = await openTask()
     refuse('patch', '/v1/tasks/t1')
@@ -195,6 +215,8 @@ describe('deleting a task', () => {
 
   it('deletes the task, says so, closes, and removes it from the list', async () => {
     const { user, backend } = await openTask()
+    const alerts: (string | null)[] = []
+    const stopListening = useAlertStore.subscribe((s) => alerts.push(s.messageText))
 
     await user.click((await ask(user)).getByRole('button', { name: 'Delete' }))
 
@@ -202,6 +224,9 @@ describe('deleting a task', () => {
     expect(backend.sent('DELETE', '/v1/tasks/t1')).toHaveLength(1)
     await expectDrawerClosed()
     await waitFor(() => expect(screen.queryByText('Bins')).not.toBeInTheDocument())
+    stopListening()
+    expect(backend.sent('GET', '/v1/tasks/t1')).toHaveLength(1) // the deleted task is not asked for again
+    expect(alerts).toEqual([])
   })
 
   it('stays open when the server refuses', async () => {
@@ -323,7 +348,7 @@ describe('the instances of a task', () => {
     expect(inDrawer().queryByRole('table')).not.toBeInTheDocument()
   })
 
-  it('counts them, and lists the pending ones first, by due date', async () => {
+  it('counts them, and lists the pending ones first, then the latest completed ones', async () => {
     await openTask({
       taskInstances: [
         instance('i1', at(20)),
@@ -338,9 +363,20 @@ describe('the instances of a task', () => {
     expect(cells()).toEqual([
       ['Unknown Member', 'PENDING', '2026-03-12', '-'],
       ['Ada Lovelace', 'PENDING', '2026-03-20', '-'],
-      ['Ada Lovelace', 'COMPLETED', '2026-03-03', '2026-03-03'],
       ['Ada LovelaceCompleted by Bob Builder', 'COMPLETED', '2026-03-04', '2026-03-05'],
+      ['Ada Lovelace', 'COMPLETED', '2026-03-03', '2026-03-03'],
     ])
+  })
+
+  it('shows the 25 latest when many were completed', async () => {
+    const thirty = Array.from({ length: 30 }, (_, i) =>
+      instance(`i${i}`, at(i + 1), { status: 'completed', completedAt: at(i + 1) }),
+    )
+    await openTask({ taskInstances: thirty })
+
+    expect(cells()).toHaveLength(25)
+    expect(cells()[0][2]).toBe('2026-03-30')
+    expect(cells().at(-1)![2]).toBe('2026-03-06')
   })
 
   it('adds a one-off instance for the task’s assignee, and clears the form', async () => {
@@ -352,7 +388,8 @@ describe('the instances of a task', () => {
 
     expect(await screen.findByText('One-off instance added')).toBeVisible()
     expect(backend.changes().map((r) => r.body)).toEqual([{ taskId: 't1', dueDate: at(15), status: 'pending' }])
-    await waitFor(() => expect(field('Due')).toHaveValue(''))
+    await waitFor(() => expect(cells()).toEqual([['Ada Lovelace', 'PENDING', '2026-03-15', '-']]))
+    expect(field('Due')).toHaveValue('')
   })
 
   it('adds one for somebody else', async () => {
@@ -362,7 +399,7 @@ describe('the instances of a task', () => {
     await pickOption(user, assignee(), bob.name)
     await user.click(addButton())
 
-    await waitFor(() => expect(backend.changes()).toHaveLength(1))
+    await waitFor(() => expect(cells()).toEqual([['Bob Builder', 'PENDING', '2026-03-15', '-']]))
     expect(backend.changes()[0].body).toMatchObject({ assignedTo: bob.id })
   })
 
@@ -479,5 +516,48 @@ describe('the reminders of a task', () => {
 
     expect(when() !== null).toBe(canAdd)
     expect(removeButton('1 day before · 08:00') !== null).toBe(canRemove)
+  })
+})
+
+describe('what each permission allows', () => {
+  const { tasks, taskItems, taskInstances } = permissions
+  const offered = () => ({
+    save: inDrawer().queryByRole('button', { name: 'Save changes' }) !== null,
+    reset: inDrawer().queryByRole('button', { name: 'Reset' }) !== null,
+    form: !(field(/^Title/) as HTMLInputElement).disabled,
+    delete: inDrawer().queryByRole('button', { name: 'Delete task' }) !== null,
+    addItem: inDrawer().queryByPlaceholderText('New item') !== null,
+    editItem: !(inDrawer().getByDisplayValue('Sort') as HTMLInputElement).disabled,
+    retireItem: !(rowOf(inDrawer().getByDisplayValue('Sort')).getByRole('switch') as HTMLInputElement).disabled,
+    addInstance: inDrawer().queryByLabelText('Due') !== null,
+  })
+  const nothing = {
+    save: false,
+    reset: false,
+    form: false,
+    delete: false,
+    addItem: false,
+    editItem: false,
+    retireItem: false,
+    addInstance: false,
+  }
+
+  it.each<[string, string[], Partial<typeof nothing>]>([
+    ['no permission', [], {}],
+    ['updating tasks', [tasks.update], { save: true, reset: true, form: true }],
+    ['deleting tasks', [tasks.delete], { delete: true }],
+    ['adding checklist items', [taskItems.create], { addItem: true }],
+    ['updating checklist items', [taskItems.update], { editItem: true, retireItem: true }],
+    ['adding instances', [taskInstances.create], { addInstance: true }],
+  ])('%s', async (_name, granted, expected) => {
+    await openTask({ taskItems: [item('a', 'Sort', 1)] }, { permissions: granted })
+
+    expect(offered()).toEqual({ ...nothing, ...expected })
+  })
+
+  it('all of them', async () => {
+    await openTask({ taskItems: [item('a', 'Sort', 1)] }, { permissions: ALL_PERMISSIONS })
+
+    expect(Object.values(offered())).not.toContain(false)
   })
 })

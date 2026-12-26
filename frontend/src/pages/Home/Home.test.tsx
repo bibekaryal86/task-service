@@ -30,7 +30,7 @@ import {
   tile,
   titlesIn,
   unfold,
-} from './Home.fixtures.ts'
+} from './Home.test.fixtures.ts'
 
 import { HOME_TASK_GROUPS } from '@/constants'
 import { renderApp, server } from '@/tests'

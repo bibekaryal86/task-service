@@ -1,9 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
+import { permissions } from 'task-service-common'
 import { describe, expect, it } from 'vitest'
 
 import {
   ada,
+  ALL_PERMISSIONS,
   api,
   bob,
   drawerPaper,
@@ -16,9 +18,10 @@ import {
   startBackend,
   task,
   type User,
-} from './Tasks.fixtures.ts'
+} from './Tasks.test.fixtures.ts'
 
-import { renderApp, server } from '@/tests'
+import { useAuthStore } from '@/stores'
+import { authApi, renderApp, server, signIn } from '@/tests'
 
 setUpTasksTests()
 
@@ -36,7 +39,7 @@ describe('loading and errors', () => {
         return respond([])
       }),
     )
-    renderApp('/tasks', { signedIn: true })
+    renderApp('/tasks', { signedIn: true, permissions: ALL_PERMISSIONS })
 
     expect((await screen.findAllByRole('progressbar')).length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: 'New task' })).not.toBeInTheDocument()
@@ -48,7 +51,7 @@ describe('loading and errors', () => {
   it('explains the problem when the list cannot be loaded', async () => {
     startBackend([])
     server.use(http.get(api('/v1/tasks'), () => new HttpResponse(null, { status: 500 })))
-    renderApp('/tasks', { signedIn: true })
+    renderApp('/tasks', { signedIn: true, permissions: ALL_PERMISSIONS })
 
     expect(await screen.findByText(/Couldn’t load tasks:/)).toBeVisible()
     expect(screen.queryByRole('button', { name: 'New task' })).not.toBeInTheDocument()
@@ -164,6 +167,44 @@ describe('filters', () => {
     await waitFor(() => expect(shown()).toEqual(['Boiler']))
   })
 
+  it('narrows the list to the chosen task areas', async () => {
+    const { user, backend } = await openTasks(
+      [
+        task('t1', 'Bins', { taskArea: ['Outside', 'Garage'] }),
+        task('t2', 'Boiler', { taskArea: ['Garage'] }),
+        task('t3', 'Attic'),
+      ],
+      { taskAreas: ['Garage', 'Outside'] },
+    )
+    await showFilters(user)
+    const pickArea = async (name: string) => {
+      await user.click(screen.getByLabelText('Task Areas'))
+      await user.click(await screen.findByRole('option', { name }))
+    }
+
+    await pickArea('Garage')
+    await waitFor(() => expect(shown()).toEqual(['Bins', 'Boiler']))
+
+    await pickArea('Outside')
+    await waitFor(() => expect(shown()).toEqual(['Bins']))
+    expect(lastSearch(backend).getAll('taskArea')).toEqual(['Garage', 'Outside'])
+  })
+
+  it('start again at active tasks after signing out and in', async () => {
+    const { user } = await openTasks(tasks())
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    await waitFor(() => expect(shown()).toEqual(['Bins', 'Boiler', 'Attic']))
+
+    server.use(http.get(authApi('/v1/cors/platform/:app/profile/:id/logout'), () => HttpResponse.json({})))
+    await act(() => useAuthStore.getState().logout())
+    await screen.findByRole('heading', { name: 'Sign In' })
+    act(() => signIn({ isSuperUser: true }))
+    await user.click(await screen.findByRole('link', { name: 'Tasks' }))
+
+    expect(await screen.findByText('Bins')).toBeInTheDocument()
+    expect(shown()).toEqual(['Bins', 'Boiler'])
+  })
+
   it('says when nothing matches, and can be cleared', async () => {
     const { user, backend } = await openTasks(tasks())
     await showFilters(user)
@@ -216,6 +257,19 @@ describe('paging', () => {
     expect(await screen.findByText('Task 50')).toBeInTheDocument()
   })
 
+  it('returns to the first page when a filter changes, without asking for the old page of the new list', async () => {
+    const { user, backend } = await openTasks(sixty())
+    await user.click(screen.getByRole('button', { name: 'Go to next page' }))
+    await screen.findByText('Task 51')
+    await user.click(screen.getByRole('button', { name: 'Show filters' }))
+
+    await user.type(screen.getByLabelText('Title'), 'Task 7{Enter}')
+
+    expect(await screen.findByText('Showing 1–1 of 1 task · Page 1 of 1')).toBeInTheDocument()
+    const filtered = backend.sent('GET', '/v1/tasks').filter((r) => r.search.get('title') === 'Task 7')
+    expect(filtered.map((r) => r.search.get('page'))).toEqual(['1'])
+  })
+
   it('returns to the first page when the page size changes', async () => {
     const { user, backend } = await openTasks(sixty())
     await user.click(screen.getByRole('button', { name: 'Go to next page' }))
@@ -227,5 +281,16 @@ describe('paging', () => {
     expect(await screen.findByText('Showing 1–60 of 60 tasks · Page 1 of 1')).toBeInTheDocument()
     expect(lastSearch(backend).get('limit')).toBe('100')
     expect(lastSearch(backend).get('page')).toBe('1')
+  })
+})
+
+describe('permissions', () => {
+  it('offers to create a task only to those who may', async () => {
+    await openTasks([task('t1', 'Bins')], {
+      permissions: ALL_PERMISSIONS.filter((p) => p !== permissions.tasks.create),
+    })
+
+    expect(screen.getByText('Bins')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New task' })).not.toBeInTheDocument()
   })
 })

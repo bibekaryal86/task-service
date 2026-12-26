@@ -61,6 +61,7 @@ export const extractAxiosErrorMessage = (error: AxiosError | unknown): string =>
 
 const createAxiosInstance = (baseUrl: string): AxiosInstance => {
   const instance = axios.create({
+    paramsSerializer: { indexes: null }, // lists as `a=1&a=2`: the server ignores the default `a[]=1`
     baseURL: baseUrl,
     headers: COMMON_HEADERS,
     timeout: 15000,

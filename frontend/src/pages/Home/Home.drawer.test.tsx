@@ -19,7 +19,7 @@ import {
   openHome,
   setUpHomeTests,
   unfold,
-} from './Home.fixtures.ts'
+} from './Home.test.fixtures.ts'
 
 import { server } from '@/tests'
 

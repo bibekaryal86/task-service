@@ -2,10 +2,11 @@ import AddIcon from '@mui/icons-material/Add'
 import DeleteIcon from '@mui/icons-material/Delete'
 import { Box, Button, IconButton, Stack, Switch, TextField, Typography } from '@mui/material'
 import React, { useMemo, useState } from 'react'
-import { PAGE_DEFAULT_LIMIT, type TaskDto, type TaskItemUpdateRequest } from 'task-service-common'
+import { PAGE_DEFAULT_LIMIT, permissions, type TaskDto, type TaskItemUpdateRequest } from 'task-service-common'
 
 import type { TaskActions } from '@/actions'
 import type { DraftTaskItem, FormErrors } from '@/types'
+import { useHasPermission } from '@/utils'
 
 type DraftProps = {
   items: DraftTaskItem[]
@@ -69,10 +70,11 @@ export const TaskItemsEditor: React.FC<DraftProps> = ({ items, errors, disabled,
 type ItemRowProps = {
   title: string
   isActive: boolean
+  disabled: boolean
   onSave: (patch: TaskItemUpdateRequest) => void
 }
 
-const TaskItemRow: React.FC<ItemRowProps> = ({ title, isActive, onSave }) => {
+const TaskItemRow: React.FC<ItemRowProps> = ({ title, isActive, disabled, onSave }) => {
   const [draft, setDraft] = useState(title)
 
   const commit = () => {
@@ -87,16 +89,25 @@ const TaskItemRow: React.FC<ItemRowProps> = ({ title, isActive, onSave }) => {
         size='small'
         fullWidth
         value={draft}
+        disabled={disabled}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
       />
-      <Switch size='small' checked={isActive} onChange={(_, checked) => onSave({ isActive: checked })} />
+      <Switch
+        size='small'
+        checked={isActive}
+        disabled={disabled}
+        onChange={(_, checked) => onSave({ isActive: checked })}
+      />
     </Stack>
   )
 }
 
 export const TaskItemsManager: React.FC<{ task: TaskDto; actions: TaskActions }> = ({ task, actions }) => {
+  const canAdd = useHasPermission(permissions.taskItems.create)
+  const canUpdate = useHasPermission(permissions.taskItems.update)
+
   const [title, setTitle] = useState('')
   const items = useMemo(() => [...task.taskItems].sort((a, b) => a.position - b.position), [task.taskItems])
   const nextPosition = items.reduce((max, it) => Math.max(max, it.position), 0) + 1
@@ -117,31 +128,36 @@ export const TaskItemsManager: React.FC<{ task: TaskDto; actions: TaskActions }>
           key={`${item.id}:${item.title}`}
           title={item.title}
           isActive={item.isActive}
+          disabled={!canUpdate}
           onSave={(patch) => actions.updateItem(task.id, item.id, patch)}
         />
       ))}
 
-      <Stack direction='row' spacing={1}>
-        <TextField
-          size='small'
-          fullWidth
-          placeholder='New item'
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && add()}
-        />
-        <Button
-          variant='outlined'
-          color='inherit'
-          disabled={!title.trim() || items.length >= PAGE_DEFAULT_LIMIT}
-          onClick={add}
-        >
-          Add
-        </Button>
-      </Stack>
-      <Typography variant='caption' color='text.secondary'>
-        Items can’t be deleted. Switch one off to retire it.
-      </Typography>
+      {canAdd && (
+        <Stack direction='row' spacing={1}>
+          <TextField
+            size='small'
+            fullWidth
+            placeholder='New item'
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && add()}
+          />
+          <Button
+            variant='outlined'
+            color='inherit'
+            disabled={!title.trim() || items.length >= PAGE_DEFAULT_LIMIT}
+            onClick={add}
+          >
+            Add
+          </Button>
+        </Stack>
+      )}
+      {canUpdate && (
+        <Typography variant='caption' color='text.secondary'>
+          Items can’t be deleted. Switch one off to retire it.
+        </Typography>
+      )}
     </Stack>
   )
 }
