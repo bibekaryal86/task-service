@@ -310,11 +310,11 @@ npm run gcp:prepare
 **2. Deploy.** Run the migrations first if they have not been run by the workflow.
 
 ```bash
-gcloud init
-gcloud app deploy gcp/backend/app-api.yaml
-gcloud app deploy gcp/backend/app-job.yaml
-gcloud app deploy gcp/frontend/app.yaml
-gcloud app deploy gcp/dispatch.yaml
+gcloud init [optional]
+gcloud app deploy gcp/backend/app-api.yaml --project=tasksvc
+gcloud app deploy gcp/backend/app-job.yaml --project=tasksvc
+gcloud app deploy gcp/frontend/app.yaml --project=tasksvc
+gcloud app deploy gcp/dispatch.yaml --project=tasksvc
 ```
 
 **3. Check** that `/api/v1/tests/ping` and `/job/v1/tests/ping` answer with `"isDbReady": true`.
