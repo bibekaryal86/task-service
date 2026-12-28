@@ -9,7 +9,7 @@ export async function generateInstancesJob(tasksRepo: TasksRepository, lifecycle
 
   for (const [index, id] of ids.entries()) {
     try {
-      logger.info({ taskId: id.toString(), progress: `${index + 1}/${ids.length}` }, 'Materializing...')
+      logger.debug({ taskId: id.toString(), progress: `${index + 1}/${ids.length}` }, 'Materializing...')
       created += await lifecycle.materialize(id)
     } catch (err) {
       failed++

@@ -2,6 +2,7 @@ import { schedule, type ScheduledTask } from 'node-cron'
 
 import type { ScheduledJob } from '@/api/jobs/jobs.types'
 import { logger } from '@/lib/logger'
+import { getMemoryUsageMB } from '@/utils/common'
 import type { JobRunner } from '@/workers/job.runner'
 
 /**
@@ -42,10 +43,10 @@ export class JobScheduler {
   private async runJob(job: ScheduledJob): Promise<void> {
     try {
       const { ran, result } = await this.runner.run(job, job.execute)
-      if (ran) logger.info({ job: job.name, result }, 'Job finished')
+      if (ran) logger.info({ job: job.name, result, memoryUsageMB: getMemoryUsageMB() }, 'Job finished')
       else logger.debug({ job: job.name, result }, 'Job skipped')
     } catch (err) {
-      logger.error({ err, job: job.name }, 'Job failed')
+      logger.error({ err, job: job.name, memoryUsageMB: getMemoryUsageMB() }, 'Job failed')
     }
   }
 }
