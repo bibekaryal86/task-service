@@ -362,7 +362,7 @@ close to the database, because it cannot be changed later:
 
 ```bash
 gcloud services enable appengine.googleapis.com cloudbuild.googleapis.com --project=taskjobssvc
-gcloud app create --project=taskjobssvc --region=us-west-2
+gcloud app create --project=taskjobssvc --region=us-west2
 ```
 
 ### 2. Update the Configuration
@@ -391,7 +391,7 @@ npm run gcp:prepare
 ### 4. Deploy the Jobs
 
 ```bash
-gcloud app deploy gcp/backend/app-job.yaml --project=taskjobssvc
+gcloud app deploy gcp/backend/app-job-default.yaml --project=taskjobssvc
 ```
 
 ### 5. Check the Jobs

@@ -2,6 +2,7 @@ import pinoHttp from 'pino-http'
 
 import { env } from '@/config/env'
 import { logger } from '@/lib/logger'
+import { getMemoryUsageMB } from '@/utils/common'
 
 const REDACTED_HEADERS = new Set([env.jobs.headerName.toLowerCase()])
 function xHeadersOnly(headers: Record<string, never>) {
@@ -34,17 +35,7 @@ export const requestLogger = pinoHttp({
     return 'info'
   },
 
-  customProps: () => {
-    const { rss, heapTotal, heapUsed, external, arrayBuffers } = process.memoryUsage()
-    return {
-      memoryUsageMB: Object.fromEntries(
-        Object.entries({ rss, heapTotal, heapUsed, external, arrayBuffers }).map(([key, bytes]) => [
-          key,
-          Number((bytes / 1024 ** 2).toFixed(2)),
-        ]),
-      ),
-    }
-  },
+  customProps: () => ({ memoryUsageMB: getMemoryUsageMB() }),
 
   serializers: {
     req: (req) => ({
