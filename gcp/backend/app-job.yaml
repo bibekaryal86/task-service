@@ -1,5 +1,5 @@
 service: job
-runtime: nodejs24
+runtime: nodejs26
 entrypoint: node dist/worker.js
 env: standard
 instance_class: F1
