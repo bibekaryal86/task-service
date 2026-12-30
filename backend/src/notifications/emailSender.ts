@@ -76,6 +76,10 @@ export class LogEmailSender implements EmailSender {
   }
 }
 
+/** Always sends, whatever the environment and NOTIFICATIONS_ENABLED. For job alerts only. */
+export const createAlertSender = (): EmailSender =>
+  new HttpEmailSender(env.notification.apiUrl, env.notification.emailFromName)
+
 export const createEmailSender = (): EmailSender =>
   env.isProd && env.notification.enabled
     ? new HttpEmailSender(env.notification.apiUrl, env.notification.emailFromName)

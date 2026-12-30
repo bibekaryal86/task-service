@@ -8,7 +8,7 @@ import { createTaskLifecycle } from '@/domain'
 import { DigestDispatcher } from '@/notifications/digest.dispatcher'
 import { NotificationDispatchRepository } from '@/notifications/dispatch.repository'
 import { NotificationDispatcher } from '@/notifications/dispatcher'
-import { createEmailSender } from '@/notifications/emailSender'
+import { createAlertSender, createEmailSender } from '@/notifications/emailSender'
 import { JobRunner } from '@/workers/job.runner'
 import { cleanupJob } from '@/workers/jobs/cleanup'
 import { generateInstancesJob } from '@/workers/jobs/generateInstances'
@@ -24,7 +24,7 @@ const HOUR = 60 * MIN
  * The start minutes are staggered, so the jobs don't normally compete for the single worker instance.
  * minGapMs is slightly shorter than the interval, so a tick that is a few seconds early still runs.
  */
-export function createJobs(useDigest = env.notification.useDigest): ScheduledJob[] {
+export function createJobs({ enabled, useDigest } = env.notification): ScheduledJob[] {
   const tasksRepo = new TasksRepository()
   const lifecycle = createTaskLifecycle()
   const emailSender = createEmailSender()
@@ -49,7 +49,7 @@ export function createJobs(useDigest = env.notification.useDigest): ScheduledJob
       }
 
   const jobs: ScheduledJob[] = [
-    sendNotifications,
+    ...(enabled ? [sendNotifications] : []),
     {
       name: 'generate-instances',
       cron: '*/5 * * * *',
@@ -73,7 +73,7 @@ export function createJobs(useDigest = env.notification.useDigest): ScheduledJob
       cron: '3-59/5 * * * *',
       minGapMs: 5 * MIN - 10_000,
       maxRuntimeMs: 10 * MIN,
-      execute: () => monitorJobsJob(new JobRunner(), emailSender, env.jobs.alertEmail, jobs),
+      execute: () => monitorJobsJob(new JobRunner(), createAlertSender(), env.jobs.alertEmail, jobs),
     },
   ]
 }

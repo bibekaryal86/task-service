@@ -1863,7 +1863,7 @@ describe('jobs integration', () => {
 
   describe('the schedule', () => {
     it.each([false, true])('runs every job, on a schedule wider than its minimum gap (digest: %s)', (useDigest) => {
-      const jobs = createJobs(useDigest)
+      const jobs = createJobs({ ...env.notification, useDigest })
       expect(jobs.map((j) => j.name).sort()).toEqual(
         Object.values(JOBS)
           .map((j) => j.name)
@@ -1878,7 +1878,7 @@ describe('jobs integration', () => {
     })
 
     it.each([false, true])('never starts two jobs in the same minute (digest: %s)', (useDigest) => {
-      const jobs = createJobs(useDigest)
+      const jobs = createJobs({ ...env.notification, useDigest })
       const tasks = jobs.map((job) => createTask(job.cron, () => undefined, { timezone: 'Etc/UTC' }))
       const day = Date.UTC(2026, 0, 1)
       for (let minute = 0; minute < 24 * 60; minute++) {
@@ -1897,13 +1897,22 @@ describe('jobs integration', () => {
       const zone = new Date().getUTCHours() >= 12 ? 'UTC' : 'Etc/GMT-12'
       await queryTestDatabase('UPDATE members SET timezone = $2 WHERE id = $1', [member, zone])
       await seedReminder({ assignee: member, due: at(-5 * MIN), title: 'Both' })
-      const job = createJobs(useDigest).find((j) => j.name === JOBS.send.name)
+      const job = createJobs({ ...env.notification, useDigest }).find((j) => j.name === JOBS.send.name)
       if (!job) throw new Error('No such job')
 
       await runner.run(job, job.execute)
 
       expect(outbox.sent.map((m) => m.subject)).toEqual(subjects)
     })
+
+    it.each([false, true])(
+      'leaves out only send-notifications when notifications are off (digest: %s)',
+      (useDigest) => {
+        const jobs = createJobs({ ...env.notification, enabled: false, useDigest })
+
+        expect(jobs.map((j) => j.name).sort()).toEqual([JOBS.cleanup.name, JOBS.generate.name, JOBS.monitor.name])
+      },
+    )
 
     const everySecond = (execute: ScheduledJob['execute'], name = 'test-job'): ScheduledJob => ({
       name,

@@ -26,6 +26,42 @@ describe('NOTIFICATIONS_ENABLED', () => {
   })
 })
 
+describe('job alerts', () => {
+  it.each([
+    ['production', 'true'],
+    ['production', 'false'],
+    ['sandbox', 'true'],
+    ['sandbox', 'false'],
+  ])('in %s with NOTIFICATIONS_ENABLED=%s: are really sent by the monitor', async (nodeEnv, enabled) => {
+    vi.stubEnv('NODE_ENV', nodeEnv)
+    vi.stubEnv('NOTIFICATIONS_ENABLED', enabled)
+    for (const name of ['PGHOST', 'PGDATABASE', 'PGSCHEMA', 'PGUSER', 'PGPASSWORD'])
+      vi.stubEnv(`${name}_SANDBOX`, 'test')
+    vi.doMock('@/database/drizzle', () => ({
+      db: {
+        execute: async () => ({
+          rows: [
+            { name: 'cleanup', status: 'running', lastStartedAt: new Date(0), lastSuccessAt: null, lastError: null },
+          ],
+        }),
+      },
+    }))
+    const { env } = await import('@/config/env')
+    const { HttpEmailSender } = await import('@/notifications/emailSender')
+    const send = vi.spyOn(HttpEmailSender.prototype, 'send').mockResolvedValue({ providerResponse: 'accepted' })
+    const { createJobs } = await import('@/workers/job.definitions')
+
+    await createJobs()
+      .find((j) => j.name === 'monitor-jobs')
+      ?.execute()
+
+    expect(env.isProd).toBe(nodeEnv === 'production')
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(send.mock.calls[0]?.[0]).toMatchObject({ subject: 'Job alert: cleanup stuck', to: [env.jobs.alertEmail] })
+    vi.doUnmock('@/database/drizzle')
+  })
+})
+
 describe('LOG_BODY', () => {
   it.each([
     ['true', true],

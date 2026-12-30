@@ -115,7 +115,8 @@ npm run dev
 Good to know:
 
 - `npm run dev` includes the worker, so the jobs run against your sandbox database. Use `npm run dev:lite` to leave it out.
-- Emails are never sent in development. They are only written to the log.
+- Reminders and daily emails are never sent in development, only written to the log. Job alerts are sent there too, to
+  `JOB_ALERT_EMAIL`.
 - After changing anything in `common/src`, run `npm run build:common`, or keep `npm run dev:common` running.
 - To be assigned tasks, you need a member with the same email address as your account.
 
@@ -135,7 +136,7 @@ and stops. Never commit real values.
 | `VITE_TSKSVC_APPID` | ID of this app in the auth service. Must be the same as in the frontend. |
 | `NOTIFICATION_API_URL` | URL of the notification (email) service |
 | `NOTIFICATIONSVCSVC_BASIC_USER`, `NOTIFICATIONSVCSVC_BASIC_PWD` | Its credentials |
-| `NOTIFICATIONS_ENABLED` | `false` logs emails instead of sending them. Default `true`, but only production ever sends. |
+| `NOTIFICATIONS_ENABLED` | `false` turns off the `send-notifications` job, and only logs reminders sent by hand. Default `true`, but only production ever sends. Job alerts do not depend on it. |
 | `USE_DIGEST_NOTIFICATION` | `true` sends one daily email per member, `false` a reminder per task. Default `false`. See [Reminders](#reminders). |
 | `EMAIL_FROM_NAME` | Sender name. Default `Task Service`. |
 | `CORS_ORIGINS`, `CORS_HEADERS`, `CORS_METHODS` | Comma-separated lists of what browsers may use |
@@ -177,7 +178,8 @@ A **task** is the plan: what to do, who does it, and how often. An **instance** 
 
 ### Reminders
 
-`USE_DIGEST_NOTIFICATION` decides which emails the `send-notifications` job sends. Only one of the two is active at a time.
+`USE_DIGEST_NOTIFICATION` decides which emails the `send-notifications` job sends. Only one of the two is active at a time, and
+neither when `NOTIFICATIONS_ENABLED` is `false`.
 
 **`false` (default): a reminder per task.** Each task can have several reminders. A lead time of less than a day counts back from the
 exact due time. A lead time in days goes out at the reminder's send time, in the recipient's timezone.
@@ -252,6 +254,7 @@ The worker runs these jobs inside its own process. Times are in UTC, and the sch
 - A job is failing when it had no success in about its last 3 runs, whether they failed or were interrupted. `job_runs` only
   keeps the last run, so this is judged by the time from the last success to the last start. After the worker has been
   down for a while, one failed run can therefore be enough.
+- Alerts are always sent, in every environment and whatever `NOTIFICATIONS_ENABLED` is.
 - An alert is sent once per problem, and again every 24 hours while it lasts. The monitor runs in the worker too, so it
   cannot report that the worker itself is down.
 - `GET /job/v1/status` shows the last run of each job. It needs the `JOBS_*` credentials and header.
