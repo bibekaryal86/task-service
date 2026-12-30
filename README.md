@@ -1,7 +1,7 @@
 # Task Service
 
 A web app for planning recurring tasks and chores and sharing them between members. Each task repeats on its own
-schedule, can have a checklist, and can send email reminders before it is due.
+schedule, can have a checklist, and can send email reminders before it is due, or one daily email with what is due.
 
 - **[Overview](#overview)**
 - **[Getting started](#getting-started)**
@@ -34,7 +34,7 @@ flowchart LR
   API --> DB[(PostgreSQL)]
   Worker --> DB
   API -->|"manual reminders"| Email["Notification service (external)"]
-  Worker -->|"automatic reminders"| Email
+  Worker -->|"automatic reminders, job alerts"| Email
 ```
 
 **Main libraries**
@@ -62,7 +62,7 @@ backend/
 ├── src/
 │   ├── api/             One folder per resource: router, controller, service, repository, mapper
 │   ├── domain/          Rules that span resources, such as creating the next instance of a task
-│   ├── notifications/   When reminders are due, and sending them
+│   ├── notifications/   When reminders and daily emails are due, and sending them
 │   ├── workers/         Job schedule, runner and the jobs themselves
 │   ├── middleware/      Authentication, auth proxy, logging, errors
 │   └── config/          Environment variables, caches
@@ -136,6 +136,7 @@ and stops. Never commit real values.
 | `NOTIFICATION_API_URL` | URL of the notification (email) service |
 | `NOTIFICATIONSVCSVC_BASIC_USER`, `NOTIFICATIONSVCSVC_BASIC_PWD` | Its credentials |
 | `NOTIFICATIONS_ENABLED` | `false` logs emails instead of sending them. Default `true`, but only production ever sends. |
+| `USE_DIGEST_NOTIFICATION` | `true` sends one daily email per member, `false` a reminder per task. Default `false`. See [Reminders](#reminders). |
 | `EMAIL_FROM_NAME` | Sender name. Default `Task Service`. |
 | `CORS_ORIGINS`, `CORS_HEADERS`, `CORS_METHODS` | Comma-separated lists of what browsers may use |
 | `LOG_LEVEL` | Default `info` |
@@ -143,6 +144,7 @@ and stops. Never commit real values.
 | `LOG_BODY` | `true` also logs request and response bodies. Default `false`. |
 | `JOBS_BASIC_USER`, `JOBS_BASIC_PASSWORD` | Credentials for the worker's status API |
 | `JOBS_HEADER_NAME`, `JOBS_HEADER_VALUE` | A header that the status API requires as well |
+| `JOB_ALERT_EMAIL` | Where the `monitor-jobs` job sends its alerts. The default, `job-alerts@example.com`, is a placeholder. |
 | `AUDIT_DATA_TO_KEEP_DAYS` | Older audit and notification logs are deleted by the `cleanup` job |
 | `PG*_SANDBOX`, `PG*_PROD` | Database connection for each environment: `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`, `PGSCHEMA`, and optional pool settings and `PGSSL` |
 
@@ -171,14 +173,30 @@ A **task** is the plan: what to do, who does it, and how often. An **instance** 
 - Each instance gets its own copy of the task's checklist. It can only be completed when every item is done, or when the user
   chooses to complete the items along with it.
 - Changing a task's dates or recurrence replaces the instances that are not completed. Completed ones are kept.
+  This is refused if one of the replaced instances has notification logs, and so is deleting a task or instance that has them.
 
 ### Reminders
 
-Each task can have several reminders. A lead time of less than a day counts back from the exact due time. A lead time in days goes out at
-the reminder's send time, in the recipient's timezone.
+`USE_DIGEST_NOTIFICATION` decides which emails the `send-notifications` job sends. Only one of the two is active at a time.
+
+**`false` (default): a reminder per task.** Each task can have several reminders. A lead time of less than a day counts back from the
+exact due time. A lead time in days goes out at the reminder's send time, in the recipient's timezone.
+
+- A reminder that is more than 24 hours late and was never tried is not sent.
+- Every reminder is recorded in `notification_logs`.
+
+**`true`: one daily email.** Each member gets one email a day, just after 5 in the morning in their own timezone, with all their open
+tasks that are due that day. The reminders set on a task are kept, but not used.
+
+- No email is sent when nothing is due. Overdue tasks are not included.
+- Nothing is sent, or retried, after noon.
+- Tasks added after 5 in the morning are not included that day.
+- `notification_logs` gets one row for each task in the email, of type `manual` and with the subject `Task(s) Due Today`. The job
+  uses that subject to see that the email of the day was already sent.
+
+In both cases:
 
 - Failed emails are retried after 5 minutes, 15 minutes, 1 hour and 4 hours, up to 5 attempts in total.
-- A reminder that is more than 24 hours late and was never tried is not sent.
 - Reminders can also be sent by hand, at most once per 10 minutes for the same instance and recipient.
 - They go to the member's notification email if there is one, otherwise to their normal email.
 
@@ -222,12 +240,20 @@ The worker runs these jobs inside its own process. Times are in UTC, and the sch
 | Job | Schedule | What it does |
 |---|---|---|
 | `generate-instances` | Every 5 minutes, at :00, :05, ... | Creates the next instance of recurring tasks |
-| `send-notifications` | Every 5 minutes, at :02, :07, ... | Sends the reminders that are due, and retries failed ones |
+| `send-notifications` | Every 5 minutes, at :02, :07, ... With the daily email: every 15 minutes, at :01, :16, ... | Sends the [reminders](#reminders) or daily emails that are due, and retries failed ones |
+| `monitor-jobs` | Every 5 minutes, at :03, :08, ... | Emails `JOB_ALERT_EMAIL` when another job is stuck or keeps failing |
 | `cleanup` | Every day at 03:34 | Deletes audit and notification logs older than `AUDIT_DATA_TO_KEEP_DAYS` |
 
 - The worker must stay up for the jobs to run, so `gcp/backend/app-job.yaml` always keeps one instance running.
 - Every run is claimed in the `job_runs` table first, so two workers never run the same job at the same time.
 - A failed job runs again at its next scheduled time.
+- A job that was interrupted stays `running` in `job_runs`. After 10 minutes it counts as stuck, and its next scheduled run
+  takes over.
+- A job is failing when it had no success in about its last 3 runs, whether they failed or were interrupted. `job_runs` only
+  keeps the last run, so this is judged by the time from the last success to the last start. After the worker has been
+  down for a while, one failed run can therefore be enough.
+- An alert is sent once per problem, and again every 24 hours while it lasts. The monitor runs in the worker too, so it
+  cannot report that the worker itself is down.
 - `GET /job/v1/status` shows the last run of each job. It needs the `JOBS_*` credentials and header.
 - `GET /job/v1/tests/ping` is the health check.
 

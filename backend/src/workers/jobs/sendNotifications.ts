@@ -1,3 +1,4 @@
+import type { DigestDispatcher } from '@/notifications/digest.dispatcher'
 import type { NotificationDispatcher } from '@/notifications/dispatcher'
 
-export const sendNotificationsJob = (dispatcher: NotificationDispatcher) => dispatcher.run()
+export const sendNotificationsJob = (dispatcher: NotificationDispatcher | DigestDispatcher) => dispatcher.run()

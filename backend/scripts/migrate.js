@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import dotenv from 'dotenv'
 
-dotenv.config() // no-op if .env is missing; never overrides existing env vars
+dotenv.config()
 
 const target = (process.env.DB_ENV || 'sandbox').toLowerCase()
 if (!['sandbox', 'prod'].includes(target)) {

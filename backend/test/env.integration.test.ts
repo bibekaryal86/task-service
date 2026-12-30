@@ -39,14 +39,44 @@ describe('LOG_BODY', () => {
   })
 })
 
-describe('boolean settings', () => {
-  it.each(['NOTIFICATIONS_ENABLED', 'LOG_BODY'])('%s: refuses to start with a non-boolean value', async (name) => {
-    vi.stubEnv(name, 'maybe')
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.spyOn(process, 'exit').mockImplementation(() => {
-      throw new Error('exit')
-    })
+describe('USE_DIGEST_NOTIFICATION', () => {
+  it.each([
+    [undefined, false],
+    ['false', false],
+    ['true', true],
+  ])('%s: notification.useDigest is %s', async (value, expected) => {
+    vi.stubEnv('USE_DIGEST_NOTIFICATION', value)
 
-    await expect(import('@/config/env')).rejects.toThrow('exit')
+    const { env } = await import('@/config/env')
+
+    expect(env.notification.useDigest).toBe(expected)
+  })
+})
+
+describe('boolean settings', () => {
+  it.each(['NOTIFICATIONS_ENABLED', 'USE_DIGEST_NOTIFICATION', 'LOG_BODY'])(
+    '%s: refuses to start with a non-boolean value',
+    async (name) => {
+      vi.stubEnv(name, 'maybe')
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      vi.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('exit')
+      })
+
+      await expect(import('@/config/env')).rejects.toThrow('exit')
+    },
+  )
+})
+
+describe('JOB_ALERT_EMAIL', () => {
+  it.each([
+    [undefined, 'job-alerts@example.com'],
+    ['ops@example.test', 'ops@example.test'],
+  ])('%s: alerts go to %s', async (value, expected) => {
+    vi.stubEnv('JOB_ALERT_EMAIL', value)
+
+    const { env } = await import('@/config/env')
+
+    expect(env.jobs.alertEmail).toBe(expected)
   })
 })

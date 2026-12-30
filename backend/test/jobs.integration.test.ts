@@ -62,6 +62,7 @@ const JOBS = {
   generate: { name: 'generate-instances', gapSeconds: 5 * 60 - 10 },
   send: { name: 'send-notifications', gapSeconds: 5 * 60 - 10 },
   cleanup: { name: 'cleanup', gapSeconds: 23 * 60 * 60 },
+  monitor: { name: 'monitor-jobs', gapSeconds: 5 * 60 - 10 },
 } as const
 
 type Json = Record<string, unknown>
@@ -84,7 +85,12 @@ describe('jobs integration', () => {
   let keepDays: number
   let jobs: ScheduledJob[]
   let runner: JobRunner
+  let createJobs: typeof import('@/workers/job.definitions').createJobs
   let JobScheduler: typeof import('@/workers/job.scheduler').JobScheduler
+  let DigestDispatcher: typeof import('@/notifications/digest.dispatcher').DigestDispatcher
+  let NotificationDispatchRepository: typeof import('@/notifications/dispatch.repository').NotificationDispatchRepository
+  let MembersRepository: typeof import('@/api/members/members.repository').MembersRepository
+  let createEmailSender: typeof import('@/notifications/emailSender').createEmailSender
 
   beforeAll(async () => {
     stubAuthService()
@@ -104,9 +110,13 @@ describe('jobs integration', () => {
     workerApp = await createApp(false)
     serverApp = await createApp(true)
 
-    const { createJobs } = await import('../src/workers/job.definitions')
+    ;({ createJobs } = await import('../src/workers/job.definitions'))
     const { JobRunner } = await import('../src/workers/job.runner')
     ;({ JobScheduler } = await import('../src/workers/job.scheduler'))
+    ;({ DigestDispatcher } = await import('../src/notifications/digest.dispatcher'))
+    ;({ NotificationDispatchRepository } = await import('../src/notifications/dispatch.repository'))
+    ;({ MembersRepository } = await import('../src/api/members/members.repository'))
+    ;({ createEmailSender } = await import('../src/notifications/emailSender'))
     jobs = createJobs()
     runner = new JobRunner()
   })
@@ -737,7 +747,7 @@ describe('jobs integration', () => {
 
   // =========================================================================================
 
-  describe('send-notifications', () => {
+  describe('send-notifications, regular reminders', () => {
     describe('when a reminder is sent', () => {
       it('sends a due reminder to the assignee and records it', async () => {
         const member = await seedMember(1)
@@ -1205,6 +1215,464 @@ describe('jobs integration', () => {
     })
   })
 
+  describe('send-notifications, one daily email', () => {
+    const NOW = new Date('2026-03-10T05:01:00Z') // 5:01 in UTC
+    const minutesLater = (minutes: number) => new Date(NOW.getTime() + minutes * MIN)
+
+    /** What the job does, at a time of our choice. */
+    const sendAt = (now: Date) =>
+      new DigestDispatcher(new MembersRepository(), new NotificationDispatchRepository(), createEmailSender()).run(now)
+
+    async function seedDue(assignee: string, title: string, due = '2026-03-10T15:30:00Z') {
+      const task = await seedScheduledTask({ assignedTo: assignee, title })
+      return { task, instance: await seedInstanceCreatedAt(task, assignee, due, '2026-03-01T00:00:00Z') }
+    }
+    /** The digest leaves out what was created after 5 in the morning, and these tests run in the past. */
+    async function seedInstanceCreatedAt(task: string, assignee: string, due: string, createdAt: string) {
+      const [row] = await queryTestDatabase<{ id: string | number | bigint }>(
+        `INSERT INTO task_instances (task_id, due_date, original_due_date, assigned_to, original_assigned_to, created_at)
+         VALUES ($1, $2, $2, $3, $3, $4) RETURNING id`,
+        [task, due, assignee, createdAt],
+      )
+      return String(row?.id)
+    }
+    const setTimezone = (memberId: string, timezone: string) =>
+      queryTestDatabase('UPDATE members SET timezone = $2 WHERE id = $1', [memberId, timezone])
+
+    it('sends one email with every task that is due today, in order of time', async () => {
+      const member = await seedMember(1)
+      const evening = await seedDue(member, 'Evening', '2026-03-10T18:00:00Z')
+      const morning = await seedDue(member, 'Morning', '2026-03-10T09:00:00Z')
+      await seedDue(member, 'Tomorrow', '2026-03-11T09:00:00Z')
+
+      const result = await sendAt(NOW)
+
+      expect(result).toEqual({ members: 1, sent: 1, failed: 0 })
+      expect(outbox.sent).toHaveLength(1)
+      const message = only(outbox.sent, 0)
+      expect(message.recipients.to).toEqual(['member1@example.test'])
+      expect(message.subject).toBe('Task(s) Due Today')
+      expect(message.textBody).toMatch(
+        /^2 tasks due today, .*March 10, 2026[^]*- MORNING \(9:00\sAM\)\n- EVENING \(6:00\sPM\)$/,
+      )
+      const log = {
+        configId: null,
+        type: 'manual',
+        recipientId: member,
+        status: 'sent',
+        attempts: 1,
+        errorDetails: null,
+        subject: 'Task(s) Due Today',
+      }
+      expect(await logRows()).toEqual([
+        { ...log, id: expect.any(String), instanceId: morning.instance },
+        { ...log, id: expect.any(String), instanceId: evening.instance },
+      ])
+    })
+
+    it('writes one log per task, for one email', async () => {
+      const member = await seedMember(1)
+      for (const title of ['A', 'B', 'C', 'D']) await seedDue(member, title)
+
+      await sendAt(NOW)
+
+      expect(outbox.sent).toHaveLength(1)
+      expect(await logRows()).toHaveLength(4)
+    })
+
+    it('records the tasks of the attempt that was sent, not of an earlier one', async () => {
+      const member = await seedMember(1)
+      const { instance } = await seedDue(member, 'Done in between')
+      const open = await seedDue(member, 'Still open')
+      outbox.status = 500
+      await sendAt(NOW)
+      await setInstanceStatus(instance, 'completed', member)
+
+      outbox.status = 200
+      await sendAt(minutesLater(15))
+
+      expect(await logRows()).toMatchObject([{ instanceId: open.instance, status: 'sent', attempts: 2 }])
+    })
+
+    it('needs no reminder configuration, and ignores the ones there are', async () => {
+      const member = await seedMember(1)
+      const { task } = await seedDue(member, 'Configured')
+      await seedConfig(task, '1 day')
+      await seedConfig(task, '00:15:00')
+      await seedDue(member, 'Not configured')
+
+      await sendAt(NOW)
+
+      expect(outbox.sent).toHaveLength(1)
+      expect(await logRows()).toHaveLength(2)
+    })
+
+    it('includes the whole day and nothing else', async () => {
+      const member = await seedMember(1)
+      await seedDue(member, 'Yesterday', '2026-03-09T23:59:59Z')
+      await seedDue(member, 'First', '2026-03-10T00:00:00Z')
+      await seedDue(member, 'Last', '2026-03-10T23:59:59Z')
+      await seedDue(member, 'Tomorrow', '2026-03-11T00:00:00Z')
+
+      await sendAt(NOW)
+
+      const { textBody } = only(outbox.sent, 0)
+      expect(textBody).toContain('FIRST')
+      expect(textBody).toContain('LAST')
+      expect(textBody).not.toContain('YESTERDAY')
+      expect(textBody).not.toContain('TOMORROW')
+    })
+
+    it.each<[string, string, string]>([
+      // timezone, a moment before 5:00 there, the first run after 5:00 there
+      ['UTC', '2026-03-10T04:46:00Z', '2026-03-10T05:01:00Z'],
+      ['America/New_York', '2026-03-10T08:46:00Z', '2026-03-10T09:01:00Z'],
+      ['Asia/Kathmandu', '2026-03-09T23:01:00Z', '2026-03-09T23:16:00Z'], // UTC+5:45
+      ['Asia/Kolkata', '2026-03-09T23:16:00Z', '2026-03-09T23:31:00Z'], // UTC+5:30
+    ])('%s: sends at 5 in the morning there, for the day it is there', async (timezone, before, after) => {
+      const member = await seedMember(1)
+      await setTimezone(member, timezone)
+      await seedDue(member, 'Due on the 10th', '2026-03-10T12:00:00Z')
+
+      expect(await sendAt(new Date(before))).toMatchObject({ sent: 0 })
+      expect(await sendAt(new Date(after))).toMatchObject({ sent: 1 })
+      expect(outbox.sent).toHaveLength(1)
+    })
+
+    it('sends to each member only their own tasks, by the assignee of the instance', async () => {
+      const first = await seedMember(1)
+      const second = await seedMember(2)
+      await seedDue(first, 'Mine')
+      const { instance } = await seedDue(first, 'Delegated')
+      await queryTestDatabase('UPDATE task_instances SET assigned_to = $2 WHERE id = $1', [instance, second])
+      await queryTestDatabase(`UPDATE members SET notification_email = 'other@example.test' WHERE id = $1`, [second])
+
+      await sendAt(NOW)
+
+      const byRecipient = Object.fromEntries(outbox.sent.map((m) => [m.recipients.to.join(), m.textBody]))
+      expect(Object.keys(byRecipient).sort()).toEqual(['member1@example.test', 'other@example.test'])
+      expect(byRecipient['member1@example.test']).not.toContain('DELEGATED')
+      expect(byRecipient['other@example.test']).toContain('DELEGATED')
+    })
+
+    it('sends once a day, and again the next day', async () => {
+      const member = await seedMember(1)
+      await seedDue(member, 'Today')
+      await seedDue(member, 'Tomorrow', '2026-03-11T10:00:00Z')
+
+      await sendAt(NOW)
+      await sendAt(minutesLater(15))
+      expect(outbox.sent).toHaveLength(1)
+
+      await sendAt(minutesLater(24 * 60))
+      expect(outbox.sent).toHaveLength(2)
+      expect(outbox.sent[1]?.textBody).toContain('TOMORROW')
+    })
+
+    it('sends only one email when two workers run at the same time', async () => {
+      const member = await seedMember(1)
+      await seedDue(member, 'Today')
+
+      await Promise.all([sendAt(NOW), sendAt(NOW)])
+
+      expect(outbox.sent).toHaveLength(1)
+      expect(await logRows()).toHaveLength(1)
+    })
+
+    it('sends nothing when nothing is due, even if a task is added later that day', async () => {
+      const member = await seedMember(1)
+      expect(await sendAt(NOW)).toMatchObject({ sent: 0 })
+
+      const task = await seedScheduledTask({ assignedTo: member })
+      await seedInstanceCreatedAt(task, member, '2026-03-10T15:30:00Z', '2026-03-10T05:30:00Z')
+      expect(await sendAt(minutesLater(60))).toMatchObject({ sent: 0 })
+
+      expect(await logRows()).toEqual([])
+    })
+
+    it('is not blocked by other logs of the same day', async () => {
+      const member = await seedMember(1)
+      const { task, instance } = await seedDue(member, 'Today')
+      const log = { taskId: task, instanceId: instance, recipientId: member, sentAt: '2026-03-10T01:00:00Z' }
+      await seedLog({ ...log, type: 'manual', messageDetails: 'Reminder: TODAY' })
+      await seedLog({ ...log, type: 'automatic', configId: await seedConfig(task) })
+
+      expect(await sendAt(NOW)).toMatchObject({ sent: 1 })
+    })
+
+    it.each<[string, (ids: { task: string; instance: string; member: string }) => Promise<unknown>]>([
+      ['a completed instance', (x) => setInstanceStatus(x.instance, 'completed', x.member)],
+      ['a skipped instance', (x) => setInstanceStatus(x.instance, 'skipped', x.member)],
+      ['an inactive task', (x) => queryTestDatabase('UPDATE tasks SET is_active = false WHERE id = $1', [x.task])],
+    ])('leaves out %s', async (_label, prepare) => {
+      const member = await seedMember(1)
+      await prepare({ ...(await seedDue(member, 'Closed')), member })
+
+      expect(await sendAt(NOW)).toMatchObject({ sent: 0, failed: 0 })
+    })
+
+    it('catches up until noon when the worker was down at 5, but not later', async () => {
+      const member = await seedMember(1)
+      await seedDue(member, 'Today')
+
+      expect(await sendAt(new Date('2026-03-10T12:01:00Z'))).toMatchObject({ sent: 0 })
+      expect(await sendAt(new Date('2026-03-10T11:46:00Z'))).toMatchObject({ sent: 1 })
+    })
+
+    it('records a failed send, waits, and then succeeds on the next attempt', async () => {
+      const member = await seedMember(1)
+      await seedDue(member, 'Today')
+      outbox.status = 500
+
+      expect(await sendAt(NOW)).toMatchObject({ sent: 0, failed: 1 })
+      expect(await logRows()).toMatchObject([{ status: 'failed', attempts: 1 }])
+      expect(only(await logRows(), 0).errorDetails).toContain('500')
+
+      outbox.status = 200
+      expect(await sendAt(minutesLater(4))).toMatchObject({ sent: 0 })
+      expect(await sendAt(minutesLater(15))).toMatchObject({ sent: 1 })
+      expect(await logRows()).toMatchObject([{ status: 'sent', attempts: 2, errorDetails: null }])
+    })
+
+    it('gives up after five attempts', async () => {
+      const member = await seedMember(1)
+      const { task, instance } = await seedDue(member, 'Today')
+      await seedLog({
+        taskId: task,
+        instanceId: instance,
+        recipientId: member,
+        type: 'manual',
+        messageDetails: 'Task(s) Due Today',
+        status: 'failed',
+        attemptCount: 5,
+        sentAt: '2026-03-10T00:00:00Z',
+      })
+
+      expect(await sendAt(NOW)).toMatchObject({ sent: 0, failed: 0 })
+    })
+
+    it('retries a send that was interrupted, once the claim is stale', async () => {
+      const member = await seedMember(1)
+      const { task, instance } = await seedDue(member, 'Today')
+      await seedLog({
+        taskId: task,
+        instanceId: instance,
+        recipientId: member,
+        type: 'manual',
+        messageDetails: 'Task(s) Due Today',
+        status: 'pending',
+        sentAt: NOW.toISOString(),
+      })
+
+      expect(await sendAt(minutesLater(5))).toMatchObject({ sent: 0 })
+      expect(await sendAt(minutesLater(15))).toMatchObject({ sent: 1 })
+    })
+
+    it('skips a member with an unusable timezone, and still emails the others', async () => {
+      const broken = await seedMember(1)
+      const healthy = await seedMember(2)
+      await seedDue(broken, 'Broken')
+      await seedDue(healthy, 'Healthy')
+      await breakTimezone(broken)
+
+      await sendAt(NOW)
+
+      expect(outbox.sent.map((m) => m.recipients.to)).toEqual([['member2@example.test']])
+    })
+
+    it('does not allow a task that was in the email to be deleted', async () => {
+      const member = await seedMember(1)
+      const { task } = await seedDue(member, 'Today')
+      await sendAt(NOW)
+
+      await expect(queryTestDatabase('DELETE FROM tasks WHERE id = $1', [task])).rejects.toThrow('foreign key')
+    })
+
+    it('escapes the titles in the HTML body and keeps each on one line', async () => {
+      const member = await seedMember(1)
+      await seedDue(member, '<b>Bold</b> & "quotes"\nsecond line')
+
+      await sendAt(NOW)
+
+      const message = only(outbox.sent, 0)
+      expect(message.textBody).toContain('1 task due today')
+      expect(message.htmlBody).toContain('&lt;B&gt;BOLD&lt;/B&gt; &amp; &quot;QUOTES&quot; SECOND LINE')
+      expect(message.textBody).toContain('- <B>BOLD</B> & "QUOTES" SECOND LINE')
+    })
+  })
+
+  // =========================================================================================
+
+  describe('monitor-jobs', () => {
+    const monitor = () => run(JOBS.monitor.name)
+
+    /** A job whose last run started some minutes ago, and whose last success was some minutes before that. */
+    const seedRun = (o: {
+      name?: string
+      status: string
+      minutesAgo?: number
+      successBefore?: number | null
+      runCount?: number
+    }) =>
+      queryTestDatabase(
+        `INSERT INTO job_runs (name, status, last_started_at, last_success_at, next_run_at, run_count, last_error)
+         VALUES ($1, $2, now() - ($3::int * interval '1 minute'), now() - (($3::int + $4::int) * interval '1 minute'),
+                 now(), $5, 'boom <1>')`,
+        [
+          o.name ?? JOBS.generate.name,
+          o.status,
+          o.minutesAgo ?? 1,
+          o.successBefore === undefined ? 5 : o.successBefore,
+          o.runCount ?? 9,
+        ],
+      )
+    const reported = (...names: string[]) => Object.fromEntries(names.map((n) => [n, expect.any(String)]))
+    const GENERATE = JOBS.generate.name
+
+    it('sends nothing while all jobs are healthy', async () => {
+      await trigger(GENERATE)
+      await trigger(JOBS.cleanup.name)
+
+      expect((await monitor()).result).toEqual({ stuck: [], failing: [], alerted: {} })
+      expect(outbox.sent).toHaveLength(0)
+    })
+
+    it.each<[number, boolean]>([
+      [9, false], // may still be working
+      [11, true],
+    ])('a job that has been running for %i minutes: stuck=%s', async (minutesAgo, stuck) => {
+      await seedRun({ status: 'running', minutesAgo })
+
+      expect((await monitor()).result).toMatchObject({ stuck: stuck ? [GENERATE] : [], failing: [] })
+      expect(outbox.sent).toHaveLength(stuck ? 1 : 0)
+      if (stuck) {
+        const message = only(outbox.sent, 0)
+        expect(message.recipients.to).toEqual([env.jobs.alertEmail])
+        expect(message.subject).toBe('Job alert: generate-instances stuck')
+        expect(message.textBody).toContain('running for 11 minutes')
+      }
+    })
+
+    // [job, status, minutes from the last success to the last start, failing]
+    it.each<[string, string, number, boolean]>([
+      [GENERATE, 'failed', 10, false], // second run without success
+      [GENERATE, 'failed', 15, true], // third
+      [GENERATE, 'failed', 13, true], // third, after a success that took two minutes
+      [GENERATE, 'running', 15, false], // the third one may still succeed
+      [GENERATE, 'running', 20, true],
+      [JOBS.cleanup.name, 'failed', 2 * 24 * 60, false],
+      [JOBS.cleanup.name, 'failed', 3 * 24 * 60, true],
+    ])('%s %s, started %i minutes after the last success: failing=%s', async (name, status, successBefore, failing) => {
+      await seedRun({ name, status, successBefore })
+
+      expect((await monitor()).result).toMatchObject({ stuck: [], failing: failing ? [name] : [] })
+      expect(outbox.sent).toHaveLength(failing ? 1 : 0)
+      if (failing) expect(only(outbox.sent, 0).htmlBody).toContain('boom &lt;1&gt;')
+    })
+
+    it.each<[string, number, boolean]>([
+      ['failed', 2, false],
+      ['failed', 3, true],
+      ['running', 3, false],
+      ['running', 4, true],
+    ])('a job without any success, status %s, run %i: failing=%s', async (status, runCount, failing) => {
+      await seedRun({ status, successBefore: null, runCount })
+
+      expect((await monitor()).result).toMatchObject({ failing: failing ? [GENERATE] : [] })
+    })
+
+    it('does not count time in which the worker was down', async () => {
+      await seedRun({ status: 'successful', minutesAgo: 24 * 60, successBefore: 0 })
+
+      expect((await monitor()).result).toMatchObject({ stuck: [], failing: [] })
+    })
+
+    it('counts real failures, and reports a problem that comes back', async () => {
+      const failThreeTimes = () =>
+        withTableMissing('tasks', async () => {
+          for (let i = 0; i < 3; i++) await expect(run(GENERATE)).rejects.toThrow()
+        })
+      await failThreeTimes()
+      expect((await monitor()).result).toEqual({ stuck: [], failing: [GENERATE], alerted: reported(GENERATE) })
+
+      await runGenerate()
+      expect((await monitor()).result).toEqual({ stuck: [], failing: [], alerted: {} })
+
+      await failThreeTimes()
+      await queryTestDatabase(`UPDATE job_runs SET last_success_at = now() - interval '15 minutes' WHERE name = $1`, [
+        GENERATE,
+      ])
+      expect((await monitor()).result).toMatchObject({ failing: [GENERATE] })
+      expect(outbox.sent).toHaveLength(2)
+    })
+
+    it('counts interrupted runs, which never record a failure', async () => {
+      const job = jobs.find((j) => j.name === GENERATE)
+      if (!job) throw new Error('No such job')
+      for (let i = 0; i < 4; i++) {
+        const started = new Promise<void>((resolve) => {
+          void runner.run(job, () => {
+            resolve()
+            return new Promise<Json>(() => {}) // the worker dies: the run never finishes
+          })
+        })
+        await started
+        if (i === 3) break // in progress, after three interrupted ones
+        await queryTestDatabase(
+          `UPDATE job_runs SET last_started_at = now() - interval '11 minutes', next_run_at = now() WHERE name = $1`,
+          [job.name],
+        )
+      }
+
+      expect(await jobRow(job.name)).toMatchObject({ status: 'running', runCount: 4, failureCount: 0 })
+      expect((await monitor()).result).toMatchObject({ stuck: [], failing: [job.name] })
+      expect(outbox.sent).toHaveLength(1)
+    })
+
+    it('reports a lasting problem once, and again after a day', async () => {
+      const { name } = JOBS.cleanup
+      await seedRun({ name, status: 'running', minutesAgo: 60 })
+
+      const first = await monitor()
+      const second = await monitor()
+      expect(second.result).toEqual({ stuck: [name], failing: [], alerted: first.result.alerted })
+      expect(outbox.sent).toHaveLength(1)
+
+      await queryTestDatabase(`UPDATE job_runs SET last_result = $2::jsonb WHERE name = $1`, [
+        JOBS.monitor.name,
+        JSON.stringify({ alerted: { [name]: at(-25 * HOUR).toISOString() } }),
+      ])
+      await monitor()
+      expect(outbox.sent).toHaveLength(2)
+      await monitor()
+      expect(outbox.sent).toHaveLength(2)
+    })
+
+    it('puts several problems in one email', async () => {
+      await seedRun({ name: JOBS.cleanup.name, status: 'running', minutesAgo: 60 })
+      await seedRun({ name: JOBS.send.name, status: 'failed', successBefore: 60 })
+
+      await monitor()
+
+      expect(outbox.sent.map((m) => m.subject)).toEqual(['Job alert: cleanup stuck, send-notifications failing'])
+    })
+
+    it('tries again on the next run when the alert cannot be sent, without repeating earlier alerts', async () => {
+      await seedRun({ name: JOBS.cleanup.name, status: 'running', minutesAgo: 60 })
+      await monitor()
+      await seedRun({ status: 'running', minutesAgo: 60 })
+      outbox.status = 500
+      await expect(monitor()).rejects.toThrow()
+
+      outbox.status = 200
+      expect((await monitor()).result.alerted).toEqual(reported(JOBS.cleanup.name, GENERATE))
+      expect(outbox.sent.map((m) => m.subject)).toEqual([
+        'Job alert: cleanup stuck',
+        'Job alert: generate-instances stuck',
+      ])
+    })
+  })
+
   describe('cleanup', () => {
     beforeAll(() => {
       if (!(keepDays >= 1)) throw new Error(`env.audit.daysToKeep must be at least 1 for these tests, got ${keepDays}`)
@@ -1394,7 +1862,8 @@ describe('jobs integration', () => {
   // =========================================================================================
 
   describe('the schedule', () => {
-    it('runs every job, on a schedule wider than its minimum gap', () => {
+    it.each([false, true])('runs every job, on a schedule wider than its minimum gap (digest: %s)', (useDigest) => {
+      const jobs = createJobs(useDigest)
       expect(jobs.map((j) => j.name).sort()).toEqual(
         Object.values(JOBS)
           .map((j) => j.name)
@@ -1408,7 +1877,8 @@ describe('jobs integration', () => {
       }
     })
 
-    it('never starts two jobs in the same minute', () => {
+    it.each([false, true])('never starts two jobs in the same minute (digest: %s)', (useDigest) => {
+      const jobs = createJobs(useDigest)
       const tasks = jobs.map((job) => createTask(job.cron, () => undefined, { timezone: 'Etc/UTC' }))
       const day = Date.UTC(2026, 0, 1)
       for (let minute = 0; minute < 24 * 60; minute++) {
@@ -1416,6 +1886,23 @@ describe('jobs integration', () => {
         expect(tasks.filter((task) => task.match(date)).length).toBeLessThanOrEqual(1)
       }
       for (const task of tasks) void task.destroy()
+    })
+
+    it.each([
+      [false, ['Reminder: BOTH']],
+      [true, []], // the digest does not send reminders, and only sends at 5 in the morning
+    ])('digest %s: sends the regular reminders %j', async (useDigest, subjects) => {
+      const member = await seedMember(1)
+      // a timezone in which it is afternoon or evening now, so that no digest is due whenever this test runs
+      const zone = new Date().getUTCHours() >= 12 ? 'UTC' : 'Etc/GMT-12'
+      await queryTestDatabase('UPDATE members SET timezone = $2 WHERE id = $1', [member, zone])
+      await seedReminder({ assignee: member, due: at(-5 * MIN), title: 'Both' })
+      const job = createJobs(useDigest).find((j) => j.name === JOBS.send.name)
+      if (!job) throw new Error('No such job')
+
+      await runner.run(job, job.execute)
+
+      expect(outbox.sent.map((m) => m.subject)).toEqual(subjects)
     })
 
     const everySecond = (execute: ScheduledJob['execute'], name = 'test-job'): ScheduledJob => ({
