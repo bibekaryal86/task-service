@@ -115,8 +115,7 @@ npm run dev
 Good to know:
 
 - `npm run dev` includes the worker, so the jobs run against your sandbox database. Use `npm run dev:lite` to leave it out.
-- Reminders and daily emails are never sent in development, only written to the log. Job alerts are sent there too, to
-  `JOB_ALERT_EMAIL`.
+- Emails are never sent in development. They are only written to the log.
 - After changing anything in `common/src`, run `npm run build:common`, or keep `npm run dev:common` running.
 - To be assigned tasks, you need a member with the same email address as your account.
 
@@ -254,7 +253,7 @@ The worker runs these jobs inside its own process. Times are in UTC, and the sch
 - A job is failing when it had no success in about its last 3 runs, whether they failed or were interrupted. `job_runs` only
   keeps the last run, so this is judged by the time from the last success to the last start. After the worker has been
   down for a while, one failed run can therefore be enough.
-- Alerts are always sent, in every environment and whatever `NOTIFICATIONS_ENABLED` is.
+- Alerts are sent from production only, whatever `NOTIFICATIONS_ENABLED` is.
 - An alert is sent once per problem, and again every 24 hours while it lasts. The monitor runs in the worker too, so it
   cannot report that the worker itself is down.
 - `GET /job/v1/status` shows the last run of each job. It needs the `JOBS_*` credentials and header.

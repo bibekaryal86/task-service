@@ -28,11 +28,11 @@ describe('NOTIFICATIONS_ENABLED', () => {
 
 describe('job alerts', () => {
   it.each([
-    ['production', 'true'],
-    ['production', 'false'],
-    ['sandbox', 'true'],
-    ['sandbox', 'false'],
-  ])('in %s with NOTIFICATIONS_ENABLED=%s: are really sent by the monitor', async (nodeEnv, enabled) => {
+    ['production', 'true', 1],
+    ['production', 'false', 1],
+    ['sandbox', 'true', 0],
+    ['sandbox', 'false', 0],
+  ])('in %s with NOTIFICATIONS_ENABLED=%s: the monitor sends %i', async (nodeEnv, enabled, emails) => {
     vi.stubEnv('NODE_ENV', nodeEnv)
     vi.stubEnv('NOTIFICATIONS_ENABLED', enabled)
     for (const name of ['PGHOST', 'PGDATABASE', 'PGSCHEMA', 'PGUSER', 'PGPASSWORD'])
@@ -56,8 +56,9 @@ describe('job alerts', () => {
       ?.execute()
 
     expect(env.isProd).toBe(nodeEnv === 'production')
-    expect(send).toHaveBeenCalledTimes(1)
-    expect(send.mock.calls[0]?.[0]).toMatchObject({ subject: 'Job alert: cleanup stuck', to: [env.jobs.alertEmail] })
+    expect(send.mock.calls).toMatchObject(
+      Array(emails).fill([{ subject: 'Job alert: cleanup stuck', to: [env.jobs.alertEmail] }]),
+    )
     vi.doUnmock('@/database/drizzle')
   })
 })
