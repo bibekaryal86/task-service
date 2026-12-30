@@ -71,12 +71,20 @@ function formatProviderResponse(body: unknown): string {
 /** For development: nothing leaves the machine. Logs counts only, never addresses. */
 export class LogEmailSender implements EmailSender {
   async send(m: EmailMessage) {
-    logger.info({ subject: m.subject, recipients: m.to.length }, 'Email (not sent: notifications disabled)')
+    logger.info(
+      { subject: m.subject, recipients: m.to.length },
+      'Email (not sent: development, or notifications disabled)',
+    )
     return { providerResponse: 'logged only' }
   }
 }
 
-export const createEmailSender = (): EmailSender =>
-  env.isProd && env.notification.enabled
+const createSender = (enabled: boolean): EmailSender =>
+  env.isProd && enabled
     ? new HttpEmailSender(env.notification.apiUrl, env.notification.emailFromName)
     : new LogEmailSender()
+
+export const createEmailSender = () => createSender(env.notification.enabled)
+
+/** For job alerts, which do not depend on NOTIFICATIONS_ENABLED. */
+export const createAlertSender = () => createSender(true)
