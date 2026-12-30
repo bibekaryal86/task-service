@@ -1,4 +1,5 @@
 Object.assign(process.env, {
+  DOTENV_CONFIG_PATH: 'none', // the tests must not depend on the local .env
   PORT1: 7401,
   PORT2: 7402,
   NODE_ENV: 'production',

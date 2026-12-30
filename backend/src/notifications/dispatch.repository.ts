@@ -1,9 +1,10 @@
-import { and, asc, eq, gte, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm'
 import type { NotificationStatus } from 'task-service-common'
 
 import { MAX_ATTEMPTS, STALE_PENDING_MS } from '@/config/notification'
 import { db } from '@/database/drizzle'
 import { members, notificationConfigs, notificationLogs, taskInstances, tasks } from '@/database/schema'
+import { DIGEST_SUBJECT, type DigestTask } from '@/notifications/digest'
 
 export interface Candidate {
   instanceId: bigint
@@ -17,6 +18,13 @@ export interface Candidate {
   recipientEmail: string
   recipientTimezone: string
   log: { id: bigint; status: NotificationStatus; attemptCount: number; sentAt: Date } | null
+}
+
+export type DigestAttempt = Pick<typeof notificationLogs.$inferSelect, 'status' | 'attemptCount' | 'sentAt'>
+
+export interface Period {
+  from: Date
+  to: Date
 }
 
 const DAY = 86_400_000
@@ -140,18 +148,23 @@ export class NotificationDispatchRepository {
     return row?.id ?? null
   }
 
-  async markSent(id: bigint, providerResponse: string, now: Date): Promise<void> {
+  async markSent(ids: bigint | bigint[], providerResponse: string, now: Date): Promise<void> {
     await this.database
       .update(notificationLogs)
       .set({ status: 'sent', providerResponse, errorDetails: null, sentAt: now })
-      .where(eq(notificationLogs.id, id))
+      .where(inArray(notificationLogs.id, [ids].flat()))
   }
 
-  async markFailed(id: bigint, errorDetails: string, providerResponse: string | null, now: Date): Promise<void> {
+  async markFailed(
+    ids: bigint | bigint[],
+    errorDetails: string,
+    providerResponse: string | null,
+    now: Date,
+  ): Promise<void> {
     await this.database
       .update(notificationLogs)
       .set({ status: 'failed', errorDetails: errorDetails.slice(0, 2000), providerResponse, sentAt: now })
-      .where(eq(notificationLogs.id, id))
+      .where(inArray(notificationLogs.id, [ids].flat()))
   }
 
   /** Housekeeping, run before each dispatch. */
@@ -230,5 +243,74 @@ export class NotificationDispatchRepository {
       ),
     )
     return n > 0
+  }
+
+  async readTasksDue(memberId: bigint, day: Period, createdBefore: Date): Promise<DigestTask[]> {
+    return this.database
+      .select({
+        taskId: taskInstances.taskId,
+        taskInstanceId: taskInstances.id,
+        title: tasks.title,
+        dueDate: taskInstances.dueDate,
+      })
+      .from(taskInstances)
+      .innerJoin(tasks, eq(tasks.id, taskInstances.taskId))
+      .where(
+        and(
+          eq(taskInstances.assignedTo, memberId),
+          eq(taskInstances.status, 'pending'),
+          eq(tasks.isActive, true),
+          gte(taskInstances.dueDate, day.from),
+          lt(taskInstances.dueDate, day.to),
+          lte(taskInstances.createdAt, createdBefore),
+        ),
+      )
+      .orderBy(asc(taskInstances.dueDate), asc(taskInstances.id))
+  }
+
+  /**
+   * One pending log per task, replacing those of an earlier attempt that day. Null if the digest must not be sent (again).
+   * The lock on the member keeps two workers from both sending it. The subject tells digests from other manual reminders.
+   */
+  async claimDigest(
+    memberId: bigint,
+    day: Period,
+    due: DigestTask[],
+    now: Date,
+    canRetry: (previous: DigestAttempt) => boolean,
+  ): Promise<bigint[] | null> {
+    return this.database.transaction(async (tx) => {
+      await tx.select({ id: members.id }).from(members).where(eq(members.id, memberId)).for('no key update')
+
+      const isDigestOfDay = and(
+        eq(notificationLogs.recipientMemberId, memberId),
+        eq(notificationLogs.notificationType, 'manual'),
+        eq(notificationLogs.messageDetails, DIGEST_SUBJECT),
+        gte(notificationLogs.sentAt, day.from),
+        lt(notificationLogs.sentAt, day.to),
+      )
+      const [previous] = await tx.select().from(notificationLogs).where(isDigestOfDay).limit(1)
+      if (previous) {
+        if (!canRetry(previous)) return null
+        await tx.delete(notificationLogs).where(isDigestOfDay)
+      }
+
+      const logs = await tx
+        .insert(notificationLogs)
+        .values(
+          due.map((t) => ({
+            taskId: t.taskId,
+            taskInstanceId: t.taskInstanceId,
+            notificationType: 'manual' as const,
+            recipientMemberId: memberId,
+            status: 'pending' as const,
+            messageDetails: DIGEST_SUBJECT,
+            attemptCount: (previous?.attemptCount ?? 0) + 1,
+            sentAt: now,
+          })),
+        )
+        .returning({ id: notificationLogs.id })
+      return logs.map((l) => l.id)
+    })
   }
 }

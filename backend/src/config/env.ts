@@ -23,10 +23,12 @@ const baseSchema = z.object({
   NOTIFICATIONSVCSVC_BASIC_PWD: z.string('Must include notificationsvc password'),
   EMAIL_FROM_NAME: z.string().default('Task Service'),
   NOTIFICATIONS_ENABLED: z.stringbool().default(true),
+  USE_DIGEST_NOTIFICATION: z.stringbool().default(false),
   JOBS_BASIC_USER: z.string('Must include jobs user'),
   JOBS_BASIC_PASSWORD: z.string('Must include jobs password'),
   JOBS_HEADER_NAME: z.string('Must include jobs header name'),
   JOBS_HEADER_VALUE: z.string('Must include jobs header value'),
+  JOB_ALERT_EMAIL: z.email('Must be a valid email address').default('job-alerts@example.com'), // placeholder
   AUDIT_DATA_TO_KEEP_DAYS: z.coerce.number().int().positive(),
 })
 
@@ -165,12 +167,14 @@ export const env = Object.freeze({
     basicPassword: config.NOTIFICATIONSVCSVC_BASIC_PWD,
     emailFromName: config.EMAIL_FROM_NAME,
     enabled: config.NOTIFICATIONS_ENABLED,
+    useDigest: config.USE_DIGEST_NOTIFICATION,
   },
   jobs: {
     basicUser: config.JOBS_BASIC_USER,
     basicPassword: config.JOBS_BASIC_PASSWORD,
     headerName: config.JOBS_HEADER_NAME,
     headerValue: config.JOBS_HEADER_VALUE,
+    alertEmail: config.JOB_ALERT_EMAIL,
   },
   audit: {
     daysToKeep: config.AUDIT_DATA_TO_KEEP_DAYS,

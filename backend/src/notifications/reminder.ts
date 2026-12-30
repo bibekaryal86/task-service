@@ -2,10 +2,7 @@ import { DateTime } from 'luxon'
 
 import type { Candidate } from '@/notifications/dispatch.repository'
 import type { EmailMessage } from '@/notifications/emailSender'
-
-const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c)
-const oneLine = (s: string) => s.replace(/[\r\n]+/g, ' ').trim()
+import { esc, oneLine } from '@/notifications/text'
 
 export type ReminderInput = Pick<Candidate, 'taskTitle' | 'dueDate' | 'recipientEmail' | 'recipientTimezone'>
 
